@@ -7,6 +7,14 @@ Scoring rules (kept deliberately simple and stated in the UI):
   hit        +1 and the price rose; −1 and it fell; 0 and |move| < 2 / 4 / 7 % (5 / 20 / 60 trading days)
   excess     the same move minus the benchmark's (0050 for Taiwan, S&P 500 otherwise), signed by the call
   TimesFM    judged at its own horizon end: did the close land inside the forecast's 80 % band, and how far from the median
+  bands      (TimesFM / Kronos) also scored as intervals, all in % of the price on the analysis date:
+             Winkler  = band width + 2/α × how far outside the band (α = 0.2) — lower is better; rewards narrow bands
+                        that still hold the price, punishes bands that miss
+             pinball  = mean quantile loss over P10 / P50 / P90
+             baseline = a band with no model at all: today's price ± 1.2816 σ√n from the last 60 days' volatility;
+                        a model is only worth its GPU time if it beats this on Winkler
+             regime   = realised volatility over the forecast window vs the 60-day volatility before it
+                        (> 1.25× 波動放大, < 0.8× 波動縮小), so a bad stretch can be told apart from a bad model
 Prices are the close on the analysis date and the close h trading days later (no look-ahead, no costs).
 """
 from __future__ import annotations
@@ -49,7 +57,69 @@ def _conn() -> sqlite3.Connection:
     CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY, engine TEXT, created TEXT, period_from TEXT,
         period_to TEXT, n INTEGER, stats TEXT, summary TEXT, patterns TEXT, lessons TEXT, model TEXT, note TEXT);
     """)
+    have = {r[1] for r in c.execute("PRAGMA table_info(checks)")}
+    for col, typ in BAND_COLS:
+        if col not in have:
+            c.execute(f"ALTER TABLE checks ADD COLUMN {col} {typ}")
     return c
+
+
+BAND_COLS = (("winkler", "REAL"), ("pinball", "REAL"), ("side", "INTEGER"), ("base_in", "INTEGER"),
+             ("base_winkler", "REAL"), ("regime", "TEXT"), ("days", "INTEGER"))
+ALPHA = 0.2          # P10–P90 → nominal 80 % coverage
+Z90 = 1.2815515655446004
+
+
+def winkler(y: float, lo: float, hi: float, alpha: float = ALPHA) -> float:
+    w = hi - lo
+    if y < lo:
+        return w + 2 / alpha * (lo - y)
+    if y > hi:
+        return w + 2 / alpha * (y - hi)
+    return w
+
+
+def pinball(y: float, qs: dict[float, float]) -> float:
+    return sum(max(q * (y - v), (q - 1) * (y - v)) for q, v in qs.items()) / len(qs)
+
+
+def band_score(p0: float, p1: float, lo: float, hi: float, med: float | None, sigma: float | None, n: int,
+               realised: float | None) -> dict:
+    """Interval metrics for one forecast (see module docstring), in % of p0."""
+    out = {"winkler": winkler(p1, lo, hi) / p0 * 100, "side": -1 if p1 < lo else 1 if p1 > hi else 0,
+           "pinball": pinball(p1, {0.1: lo, 0.9: hi} | ({0.5: med} if med else {})) / p0 * 100,
+           "base_in": None, "base_winkler": None, "regime": None, "days": n}
+    if sigma and n > 0:
+        import math
+        blo, bhi = p0 * math.exp(-Z90 * sigma * math.sqrt(n)), p0 * math.exp(Z90 * sigma * math.sqrt(n))
+        out["base_in"] = int(blo <= p1 <= bhi)
+        out["base_winkler"] = winkler(p1, blo, bhi) / p0 * 100
+        if realised is not None:
+            k = realised / sigma
+            out["regime"] = "波動放大" if k > 1.25 else "波動縮小" if k < 0.8 else "一般"
+    return out
+
+
+def _vol_before(sym: str, day: str, n: int = 60) -> float | None:
+    """Daily log-return standard deviation over the n trading days up to `day`."""
+    import numpy as np
+    d0 = dt.date.fromisoformat(day)
+    df = market.history(sym, start=(d0 - dt.timedelta(days=int(n * 1.6) + 10)).isoformat(),
+                        end=(d0 + dt.timedelta(days=1)).isoformat())
+    if df is None or not len(df):
+        return None
+    c = [float(v) for t, v in df["Close"].dropna().items() if str(getattr(t, "date", lambda: t)())[:10] <= day][-(n + 1):]
+    if len(c) < 21:
+        return None
+    r = np.diff(np.log(c))
+    return float(r.std(ddof=1))
+
+
+def _realised(closes: list[float]) -> float | None:
+    import numpy as np
+    if len(closes) < 6:
+        return None
+    return float(np.diff(np.log(closes)).std(ddof=1))
 
 
 def _now() -> str:
@@ -168,7 +238,9 @@ def check(today: dt.date | None = None) -> int:
     with _conn() as c:
         rows = c.execute("SELECT id, engine, date, ticker, dir, price_at, fc FROM analyses WHERE ticker IS NOT NULL "
                          "AND ticker NOT LIKE 'FUND:%' AND date IS NOT NULL").fetchall()
-        done = {(a, h) for a, h in c.execute("SELECT analysis_id, h FROM checks")}
+        # horizon-end band checks made before the interval scores existed are redone once to fill them in
+        done = {(a, h) for a, h, w, ib in c.execute("SELECT analysis_id, h, winkler, in_band FROM checks")
+                if h != 0 or w is not None or ib is None}
     cache: dict = {}
 
     def series(sym, day):
@@ -210,6 +282,13 @@ def check(today: dt.date | None = None) -> int:
                        "hit": None if d is None else int((p1 > p0) if d == 1 else (p1 < p0) if d == -1 else abs(p1 / p0 - 1) * 100 < 3),
                        "in_band": None if lo is None or hi is None else int(lo <= p1 <= hi),
                        "err": None if not med else (med / p1 - 1) * 100}
+                if lo is not None and hi is not None:
+                    try:
+                        sig = _vol_before(sym, day)
+                    except Exception as e:  # noqa: BLE001
+                        log.info("ledger vol %s: %s", sym, e)
+                        sig = None
+                    rec |= band_score(p0, p1, lo, hi, med, sig, len(upto), _realised([p0] + [v for _, v in upto]))
             else:
                 if len(after) < h:
                     continue
@@ -224,10 +303,10 @@ def check(today: dt.date | None = None) -> int:
                     hit = int(ret > 0) if d == 1 else int(ret < 0) if d == -1 else int(abs(ret) < NEUTRAL_BAND[h])
                 ex = None if bret is None or d in (None, 0) else d * (ret - bret)
                 rec = {"due": due, "price": p1, "ret": ret, "bench": bret, "excess": ex, "hit": hit, "in_band": None, "err": None}
+            cols = ["due", "price", "ret", "bench", "excess", "hit", "in_band", "err"] + [k for k, _ in BAND_COLS]
             with _lock, _conn() as c:
-                c.execute("INSERT OR REPLACE INTO checks(analysis_id,h,due,price,ret,bench,excess,hit,in_band,err,checked) "
-                          "VALUES(?,?,?,?,?,?,?,?,?,?,?)", (aid, h, rec["due"], rec["price"], rec["ret"], rec["bench"],
-                                                           rec["excess"], rec["hit"], rec["in_band"], rec["err"], _now()))
+                c.execute(f"INSERT OR REPLACE INTO checks(analysis_id,h,{','.join(cols)},checked) VALUES(?,?,{','.join('?' * len(cols))},?)",
+                          (aid, h, *[rec.get(k) for k in cols], _now()))
             n += 1
     return n
 
@@ -288,9 +367,44 @@ def stats() -> dict:
             if n:
                 out.setdefault(eng, {"engine": eng, "name": LABEL.get(eng, eng), "n": 0, "h": {}})["band"] = {
                     "n": n, "in": inb or 0, "rate": (inb or 0) / n * 100, "abs_err": err}
+        for eng, n, wk, pb, below, above, bn, bin_, bwk in c.execute(
+                "SELECT a.engine, COUNT(k.winkler), AVG(k.winkler), AVG(k.pinball), SUM(k.side=-1), SUM(k.side=1), "
+                "COUNT(k.base_in), SUM(k.base_in), AVG(k.base_winkler) FROM checks k JOIN analyses a ON a.id=k.analysis_id "
+                "WHERE k.h=0 AND k.winkler IS NOT NULL GROUP BY a.engine"):
+            b = out.get(eng, {}).get("band")
+            if b is None or not n:
+                continue
+            b |= {"scored": n, "winkler": wk, "pinball": pb, "below": below or 0, "above": above or 0,
+                  "base_n": bn, "base_rate": (bin_ or 0) / bn * 100 if bn else None, "base_winkler": bwk, "regimes": {}}
+            for rg, rn, rin, rwk in c.execute(
+                    "SELECT k.regime, COUNT(*), SUM(k.in_band), AVG(k.winkler) FROM checks k JOIN analyses a ON a.id=k.analysis_id "
+                    "WHERE k.h=0 AND a.engine=? AND k.regime IS NOT NULL GROUP BY k.regime", (eng,)):
+                b["regimes"][rg] = {"n": rn, "rate": (rin or 0) / rn * 100, "winkler": rwk}
+            b["notes"] = band_notes(b)
         for eng, created, model in c.execute("SELECT engine, MAX(created), model FROM reviews GROUP BY engine"):
             if eng in out:
                 out[eng]["last_review"] = created
+    return out
+
+
+def band_notes(b: dict) -> list[str]:
+    """Plain-language reading of a model's interval scores (needs ~10 forecasts before saying anything firm)."""
+    n = b.get("scored") or 0
+    if n < 10:
+        return [f"已到期 {n} 筆，至少 10 筆再判斷區間準不準。"]
+    out = []
+    r = b["rate"]
+    if r < 70:
+        side = "多半是漲過頭" if b["above"] > b["below"] * 1.5 else "多半是跌破" if b["below"] > b["above"] * 1.5 else "上下都有"
+        out.append(f"區間太窄：說好包住 80%，實際只包住 {r:.0f}%（{side}）。")
+    elif r > 90:
+        out.append(f"區間太寬：實際包住 {r:.0f}%，比 80% 多，區間雖然安全但資訊量少。")
+    else:
+        out.append(f"區間寬度合理：實際包住 {r:.0f}%（目標 80%）。")
+    if b.get("base_winkler") is not None:
+        d = b["winkler"] - b["base_winkler"]
+        out.append(("比" if d < 0 else "不如") + f"只用歷史波動的基準區間：Winkler {b['winkler']:.1f} vs {b['base_winkler']:.1f}"
+                   f"（越低越好；基準包住 {b['base_rate']:.0f}%）。" + ("" if d < 0 else "模型沒有比「什麼都不預測」更好。"))
     return out
 
 

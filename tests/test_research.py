@@ -337,6 +337,31 @@ def test_random_test_and_scan(R):
     assert [p["id"] for p in V.numeric_params(spec)] == ["c0:0", "top_n"]
     assert V.apply_param(spec, "c0:0", 70)["conditions"] == ["收盤價 > 70"]
     assert V.grid_values(2, True) == [1, 2, 3, 4, 5] and V.grid_values(10, True) == [6, 8, 10, 12, 14]
+    # Sharpe uncertainty: bootstrap interval around the point estimate, DSR uses the 25 scan cells as trials
+    bs, ds = out["bootstrap"], out["deflated"]
+    assert bs["p5"] < rt["strategy"]["sharpe"] < bs["p95"] and bs["p_positive"] > 90
+    assert ds["trials"] == 25 and ds["dsr"] <= ds["psr"] and any("Deflated Sharpe" in x for x in out["verdict"])
+
+
+def test_deflated_sharpe_math():
+    import numpy as np
+    import pandas as pd
+    from ft_common.research import validate as V
+    idx = pd.bdate_range("2015-01-01", periods=1500)
+    noise = pd.Series(np.random.default_rng(0).normal(0, 0.01, 1500), index=idx)
+    good = noise + 0.001  # daily Sharpe ≈ 0.1 → annualised ≈ 1.6
+    assert V.deflated_sharpe(good)["psr"] > 99
+    # the best of 100 pure-noise strategies: PSR looks great, DSR sees through it
+    rng = np.random.default_rng(1)
+    trials = [pd.Series(rng.normal(0, 0.01, 1500), index=idx) for _ in range(100)]
+    sh = [float(t.mean() / t.std() * np.sqrt(252)) for t in trials]
+    best = trials[int(np.argmax(sh))]
+    d = V.deflated_sharpe(best, sh)
+    assert d["psr"] > 90 and d["dsr"] < 70
+    # the noise benchmark SR* lands near the best noise Sharpe actually observed
+    assert abs(d["sr0"] - max(sh)) < 0.8
+    b = V.bootstrap_sharpe(noise)
+    assert b["p5"] < 0 < b["p95"]
 
 
 def test_disposal_parser_and_mask(R):

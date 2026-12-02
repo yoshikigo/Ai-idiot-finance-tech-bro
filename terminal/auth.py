@@ -25,6 +25,7 @@ import datetime as dt
 import struct
 import hashlib
 import hmac
+import json
 import os
 import re
 import secrets
@@ -96,6 +97,12 @@ def _conn() -> sqlite3.Connection:
         secret TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0, last_step INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS totp_recovery(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         code_hash TEXT NOT NULL, used TEXT);
+    CREATE TABLE IF NOT EXISTS rebal(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        targets TEXT NOT NULL DEFAULT '{}', cash TEXT NOT NULL DEFAULT '{}', gap_pp REAL NOT NULL DEFAULT 5,
+        lot_tw INTEGER NOT NULL DEFAULT 1, updated TEXT);
+    CREATE TABLE IF NOT EXISTS nav(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, date TEXT NOT NULL,
+        total_twd REAL NOT NULL, cash_twd REAL NOT NULL, basis_twd REAL, alloc TEXT NOT NULL, at TEXT NOT NULL,
+        PRIMARY KEY(user_id, date));
     """)
     return c
 
@@ -565,7 +572,144 @@ def portfolio(user_id: int) -> dict:
 def list_holdings(req: Request, resp: Response):
     _no_store(resp)
     u = require_user(req)
-    return {"user": u["username"], **portfolio(u["id"])}
+    pf = portfolio(u["id"])
+    try:  # every complete look at the portfolio also records today's total (one row per day, last one wins)
+        record_nav(u["id"], pf)
+    except Exception as e:  # noqa: BLE001
+        print("nav snapshot failed:", e)
+    return {"user": u["username"], **pf}
+
+
+# ------------------------------------------------------------------ 目標配置、再平衡、每日淨值
+def _tw_today() -> str:
+    import datetime as _dt
+    return (_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(hours=8)).date().isoformat()
+
+
+def _rebal_settings(uid: int) -> dict:
+    with _conn() as c:
+        r = c.execute("SELECT targets, cash, gap_pp, lot_tw FROM rebal WHERE user_id=?", (uid,)).fetchone()
+    if not r:
+        return {"targets": {}, "cash": {}, "gap_pp": 5.0, "lot_tw": 1}
+    return {"targets": json.loads(r[0] or "{}"), "cash": json.loads(r[1] or "{}"), "gap_pp": r[2], "lot_tw": r[3]}
+
+
+def _fx_rates(pf: dict) -> dict:
+    fx = {"TWD": 1.0}
+    for r in pf["rows"]:
+        if r.get("fx") and r.get("currency"):
+            fx[r["currency"]] = r["fx"]
+    missing = [c for c in ("USD", "JPY") if c not in fx]
+    if missing and quotes_fn:
+        qs = {q["symbol"]: q for q in quotes_fn([FX_SYM[c] for c in missing])}
+        for c in missing:
+            v = _fx(c, qs)
+            if v:
+                fx[c] = v
+    return fx
+
+
+def _cash_twd(cash: dict, fx: dict) -> float:
+    return sum(a * fx[c] for c, a in (cash or {}).items() if a and fx.get(c))
+
+
+def record_nav(uid: int, pf: dict | None = None):
+    from ft_common import rebalance
+    pf = pf or portfolio(uid)
+    st = _rebal_settings(uid)
+    snap = rebalance.snapshot(pf["rows"], _cash_twd(st["cash"], _fx_rates(pf)) if st["cash"] else 0.0)
+    if not snap:
+        return None
+    with _lock, _conn() as c:
+        c.execute("INSERT OR REPLACE INTO nav(user_id,date,total_twd,cash_twd,basis_twd,alloc,at) VALUES(?,?,?,?,?,?,?)",
+                  (uid, _tw_today(), snap["total_twd"], snap["cash_twd"], snap["basis_twd"],
+                   json.dumps(snap["alloc"], ensure_ascii=False), _now()))
+    return snap
+
+
+def record_nav_all():
+    """Daily snapshot for every user with holdings (run by the terminal's background loop)."""
+    with _conn() as c:
+        uids = [r[0] for r in c.execute("SELECT DISTINCT user_id FROM holdings UNION SELECT user_id FROM rebal")]
+    n = 0
+    for uid in uids:
+        try:
+            n += bool(record_nav(uid))
+        except Exception as e:  # noqa: BLE001
+            print("nav snapshot failed:", uid, e)
+    return n
+
+
+@router.get("/api/me/rebalance")
+def get_rebalance(req: Request, resp: Response):
+    """目標配置與再平衡建議（整股、依市場交易單位）。只在本機計算，不經過任何 AI。"""
+    _no_store(resp)
+    u = require_user(req)
+    from ft_common import rebalance
+    pf = portfolio(u["id"])
+    st = _rebal_settings(u["id"])
+    fx = _fx_rates(pf)
+    return {"settings": st, "fx": fx, **rebalance.plan(pf["rows"], st["cash"], st["targets"], fx, st["gap_pp"], st["lot_tw"])}
+
+
+@router.put("/api/me/rebalance")
+async def put_rebalance(req: Request):
+    _csrf(req)
+    u = require_user(req)
+    from ft_common import rebalance
+    b = await req.json()
+    cur = _rebal_settings(u["id"])
+    targets = cur["targets"]
+    if "targets" in b:
+        targets = {}
+        for k, v in (b.get("targets") or {}).items():
+            k = str(k).strip()[:40]
+            if not k or v in (None, ""):
+                continue
+            try:
+                v = float(v)
+            except (TypeError, ValueError) as e:
+                raise HTTPException(400, f"{k} 的目標要是數字") from e
+            if not 0 <= v <= 100:
+                raise HTTPException(400, f"{k} 的目標要在 0～100%")
+            targets[k] = v
+        if len(targets) > 200:
+            raise HTTPException(400, "目標太多")
+    cash = cur["cash"]
+    if "cash" in b:
+        cash = {}
+        for k, v in (b.get("cash") or {}).items():
+            if k not in rebalance.CASH_CCY or v in (None, ""):
+                continue
+            try:
+                v = float(v)
+            except (TypeError, ValueError) as e:
+                raise HTTPException(400, "現金要是數字") from e
+            if not 0 <= v <= 1e12:
+                raise HTTPException(400, "現金不能是負數")
+            cash[k] = v
+    gap = float(b.get("gap_pp", cur["gap_pp"]) or 5)
+    lot = int(b.get("lot_tw", cur["lot_tw"]) or 1)
+    if not 0.5 <= gap <= 50 or lot not in (1, 1000):
+        raise HTTPException(400, "偏離門檻 0.5～50 個百分點；台股單位 1 或 1000 股")
+    with _lock, _conn() as c:
+        c.execute("INSERT OR REPLACE INTO rebal(user_id,targets,cash,gap_pp,lot_tw,updated) VALUES(?,?,?,?,?,?)",
+                  (u["id"], json.dumps(targets), json.dumps(cash), gap, lot, _now()))
+    _health_cache.pop(u["id"], None)
+    return {"ok": True}
+
+
+@router.get("/api/me/nav")
+def get_nav(req: Request, resp: Response, days: int = 3650):
+    """每日淨值快照：總資產（台幣）、現金、各持股權重。"""
+    _no_store(resp)
+    u = require_user(req)
+    import datetime as _dt
+    since = (_dt.date.fromisoformat(_tw_today()) - _dt.timedelta(days=max(1, min(days, 36500)))).isoformat()
+    with _conn() as c:
+        rows = c.execute("SELECT date, total_twd, cash_twd, basis_twd, alloc FROM nav WHERE user_id=? AND date>=? ORDER BY date",
+                         (u["id"], since)).fetchall()
+    return {"rows": [{"date": d, "total": t, "cash": ca, "basis": b, "alloc": json.loads(a)} for d, t, ca, b, a in rows]}
 
 
 _health_cache: dict = {}

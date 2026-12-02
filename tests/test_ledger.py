@@ -69,6 +69,10 @@ def test_collect_and_check(L):
     assert j3["checks"]["60"]["hit"] == 1 and j3["lessons_used"] == 0 and j1["lessons_used"] == 1
     t = rec["timesfm:T1"]["checks"]["0"]
     assert t["due"] <= "2026-07-03" and t["in_band"] in (0, 1) and t["err"] is not None
+    # interval scores: closes at 124, inside 110–130 → Winkler = width 20 / price 104; too little history → no baseline
+    assert t["side"] == 0 and abs(t["winkler"] - 20 / 104 * 100) < 1e-6 and t["pinball"] > 0 and t["base_winkler"] is None
+    b = L.stats()["timesfm"]["band"]
+    assert b["scored"] == 1 and b["above"] == 0 and "至少 10 筆" in b["notes"][0]
     assert rec["hedgefund:H1:2317.TW"]["dir"] == -1 and rec["hedgefund:H1:2317.TW"]["checks"]["5"]["hit"] == 1
     assert rec["qlib:Q1"]["scored"] is False and rec["qlib:Q1"]["checks"] == {}
     assert "tradingagents:J9" not in rec
@@ -143,3 +147,25 @@ def test_lessons_ride_along_to_the_engine(L, tmp_path, monkeypatch):
     assert d["stats"]["tradingagents"]["n"] == 3 and d["latest"]["tradingagents"]["lessons"] == ["別追高"]
     t = c.get("/api/agent/ledger").text
     assert "TradingAgents" in t and "別追高" in t and "5日命中 2/3" in t
+
+
+def test_band_score_and_migration(tmp_path, monkeypatch):
+    import sqlite3
+    monkeypatch.setenv("FT_DATA", str(tmp_path))
+    from ft_common import ledger as L
+    # Winkler: inside → width; outside → width + 2/α × miss
+    assert L.winkler(105, 100, 110) == 10 and L.winkler(112, 100, 110) == 10 + 10 * 2
+    sc = L.band_score(100, 104, 95, 108, 101, sigma=0.01, n=20, realised=0.02)
+    assert sc["side"] == 0 and abs(sc["winkler"] - 13) < 1e-9 and sc["regime"] == "波動放大"
+    # baseline band 100·exp(±1.2816·0.01·√20) ≈ 94.4–105.9 holds 104
+    assert sc["base_in"] == 1 and 11 < sc["base_winkler"] < 12
+    # an old ledger without the new columns is upgraded in place
+    (tmp_path / "ledger.sqlite").unlink(missing_ok=True)
+    c = sqlite3.connect(tmp_path / "ledger.sqlite")
+    c.execute("CREATE TABLE checks(analysis_id TEXT, h INTEGER, due TEXT, price REAL, ret REAL, bench REAL, excess REAL, "
+              "hit INTEGER, in_band INTEGER, err REAL, checked TEXT, PRIMARY KEY(analysis_id, h))")
+    c.commit(); c.close()
+    cols = {r[1] for r in L._conn().execute("PRAGMA table_info(checks)")}
+    assert {"winkler", "pinball", "base_winkler", "regime"} <= cols
+    notes = L.band_notes({"scored": 20, "rate": 55, "above": 8, "below": 1, "winkler": 9.0, "base_winkler": 7.5, "base_rate": 78})
+    assert "太窄" in notes[0] and "漲過頭" in notes[0] and "不如" in notes[1]

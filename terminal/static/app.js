@@ -2078,6 +2078,18 @@ function renderAsk(body) {
   logEl.scrollTop = logEl.scrollHeight;
 }
 
+function bandScore(b) {
+  const better = b.base_winkler != null && b.winkler < b.base_winkler;
+  const rg = Object.entries(b.regimes || {}).map(([k, x]) => `${k} ${Math.round(x.rate)}%（${x.n}）`).join("、");
+  return h("div", { class: "lg-band" },
+    h("div", { class: "lg-h" }, h("span", { class: "muted", title: "區間寬度＋落在區間外的距離×10，占分析當天價格的 %；越低越好" }, "Winkler"),
+      h("b", { class: b.base_winkler == null ? "" : better ? "sem-ok" : "sem-bad" }, nf(b.winkler, 1)),
+      h("span", { class: "muted", title: "今天價格 ± 1.28σ√天數（σ＝前 60 日波動），完全不靠模型" }, b.base_winkler != null ? `基準 ${nf(b.base_winkler, 1)}` : "基準 —"),
+      h("span", { class: "muted", title: "跌破區間下緣／漲過上緣的次數" }, `↓${b.below} ↑${b.above}`)),
+    rg ? h("div", { class: "muted lg-note", title: "到期前這段期間的實際波動 vs 分析前 60 日波動" }, "依波動：" + rg) : null,
+    ...(b.notes || []).map((x) => h("div", { class: "lg-note " + (/太窄|太寬|不如/.test(x) ? "warn" : "") }, x)));
+}
+
 function msgEl(m) {
   if (m.role === "job") return jobCard(m);
   const b = h("div", { class: "body " + (m.role === "assistant" ? "md" : "") });
@@ -2660,7 +2672,7 @@ async function refreshHold(i, first) {
   }
   if (S.panes[i].fn !== "HOLD") return;
   const ae2 = document.activeElement;
-  if (!first && (S.panes[i].editing || S.panes[i].dcaEditing || (ae2 && body.contains(ae2) && /INPUT|SELECT|TEXTAREA/.test(ae2.tagName)))) return;
+  if (!first && (S.panes[i].editing || S.panes[i].dcaEditing || S.panes[i].rbDirty || (ae2 && body.contains(ae2) && /INPUT|SELECT|TEXTAREA/.test(ae2.tagName)))) return;
   const scroll = body.scrollTop;
   body.innerHTML = "";
   holdView(i, body, d, dd);
@@ -2728,8 +2740,112 @@ function holdView(i, body, d, dd) {
     const covered = d.exposure.reduce((a, x) => a + x.weight, 0);
     body.append(h("section", { class: "fx-sec" }, h("h4", {}, `供應鏈曝險（佔總市值；地圖外 ${nf(Math.max(0, 100 - covered), 1)}%）`), ex));
   }
+  body.append(rebalSection(i));
+  body.append(navSection(i));
   if (d.rows.filter((r) => r.value_twd).length >= 2) body.append(healthSection(i));
   body.append(dcaSection(i, dd));
+}
+
+/* ---------- 目標配置與再平衡（整股、依市場交易單位；只在本機計算） */
+function rebalSection(i) {
+  const p = S.panes[i];
+  const sec = h("section", { class: "fx-sec rb-sec" });
+  const out = h("div", {}, h("div", { class: "loading" }, "計算再平衡"));
+  sec.append(h("h4", {}, "目標配置與再平衡", h("span", { class: "muted", style: "font-weight:400" }, "　每檔設目標比重，偏離太多時算出要買賣幾股（整股、依市場交易單位，不含手續費與稅）")), out);
+  api("/api/me/rebalance").then((d) => drawRebal(i, out, d)).catch((e) => { out.innerHTML = `<div class="errbox">${esc(e.message)}</div>`; });
+  return sec;
+}
+
+function drawRebal(i, out, d) {
+  const p = S.panes[i];
+  const st = d.settings;
+  out.innerHTML = "";
+  const dirty = () => { p.rbDirty = true; save.disabled = false; };
+  const gap = h("select", { onchange: dirty }, ...[2, 3, 5, 10].map((v) => h("option", { value: v, selected: +st.gap_pp === v ? true : null }, `偏離 ≥ ${v} 個百分點才建議`)));
+  const lot = h("select", { onchange: dirty, title: "台股（上市、上櫃）建議股數的單位" }, h("option", { value: 1, selected: st.lot_tw === 1 ? true : null }, "台股以零股（1 股）計"), h("option", { value: 1000, selected: st.lot_tw === 1000 ? true : null }, "台股以整張（1000 股）計"));
+  const cashIn = {};
+  for (const c of ["TWD", "USD", "JPY"]) cashIn[c] = h("input", { type: "number", min: "0", step: "any", value: st.cash[c] ?? "", placeholder: "0", oninput: dirty, class: "rb-num" });
+  const tIn = {};
+  const save = h("button", { class: "btn", disabled: true, onclick: async () => {
+    const targets = {};
+    for (const [k, el] of Object.entries(tIn)) if (el.value !== "") targets[k] = +el.value;
+    const cash = {}; for (const [c, el] of Object.entries(cashIn)) if (el.value !== "") cash[c] = +el.value;
+    save.disabled = true;
+    try { await api("/api/me/rebalance", { method: "PUT", json: { targets, cash, gap_pp: +gap.value, lot_tw: +lot.value } }); p.rbDirty = false; drawRebal(i, out, await api("/api/me/rebalance")); flash("已儲存目標配置"); }
+    catch (e) { flash(e.message); save.disabled = false; }
+  } }, "儲存");
+  const eq = h("button", { class: "btn ghost", title: "把現金以外的目標設成平均分配", onclick: () => {
+    const ks = Object.keys(tIn).filter((k) => k !== "CASH"); const cashT = +(tIn.CASH.value || 0);
+    ks.forEach((k) => { tIn[k].value = Math.floor(((100 - cashT) / ks.length) * 10) / 10; }); dirty(); } }, "平均分配");
+  const cur = h("button", { class: "btn ghost", title: "把目標設成目前比重（之後只在偏離時提醒）", onclick: () => {
+    for (const it of d.items) if (tIn[it.key] && it.current != null) tIn[it.key].value = Math.round(it.current * 10) / 10; dirty(); } }, "以目前比重為目標");
+  out.append(h("div", { class: "health-bar rb-bar" }, h("span", { class: "muted" }, "現金"),
+    h("label", {}, "台幣 ", cashIn.TWD), h("label", {}, "美元 ", cashIn.USD), h("label", {}, "日圓 ", cashIn.JPY)),
+    h("div", { class: "health-bar rb-bar" }, gap, lot, eq, cur, save));
+  const ACT = { buy: "買進", sell: "賣出" };
+  const t = h("table", { class: "grid rb-tbl" });
+  t.innerHTML = "<thead><tr><th>標的</th><th>市值（台幣）</th><th>現在</th><th>目標 %</th><th>偏離</th><th style=\"text-align:left\">建議</th></tr></thead>";
+  const tb = h("tbody");
+  for (const it of d.items) {
+    const isCash = it.key === "CASH";
+    tIn[it.key] = h("input", { type: "number", min: "0", max: "100", step: "0.1", class: "rb-num", value: isCash ? (it.target_auto ? "" : it.target) : (it.target ?? ""),
+      placeholder: isCash ? `自動 ${nf(it.target, 1)}` : "—", oninput: dirty });
+    let adv;
+    if (isCash) adv = h("span", { class: "muted" }, `照建議買賣後剩 ${nf(it.after_twd, 0)} 元`);
+    else if (it.action === "buy" || it.action === "sell") {
+      const u = it.lot === 1000 ? `${nf(it.units / 1000, 0)} 張` : `${nf(it.units, it.units % 1 ? 4 : 0)} ${it.key.startsWith("FUND:") ? "單位" : "股"}`;
+      adv = h("b", { class: it.action === "buy" ? "up" : "down" }, `${ACT[it.action]} ${u}`, h("span", { class: "muted", style: "font-weight:400" }, `　約 ${nf(it.amount_twd, 0)} 元`));
+    } else adv = h("span", { class: "muted" }, { none: "不動", too_small: "偏離了，但金額不足一個交易單位", no_target: "未設目標", no_price: "沒有報價" }[it.action] || "");
+    const off = it.drift != null && Math.abs(it.drift) >= d.gap_pp;
+    tb.append(h("tr", { class: isCash ? "rb-cash" : "" },
+      h("td", { class: "nm" }, isCash ? "現金" : h("span", {}, h("b", {}, it.key.replace(/\.TWO?$/, "").replace(/^FUND:/, "")), " ", it.name || "")),
+      h("td", {}, it.value_twd != null ? nf(it.value_twd, 0) : "—"),
+      h("td", {}, it.current != null ? nf(it.current, 1) + "%" : "—"),
+      h("td", {}, tIn[it.key]),
+      h("td", { class: off ? (it.drift > 0 ? "up" : "down") : "muted" }, it.drift != null ? `${it.drift > 0 ? "+" : ""}${nf(it.drift, 1)}` : "—"),
+      h("td", { class: "nm" }, adv)));
+  }
+  t.append(tb);
+  out.append(h("div", { class: "hold-scroll" }, t));
+  const sum = Object.entries(tIn).filter(([k]) => k !== "CASH").reduce((a, [, el]) => a + (+el.value || 0), 0);
+  out.append(h("ul", { class: "lab-notes" },
+    h("li", {}, `總資產 ${nf(d.total, 0)} 元（含現金 ${nf(d.cash_twd, 0)}）；目標合計 ${nf(d.targets_sum, 1)}%＋現金 ${nf(d.cash_target, 1)}%${d.cash_target_auto ? "（現金沒填＝剩下的）" : ""}。`),
+    d.buy_twd || d.sell_twd ? h("li", {}, `建議買進合計 ${nf(d.buy_twd, 0)} 元、賣出 ${nf(d.sell_twd, 0)} 元。`) : null,
+    ...d.notes.map((x) => h("li", { class: "warn" }, x)),
+    h("li", {}, "偏離＝現在比重 − 目標（百分點）。股數往下取整到交易單位（台股依設定、日股 100 股、基金與加密貨幣可為小數），所以不會買過頭；不含手續費、稅與匯差。")));
+}
+
+/* ---------- 每日淨值（總資產走勢） */
+function navSection(i) {
+  const sec = h("section", { class: "fx-sec nav-sec" });
+  const out = h("div", {});
+  sec.append(h("h4", {}, "每日淨值", h("span", { class: "muted", style: "font-weight:400" }, "　總資產（持股＋現金，台幣）每天記一筆；打開持股頁或每 3 小時背景更新")), out);
+  api("/api/me/nav").then((d) => drawNav(i, out, d.rows)).catch((e) => { out.innerHTML = `<div class="errbox">${esc(e.message)}</div>`; });
+  return sec;
+}
+
+function drawNav(i, out, rows) {
+  out.innerHTML = "";
+  if (rows.length < 2) { out.append(h("div", { class: "empty" }, rows.length ? `已記錄 ${rows[0].date} 這一天，明天起就能看到走勢。` : "還沒有紀錄（所有持股都有報價與匯率時才會記錄）。")); return; }
+  const last = rows[rows.length - 1];
+  const back = (days) => { const t = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10); let r = null; for (const x of rows) { if (x.date <= t) r = x; else break; } return r; };
+  const ytd = rows.find((x) => x.date >= `${last.date.slice(0, 4)}-01-01`);
+  let peak = -Infinity, mdd = 0; for (const x of rows) { peak = Math.max(peak, x.total); mdd = Math.min(mdd, x.total / peak - 1); }
+  const chg = (r) => (r ? (last.total / r.total - 1) * 100 : null);
+  out.append(h("div", { class: "fx-kpis hold-kpis" },
+    h("div", {}, h("span", { class: "muted" }, `總資產 ${last.date}`), h("b", {}, nf(last.total, 0)), h("span", { class: "muted" }, `現金 ${nf(last.cash, 0)}`)),
+    ...[["近 1 個月", 30], ["近 3 個月", 91], ["近 1 年", 365]].map(([l, n]) => { const v = chg(back(n)); return h("div", {}, h("span", { class: "muted" }, l), h("b", { class: cls(v) }, v == null ? "—" : pct(v)), h("span", { class: "muted" }, "含加減碼")); }),
+    h("div", {}, h("span", { class: "muted" }, "今年以來"), h("b", { class: cls(chg(ytd)) }, pct(chg(ytd))), h("span", { class: "muted" }, `最大回落 ${pct(mdd * 100)}`))));
+  const box = h("div", { class: "nav-chart" });
+  out.append(box, h("div", { class: "muted lg-note" }, "總資產的變化包含你自己加碼、減碼與存入現金，不等於投資報酬率；虛線是持股成本＋現金。"));
+  requestAnimationFrame(() => {
+    const ch = LightweightCharts.createChart(box, { ...chartTheme(), autoSize: true, localization: { priceFormatter: (v) => nf(v, 0) } });
+    const a = ch.addAreaSeries({ lineColor: "#ff9960", topColor: "rgba(255,153,96,.25)", bottomColor: "rgba(255,153,96,0)", lineWidth: 2, priceLineVisible: false });
+    a.setData(rows.map((x) => ({ time: x.date, value: x.total })));
+    if (rows.some((x) => x.basis)) { const b = ch.addLineSeries({ color: "#8d999f", lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false });
+      b.setData(rows.filter((x) => x.basis).map((x) => ({ time: x.date, value: x.basis + (x.cash || 0) }))); }
+    ch.timeScale().fitContent();
+  });
 }
 
 /* ---------- 分析工具箱（技術／選擇權／評等籌碼／財報季／價值／市場情報） */
@@ -3296,7 +3412,8 @@ async function renderLedger(i, body, p) {
       try { const r = await api("/api/ledger/refresh", { method: "POST" }); flash(`新增 ${r.added} 筆、核對 ${r.checked} 筆`); } catch (x) { flash(x.message); }
       renderPane(i); } }, "↻ 收集＋核對"));
   body.append(bar, h("div", { class: "lg-rule muted" },
-    "核對方式：分析當天收盤 → 5／20／60 個交易日後收盤。看多漲了、看空跌了、中性漲跌在 2／4／7% 內算對；超額＝同期扣掉大盤（台股 0050、其他 S&P 500），依看多看空方向計。TimesFM 看到期日有沒有落在 80% 區間。不含交易成本。"));
+    "核對方式：分析當天收盤 → 5／20／60 個交易日後收盤。看多漲了、看空跌了、中性漲跌在 2／4／7% 內算對；超額＝同期扣掉大盤（台股 0050、其他 S&P 500），依看多看空方向計。"
+    + "TimesFM／Kronos 看到期日有沒有落在 80% 區間，並用 Winkler 分數（區間寬度＋落在區間外的距離 ×10，占當天價格 %，越低越好）和「只用過去 60 日波動」的基準區間比較。不含交易成本。"));
   const holder = h("div", {}, h("div", { class: "loading" }, "讀取分析紀錄"));
   body.append(holder);
   let d;
@@ -3320,8 +3437,9 @@ async function renderLedger(i, body, p) {
     const card = h("section", { class: "lg-card" },
       h("div", { class: "lg-card-h" }, h("b", {}, s.name), h("span", { class: "muted" }, `${s.n} 次分析`)),
       ...(["qlib", "finrl", "research"].includes(e) ? [h("div", { class: "muted lg-note" }, "選股／回測類：只記錄，不做方向核對")] : ["5", "20", "60"].map(row)),
-      s.band ? h("div", { class: "lg-h" }, h("span", { class: "muted" }, "80% 區間"), h("b", {}, `${Math.round(s.band.rate)}%`),
-        h("span", { class: "muted" }, `${s.band.in}/${s.band.n}`), h("span", { class: "muted" }, `誤差 ${nf(s.band.abs_err, 1)}%`)) : null);
+      s.band ? h("div", { class: "lg-h" }, h("span", { class: "muted" }, "80% 區間"), h("b", { class: s.band.n >= 10 ? (Math.abs(s.band.rate - 80) <= 10 ? "sem-ok" : "sem-bad") : "" }, `${Math.round(s.band.rate)}%`),
+        h("span", { class: "muted" }, `${s.band.in}/${s.band.n}`), h("span", { class: "muted" }, `誤差 ${nf(s.band.abs_err, 1)}%`)) : null,
+      s.band && s.band.winkler != null ? bandScore(s.band) : null);
     const acts = h("div", { class: "lg-acts" });
     if (!["qlib", "finrl", "research"].includes(e))
       acts.append(h("button", { class: "mini", title: "讓本機 Ollama 根據已核對的結果寫檢討，並整理成給這個 agent 的提醒", onclick: async (ev) => {
@@ -3368,7 +3486,8 @@ async function renderLedger(i, body, p) {
     if (hk === "fc") {
       const c = r.checks["0"];
       if (!c) return h("td", { class: "muted" }, `⏳ ${r.fc.horizon_end.slice(5)}`);
-      return h("td", { title: `到期 ${c.due} 收 ${nf(c.price, 2)}；中位數誤差 ${pct(c.err, 1)}` }, c.in_band ? "✅ 區間內" : "❌ 區間外", h("small", { class: cls(c.ret) }, ` ${pct(c.ret, 1)}`));
+      return h("td", { title: `到期 ${c.due} 收 ${nf(c.price, 2)}；中位數誤差 ${pct(c.err, 1)}` + (c.winkler != null ? `；Winkler ${nf(c.winkler, 1)}` + (c.base_winkler != null ? `（基準 ${nf(c.base_winkler, 1)}）` : "") : "") + (c.regime ? `；${c.regime}` : "") },
+        c.in_band ? "✅ 區間內" : c.side === 1 ? "❌ 漲過上緣" : c.side === -1 ? "❌ 跌破下緣" : "❌ 區間外", h("small", { class: cls(c.ret) }, ` ${pct(c.ret, 1)}`));
     }
     const c = r.checks[hk];
     if (!c) return h("td", { class: "muted", title: "預計到期日" }, r.due_est && r.due_est[hk] ? `⏳ ${r.due_est[hk].slice(5)}` : "—");
@@ -4172,7 +4291,10 @@ function labValidate(i, box, st) {
     metricCard("策略年化（快速模擬）", fmtp(rs.cagr), `夏普 ${fmtn(rs.sharpe)}`, null),
     metricCard("隨機選股年化中位數", fmtp(rr.cagr_median), `90%：${fmtp(rr.cagr_p5)}～${fmtp(rr.cagr_p95)}`, null),
     metricCard("贏過的隨機組合", rr.beat_share + "%", `中位數夏普 ${fmtn(rr.sharpe_median)}`, rr.beat_share >= 95, true),
-    v.split && v.split.in ? metricCard("樣本內 → 樣本外 夏普", `${fmtn(v.split.in.sharpe)} → ${fmtn(v.split.out.sharpe)}`, `${v.split.cut} 切開`, !v.split.faded, true) : null));
+    v.split && v.split.in ? metricCard("樣本內 → 樣本外 夏普", `${fmtn(v.split.in.sharpe)} → ${fmtn(v.split.out.sharpe)}`, `${v.split.cut} 切開`, !v.split.faded, true) : null,
+    v.bootstrap && v.bootstrap.p5 != null ? metricCard("夏普 90% 信賴區間", `${fmtn(v.bootstrap.p5)}～${fmtn(v.bootstrap.p95)}`, `區塊自助法 · ${v.bootstrap.p_positive}% 重抽 > 0`, v.bootstrap.p5 > 0, true) : null,
+    v.deflated && v.deflated.dsr != null ? metricCard("Deflated Sharpe", v.deflated.dsr + "%", `扣掉試 ${v.deflated.trials} 組參數的運氣 · 要 ≥ 95%`, v.deflated.dsr >= 95, true)
+      : v.deflated && v.deflated.psr != null ? metricCard("夏普 > 0 的機率", v.deflated.psr + "%", "Probabilistic Sharpe · 勾參數掃描可再扣運氣", v.deflated.psr >= 95, true) : null));
   const cbox = h("div", { class: "lab-chart" });
   box.append(h("div", { class: "lab-sec" }, "淨值：策略 vs 隨機選股（中位數與 5–95% 範圍）", h("span", { class: "lab-leg" }, h("i", { style: "background:var(--amber)" }), "策略 ", h("i", { style: "background:#8d999f" }), "隨機中位數 ", h("i", { style: "background:#5f6b72" }), "5%／95%")), cbox,
     h("div", { class: "val-hist", html: histSvg(rt.hist, rs.sharpe) }));

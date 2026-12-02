@@ -172,6 +172,76 @@ def verdict(rt: dict, sp: dict) -> list[str]:
     return out
 
 
+# ---------------------------------------------------------------- 1b) Sharpe 的不確定性：區塊自助法信賴區間、Deflated Sharpe
+def bootstrap_sharpe(r: pd.Series, n_boot: int = 1000, block: int | None = None, seed: int = 11) -> dict:
+    """Circular block bootstrap of the annualised Sharpe ratio. Blocks keep autocorrelation and volatility
+    clustering, so the interval is honest about runs of good / bad months (an i.i.d. bootstrap is too narrow)."""
+    x = r.dropna().values.astype(float)
+    T = len(x)
+    if T < 60:
+        return {}
+    block = int(block or max(5, min(60, round(T ** (1 / 3) * 2))))
+    rng = np.random.default_rng(seed)
+    nb = int(math.ceil(T / block))
+    starts = rng.integers(0, T, size=(n_boot, nb))
+    idx = (starts[:, :, None] + np.arange(block)[None, None, :]).reshape(n_boot, -1)[:, :T] % T
+    S = x[idx]
+    sd = S.std(axis=1, ddof=1)
+    sh = np.where(sd > 0, S.mean(axis=1) / np.where(sd > 0, sd, 1) * math.sqrt(252), 0.0)
+    lo, med, hi = np.percentile(sh, [5, 50, 95])
+    return {"n": n_boot, "block": block, "p5": _r(lo), "median": _r(med), "p95": _r(hi),
+            "p_positive": round(float((sh > 0).mean()) * 100, 1)}
+
+
+EULER_GAMMA = 0.5772156649015329
+
+
+def deflated_sharpe(r: pd.Series, trial_sharpes: list[float] | None = None) -> dict:
+    """Probabilistic / Deflated Sharpe Ratio (Bailey & López de Prado 2012, 2014), all in per-day units.
+
+    PSR(SR*) = Φ( (SR − SR*)·√(T−1) / √(1 − γ3·SR + (γ4 − 1)/4·SR²) ), with SR the daily Sharpe, γ3 skew, γ4 kurtosis.
+    PSR uses SR* = 0. DSR uses the Sharpe you'd expect from the best of N tries that are all pure noise:
+      SR* = √Var(SR_n) · ((1 − γ)·Φ⁻¹(1 − 1/N) + γ·Φ⁻¹(1 − 1/(N·e)))
+    where SR_n are the Sharpes of the N parameter sets tried (annualised in, converted here)."""
+    from scipy import stats as st
+    x = r.dropna().values.astype(float)
+    T = len(x)
+    if T < 60 or x.std(ddof=1) == 0:
+        return {}
+    sr = x.mean() / x.std(ddof=1)
+    g3 = float(st.skew(x))
+    g4 = float(st.kurtosis(x, fisher=False))
+    den = math.sqrt(max(1e-9, 1 - g3 * sr + (g4 - 1) / 4 * sr * sr))
+
+    def psr(sr_star):
+        return float(st.norm.cdf((sr - sr_star) * math.sqrt(T - 1) / den))
+
+    out = {"T": T, "skew": _r(g3), "kurtosis": _r(g4), "sharpe": _r(sr * math.sqrt(252)), "psr": round(psr(0.0) * 100, 1)}
+    tr = [v / math.sqrt(252) for v in (trial_sharpes or []) if v is not None and np.isfinite(v)]
+    if len(tr) >= 2:
+        N = len(tr)
+        v = float(np.var(tr, ddof=1))
+        sr0 = math.sqrt(v) * ((1 - EULER_GAMMA) * st.norm.ppf(1 - 1 / N) + EULER_GAMMA * st.norm.ppf(1 - 1 / (N * math.e)))
+        out |= {"trials": N, "sr0": _r(sr0 * math.sqrt(252)), "dsr": round(psr(sr0) * 100, 1)}
+    return out
+
+
+def stat_notes(bs: dict, ds: dict) -> list[str]:
+    out = []
+    if bs:
+        bad = bs["p5"] is not None and bs["p5"] <= 0
+        out.append(f"{'✗' if bad else '✓'} 夏普 90% 信賴區間 {bs['p5']}～{bs['p95']}（區塊自助法，{bs['n']} 次、每塊 {bs['block']} 天）；"
+                   f"{bs['p_positive']:.0f}% 的重抽結果夏普大於 0。" + ("下限 ≤ 0：無法排除這段績效只是運氣。" if bad else ""))
+    if ds.get("dsr") is not None:
+        ok = ds["dsr"] >= 95
+        out.append(f"{'✓' if ok else '✗'} 扣掉試參數的運氣後（Deflated Sharpe）：試了 {ds['trials']} 組參數，全是雜訊時最好那組也會有夏普約 "
+                   f"{ds['sr0']}；目前策略真的勝過它的機率 {ds['dsr']:.0f}%（要 ≥ 95% 才算）。")
+    elif ds.get("psr") is not None:
+        out.append(f"夏普大於 0 的機率（Probabilistic Sharpe，已考慮偏態 {ds['skew']}、峰態 {ds['kurtosis']}）{ds['psr']:.0f}%。"
+                   "勾選參數掃描後，會再扣掉試多組參數的運氣（Deflated Sharpe）。")
+    return out
+
+
 # ---------------------------------------------------------------- 3) parameters
 def numeric_params(spec: dict) -> list[dict]:
     """Numbers in the strategy that can be scanned: each literal in a condition / the rank, and 前 N 檔."""
@@ -410,14 +480,20 @@ def run(spec: dict, params: list[str] | None = None, n: int | None = None) -> di
     rt = random_test(P, sim, strat_picks, n=n)
     strat = rt.pop("_strat_returns")
     sp = split_test(strat)
+    bs = bootstrap_sharpe(strat)
     out = {"spec": P["s"], "random": rt, "split": sp, "verdict": verdict(rt, sp), "params": numeric_params(P["s"]),
+           "bootstrap": bs,
            "disposal": B.disposal_note(P["s"]),
            "method": "快速模擬：訊號隔天起以收盤價計報酬、等權重（受單檔上限限制）、換股時依週轉扣手續費／證交稅／滑價；"
                      "不含停損停利與進場當天開盤到收盤的漲跌，所以數字和完整回測略有差異，但策略與隨機／各參數組合用同一套算法，彼此可比。"}
     if params == "auto":  # the first two numbers of the strategy's conditions (前 N 檔 if there are none)
         ps = [p["id"] for p in out["params"]]
         params = [x for x in ps if x != "top_n"][:2] or ["top_n"]
+    trials = None
     if params:
         out["scan"] = scan(spec, params, P, sim)
+        trials = [v for row in out["scan"]["sharpe"] for v in row if v is not None]
+    out["deflated"] = deflated_sharpe(strat, trials)
+    out["verdict"] += stat_notes(bs, out["deflated"])
     out["seconds"] = round(time.time() - t0, 1)
     return B.py(out)

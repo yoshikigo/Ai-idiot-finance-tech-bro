@@ -1301,6 +1301,17 @@ def _warm():
                     print("fomc sync failed:", e)
                 _t.sleep(3 * 3600)
         threading.Thread(target=_fomc_loop, daemon=True).start()
+    if os.environ.get("FT_NAV", "1") != "0":
+        def _nav_loop():  # 每日淨值：即使沒人打開持股頁也記錄（台股收盤後與美股收盤後各更新一次當天那筆）
+            import time as _t
+            _t.sleep(600)
+            while True:
+                try:
+                    auth.record_nav_all()
+                except Exception as e:  # noqa: BLE001
+                    print("nav loop failed:", e)
+                _t.sleep(3 * 3600)
+        threading.Thread(target=_nav_loop, daemon=True).start()
     if os.environ.get("FT_EVENTS", "1") != "0":
         threading.Thread(target=events.loop_forever, args=(lambda: ollama.resolve(llm_block(load_settings()), "ask"),),
                          daemon=True).start()

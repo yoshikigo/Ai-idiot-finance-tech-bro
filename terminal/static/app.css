@@ -1029,3 +1029,16 @@ table.health-corr td { text-align: center; }
 .dca-split { margin: 8px 0 12px; }
 .dca-cmp { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 8px 0 2px; font-family: var(--mono); font-size: 12.5px; }
 @media (max-width: 820px) { .hrc-row { grid-template-columns: 110px 1fr 110px; } }
+
+.lg-band { border-top: 1px dashed var(--line, #2a3138); margin-top: 4px; padding-top: 4px; }
+.lg-note.warn { color: var(--amber, #ffb000); }
+
+.rb-bar { flex-wrap: wrap; gap: 6px 10px; }
+.rb-bar label { display: inline-flex; align-items: center; gap: 4px; color: var(--dim, #8d999f); }
+.rb-num { width: 90px; text-align: right; }
+.rb-tbl td input.rb-num, .rb-bar input.rb-num { width: 84px; background: var(--panel-2); color: var(--text); border: 1px solid var(--line-2); border-radius: 6px; padding: 3px 6px; font: inherit; }
+.rb-tbl tr.rb-cash td { border-top: 1px dashed var(--line, #2a3138); }
+.lab-notes li.warn { color: var(--amber, #ffb000); }
+.nav-chart { height: 220px; margin: 6px 0; }
+.sem-ok { color: var(--ok) !important; } .sem-bad { color: var(--bad) !important; }
+.lg-band .lg-h { flex-wrap: wrap; }
