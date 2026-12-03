@@ -2,6 +2,17 @@
 
 各版本新增功能的詳細說明（新的在上面）。使用方式請看 [README](README.md)。
 
+## 🕯 走勢主圖改用 KLineChart：技術指標、副圖、畫線工具（2026.12.03-54）
+
+- 走勢（`GP`）與盤中（`GIP`）主圖、總覽頁的近一年 K 線，從 TradingView Lightweight Charts 換成 [KLineChart](https://github.com/klinecharts/KLineChart) v10.1.1（Apache 2.0，`terminal/static/vendor/klinecharts.min.js`，約 240 KB 未壓縮）。其他小圖（淨值、匯率、定期定額、總經、基金淨值）仍用 Lightweight Charts。
+- **指標 ▾**：疊在 K 線上 MA（預設 20／60）、EMA、BOLL、SAR、BBI；副圖 VOL、MACD、KDJ、RSI（6／14）、BIAS、OBV、CCI、DMI、WR、TRIX、PSY、BRAR、ROC。選擇存在瀏覽器（`ft.kInd`），所有標的共用。
+- **畫線工具**：趨勢線、射線、水平線、垂直線、平行通道、費波納契、📏 量測（漲跌幅、價差、K 棒數）、文字註記、自由畫筆；每檔各自存在瀏覽器（`ft.draw.<代號>`，盤中另存），右鍵刪一條、🗑 全刪；📷 下載 PNG。
+- 原本的疊加都搬過來：TimesFM 色帶與中位數、Kronos 半透明 K 棒與 P10／P90、📌 大事與 🌐 事件標記（滑過看說明、點一下開「大事」頁）、MAX／BitoPro 比價線；預測與比價線會一起納入價格軸範圍，右側自動留出預測天數的空間。
+- 台股紅漲綠跌設定、經典／簡潔兩種版面配色都照舊；時間軸日線用交易日期、盤中用瀏覽器時區。
+- 新檔案：`terminal/static/kchart.js`（主圖、工具列、自訂疊加）、`vendor/klinecharts.NOTICE.txt`。
+
+升級：`./install.sh terminal`，裝完 Ctrl+Shift+R。
+
 ## 📐 策略統計檢定、預測區間打分、目標配置與再平衡（2026.12.03-53）
 
 參考 [ricky5932TW/market-terminal](https://github.com/ricky5932TW/market-terminal)（MIT）的想法，依原始論文與本專案的資料重寫。

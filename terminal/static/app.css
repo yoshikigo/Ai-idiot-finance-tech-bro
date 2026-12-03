@@ -1042,3 +1042,16 @@ table.health-corr td { text-align: center; }
 .nav-chart { height: 220px; margin: 6px 0; }
 .sem-ok { color: var(--ok) !important; } .sem-bad { color: var(--bad) !important; }
 .lg-band .lg-h { flex-wrap: wrap; }
+
+/* ---------- 走勢主圖（KLineChart）工具列 */
+.kc-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; padding: 2px 8px 4px; position: relative; z-index: 5; }
+.kc-btn { background: transparent; border: 1px solid transparent; color: var(--muted); padding: 2px 7px; min-width: 28px; border-radius: 5px; cursor: pointer; font: inherit; font-size: 12px; line-height: 1.6; }
+.kc-btn:hover { color: var(--text); border-color: var(--line-2); background: var(--panel-2); }
+.kc-sep { width: 1px; height: 16px; background: var(--line-2); margin: 0 4px; }
+.kc-wrap { position: relative; }
+.kc-menu { position: absolute; top: 100%; left: 0; z-index: 30; margin-top: 4px; min-width: 210px; max-height: 60vh; overflow: auto; background: var(--panel); border: 1px solid var(--line-2); border-radius: 8px; padding: 6px 8px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+.kc-mh { color: var(--amber); font-size: 11px; margin: 6px 0 2px; }
+.kc-opt { display: flex; align-items: center; gap: 6px; padding: 2px 0; cursor: pointer; font-size: 12.5px; color: var(--text); }
+.kc-mnote { font-size: 11px; margin-top: 6px; line-height: 1.5; }
+.kc-box { min-height: 260px; }
+.ov-chart.chart-box { min-height: 260px; }

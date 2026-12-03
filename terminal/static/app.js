@@ -871,7 +871,7 @@ async function renderGP(i, body, p) {
   let cur = rs.find((r) => r[1] === p.range) || rs[intraday ? 0 : 4];
   const head = h("div", { class: "qhead" }, h("span", { class: "loading" }, "載入中"));
   const ranges = h("div", { class: "ranges" });
-  const legend = h("span", { class: "legend" }, intraday ? "" : "月線 MA20 ─ 季線 MA60 ─");
+  const legend = h("span", { class: "legend" });
   rs.forEach((r) => ranges.append(h("button", { class: r === cur ? "on" : "", onclick: () => { S.panes[i].range = r[1]; renderPane(i); } }, r[0])));
   ranges.append(legend);
   const fcBar = h("span", { class: "fc-bar" });
@@ -890,8 +890,9 @@ async function renderGP(i, body, p) {
   }
   if (XPEER[p.sec]) ranges.append(h("button", { class: p.peer !== false ? "on peer-btn" : "peer-btn", title: "同一個台幣交易對在另一家台灣交易所的收盤價（線），看兩邊價差",
     onclick: () => { S.panes[i].peer = p.peer === false; renderPane(i); } }, plain("⇄ " + XPEER[p.sec][1])));
-  const box = h("div", { class: "chart-box" });
-  body.append(head, ranges, box);
+  const tools = kcToolbar(i, () => (S.charts.get(i) || {}).kc);
+  const box = h("div", { class: "chart-box kc-box" });
+  body.append(head, ranges, tools, box);
   try {
     const [rows, q] = await Promise.all([api(`/api/history?s=${encodeURIComponent(p.sec)}&range=${cur[1]}&interval=${cur[2]}`),
                                          api(`/api/quotes?s=${encodeURIComponent(p.sec)}`).then((x) => x[0]).catch(() => null)]);
@@ -903,7 +904,7 @@ async function renderGP(i, body, p) {
     head.innerHTML = `<span class="px">${nf(last, pxd(last))}</span>
       <span class="chg ${cls(q && q.pct)}">${q ? (q.chg > 0 ? "+" : "") + nf(q.chg, pxd(last)) + " (" + pct(q.pct) + ")" : ""}</span>
       <span class="meta">區間 <span class="${cls(rchg)}">${pct(rchg)}</span> · 高 ${nf(Math.max(...rows.map((r) => r.high)), pxd(last))} · 低 ${nf(Math.min(...rows.map((r) => r.low)), pxd(last))}${q && q.lots != null ? " · 量 " + nf(q.lots, 0) + " 張" : ""}${q && q.currency ? " · " + q.currency : ""}${q && q.indicative ? " · 試算價" : ""}</span>`;
-    drawCandles(i, box, rows, !intraday);
+    kcCreate(i, box, rows, { sec: p.sec, interval: cur[2], intraday });
     if (p.fc && !intraday) overlayForecast(i, p.sec, p.fc, legend);
     if (p.kr && !intraday) { const kl = h("span", { class: "legend kr-legend" }); ranges.append(kl); overlayKronos(i, p.sec, p.kr, kl); }
     if (XPEER[p.sec] && p.peer !== false) { const pl = h("span", { class: "legend peer-legend" }); ranges.append(pl); overlayPeer(i, p.sec, cur, rows, pl); }
@@ -921,10 +922,9 @@ async function overlayPeer(i, sec, cur, rows, legend) {
   let pr;
   try { pr = await api(`/api/history?s=${encodeURIComponent(peer)}&range=${cur[1]}&interval=${cur[2]}`); } catch (e) { legend.textContent = label + " 抓不到"; return; }
   const ch = S.charts.get(i);
-  if (!ch || S.panes[i].sec !== sec || !pr.length) { if (!pr || !pr.length) legend.textContent = label + " 沒有資料"; return; }
+  if (!ch || !ch.kc || S.panes[i].sec !== sec || !pr.length) { if (!pr || !pr.length) legend.textContent = label + " 沒有資料"; return; }
   const col = "#4ba3ff";
-  const ln = ch.chart.addLineSeries({ color: col, lineWidth: 2, priceLineVisible: false, lastValueVisible: true, title: label });
-  ln.setData(pr.map((r) => ({ time: r.time, value: r.close })));
+  kcPeer(ch.kc, pr, col);
   const a = rows[rows.length - 1].close, b = pr[pr.length - 1].close, d = a - b;
   const me = sec.endsWith(".BITO") ? "BitoPro" : "MAX";
   legend.innerHTML = `<span style="color:${col}">━ ${esc(label)} ${nf(b, pxd(b))}</span> · 價差 ${esc(me)}−${esc(label)} <span class="${cls(d)}">${d > 0 ? "+" : ""}${nf(d, pxd(b))}（${pct(b ? d / b * 100 : 0)}）</span>`;
@@ -947,34 +947,30 @@ function chartTheme() {
   };
 }
 
-function drawCandles(i, box, rows, withMA) {
-  const chart = LightweightCharts.createChart(box, { ...chartTheme(), autoSize: true });
-  const UP = cssVar("--up"), DN = cssVar("--down");
-  const c = chart.addCandlestickSeries({ upColor: UP, downColor: DN, borderVisible: false, wickUpColor: UP, wickDownColor: DN });
-  c.setData(rows.map((r) => ({ time: r.time, open: r.open, high: r.high, low: r.low, close: r.close })));
-  const v = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol", color: "#2c343d" });
-  chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-  v.setData(rows.map((r) => ({ time: r.time, value: r.volume, color: (r.close >= r.open ? UP : DN) + "59" })));
-  if (withMA) {
-    for (const [n, col] of S.clean ? [[20, "#ff9960"], [60, "#5b7a9e"]] : [[20, "#ffa028"], [60, "#4ba3ff"]]) {
-      if (rows.length < n) continue;
-      const s = chart.addLineSeries({ color: col, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
-      const pts = []; let sum = 0;
-      rows.forEach((r, k) => { sum += r.close; if (k >= n) sum -= rows[k - n].close; if (k >= n - 1) pts.push({ time: r.time, value: sum / n }); });
-      s.setData(pts);
-    }
-  }
-  chart.timeScale().fitContent();
-  S.charts.set(i, { chart, candles: c, fit: () => chart.timeScale().fitContent() });
-}
-
 const EV_STYLE = { quake: ["#ff8a3d", "地震"], military: ["#ff4dd2", "軍機"], shipping: ["#3ad6d6", "航運"], cyclone: ["#4ba3ff", "氣旋"], fires: ["#ffa028", "野火"] };
+
+/* hover tip shared by the event markers on the main chart */
+function chartTip(i) {
+  const box = paneEl(i) && $(".chart-box", paneEl(i));
+  if (!box) return null;
+  let tip = $(".ev-tip", box);
+  if (!tip) { tip = h("div", { class: "ev-tip hidden" }); box.append(tip); }
+  return { box, tip };
+}
+function showTip(i, html, ev) {
+  const t = chartTip(i); if (!t) return;
+  if (!html) { t.tip.classList.add("hidden"); return; }
+  t.tip.innerHTML = html; t.tip.classList.remove("hidden");
+  const x = ev && ev.x != null ? ev.x : 40, y = ev && ev.y != null ? ev.y : 40;
+  t.tip.style.left = Math.min(Math.max(8, x + 14), t.box.clientWidth - 300) + "px";
+  t.tip.style.top = Math.max(8, y - 20) + "px";
+}
 
 async function overlayEvents(i, sec, rows) {
   let evs;
   try { evs = await api(`/api/world/events?symbol=${encodeURIComponent(sec)}&since=${rows[0].time}`); } catch (e) { return; }
   const c = S.charts.get(i);
-  if (!c || !c.candles || S.panes[i].sec !== sec || !evs.length) return;
+  if (!c || !c.kc || S.panes[i].sec !== sec || !evs.length) return;
   const times = rows.map((r) => r.time);
   const byTime = new Map();
   for (const e of evs) {
@@ -982,31 +978,22 @@ async function overlayEvents(i, sec, rows) {
     if (!byTime.has(t)) byTime.set(t, []);
     byTime.get(t).push(e);
   }
-  const markers = [...byTime.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([t, es]) => {
+  const markers = [...byTime.entries()].map(([t, es]) => {
     const [color, label] = EV_STYLE[es[0].kind] || ["#e6e6e6", "事件"];
-    return { time: t, position: "aboveBar", color, shape: "arrowDown", text: es.length > 1 ? `${label}+${es.length - 1}` : label };
+    return { time: t, position: "aboveBar", color, shape: "arrowDown", text: es.length > 1 ? `${label}+${es.length - 1}` : label, evs: es };
   });
-  c.mk = { ...(c.mk || {}), world: markers };
-  applyMarkers(c);
-  const box = paneEl(i) && $(".chart-box", paneEl(i));
-  if (box) box.title = evs.slice(0, 12).map((e) => `${e.date} ${e.title}`).join("\n");
+  kcMarkers(i, c.kc, markers, (m, ev) => showTip(i, m && m.evs.map((e) => `<div><b>${esc(e.date)} ${esc(e.title)}</b></div>`).join(""), ev));
 }
 
 /* ---------- 重大事件 on the chart */
 const majorOn = (p) => (p.mev === undefined || p.mev === null ? (p.sec || "").startsWith("^") : !!p.mev);
 const tStr = (t) => (typeof t === "string" ? t : t && t.year ? `${t.year}-${String(t.month).padStart(2, "0")}-${String(t.day).padStart(2, "0")}` : typeof t === "number" ? new Date(t * 1000).toISOString().slice(0, 10) : "");
 
-function applyMarkers(c) {
-  const all = [...((c.mk && c.mk.world) || []), ...((c.mk && c.mk.major) || [])];
-  all.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
-  c.candles.setMarkers(all);
-}
-
 async function overlayMajor(i, sec, rows) {
   let evs;
   try { evs = await api(`/api/events/markers?since=${rows[0].time}&s=${encodeURIComponent(sec)}`); } catch (e) { return; }
   const c = S.charts.get(i);
-  if (!c || !c.candles || S.panes[i].sec !== sec || !evs.length) return;
+  if (!c || !c.kc || S.panes[i].sec !== sec || !evs.length) return;
   const times = rows.map((r) => r.time);
   const byTime = new Map();
   for (const e of evs) {
@@ -1020,51 +1007,37 @@ async function overlayMajor(i, sec, rows) {
   for (const [t, es] of byTime) {
     const e = es.find((x) => x.kind === "history") || es.find((x) => x.kind === "move") || es[0];
     const short = e.label ? clip(e.title.replace(/（.*?）/g, ""), 7) + (es.length > 1 ? ` +${es.length - 1}` : "") : "";
-    if (e.kind === "move") mk.push({ time: t, position: e.dir > 0 ? "belowBar" : "aboveBar", color: e.dir > 0 ? UP : DN, shape: e.dir > 0 ? "arrowUp" : "arrowDown", text: short });
-    else if (e.kind === "fomc") mk.push({ time: t, position: "belowBar", color: "#b48cff", shape: "square", text: "Fed" });
-    else if (e.kind === "cbc") mk.push({ time: t, position: "belowBar", color: "#3ad6d6", shape: "square", text: "央行" });
-    else if (e.kind === "uscn") mk.push({ time: t, position: "aboveBar", color: "#7bd88f", shape: "circle", text: "中美" });
-    else if (e.kind === "drill") mk.push({ time: t, position: "aboveBar", color: "#ff6b6b", shape: "square", text: "軍演" });
-    else if (e.kind === "macro") mk.push({ time: t, position: "belowBar", color: "#ff9f43", shape: "square", text: /CPI/.test(e.title) ? "CPI" : /非農/.test(e.title) ? "非農" : "PCE" });
-    else if (e.kind === "history") mk.push({ time: t, position: e.dir > 0 ? "belowBar" : "aboveBar", color: "#e6e6e6", shape: "circle", text: short });
-    else mk.push({ time: t, position: "aboveBar", color: "#ffd166", shape: "circle", text: short });
+    let m;
+    if (e.kind === "move") m = { position: e.dir > 0 ? "belowBar" : "aboveBar", color: e.dir > 0 ? UP : DN, shape: e.dir > 0 ? "arrowUp" : "arrowDown", text: short };
+    else if (e.kind === "fomc") m = { position: "belowBar", color: "#b48cff", shape: "square", text: "Fed" };
+    else if (e.kind === "cbc") m = { position: "belowBar", color: "#3ad6d6", shape: "square", text: "央行" };
+    else if (e.kind === "uscn") m = { position: "aboveBar", color: "#7bd88f", shape: "circle", text: "中美" };
+    else if (e.kind === "drill") m = { position: "aboveBar", color: "#ff6b6b", shape: "square", text: "軍演" };
+    else if (e.kind === "macro") m = { position: "belowBar", color: "#ff9f43", shape: "square", text: /CPI/.test(e.title) ? "CPI" : /非農/.test(e.title) ? "非農" : "PCE" };
+    else if (e.kind === "history") m = { position: e.dir > 0 ? "belowBar" : "aboveBar", color: "#e6e6e6", shape: "circle", text: short };
+    else m = { position: "aboveBar", color: "#ffd166", shape: "circle", text: short };
+    mk.push({ time: t, ...m, evs: es });
   }
-  c.mk = { ...(c.mk || {}), major: mk };
-  c.majorByTime = byTime;
-  applyMarkers(c);
-  const box = paneEl(i) && $(".chart-box", paneEl(i));
-  if (!box) return;
-  const tip = h("div", { class: "ev-tip hidden" });
-  box.append(tip);
-  c.chart.subscribeCrosshairMove((param) => {
-    const es = param && param.time ? byTime.get(tStr(param.time)) : null;
-    if (!es || !param.point) { tip.classList.add("hidden"); return; }
-    tip.innerHTML = es.map((e) => `<div><b>${esc(e.date)} ${esc(e.title)}</b>` +
+  const tipHtml = (es) => es.map((e) => `<div><b>${esc(e.date)} ${esc(e.title)}</b>` +
       (Object.values(e.moves || {}).length ? `<div class="ev-mv">${Object.values(e.moves).map((m) => `<span class="${cls(m.pct)}">${esc(m.name)} ${pct(m.pct, 1)}${m.kind === "week" ? "（5日）" : ""}</span>`).join(" ")}</div>` : "") +
       (e.summary ? `<div class="muted">${esc(e.summary)}</div>` : "") + `</div>`).join("") + `<div class="ev-hint">點一下看「大事」頁</div>`;
-    tip.classList.remove("hidden");
-    const w = box.clientWidth;
-    tip.style.left = Math.min(Math.max(8, param.point.x + 14), w - 300) + "px";
-    tip.style.top = Math.max(8, param.point.y - 20) + "px";
-  });
-  c.chart.subscribeClick((param) => {
-    const es = param && param.time ? byTime.get(tStr(param.time)) : null;
-    if (!es) return;
+  kcMarkers(i, c.kc, mk, (m, ev) => showTip(i, m && tipHtml(m.evs), ev), (m) => {
     const el = paneEl(i);
     if (el && el.classList.contains("maximized")) toggleMax(i);  // the 大事 page opens next to the chart, so make it visible
-    setPane(otherPane(i, "EVENTS"), { fn: "EVENTS", evFocus: es[0].id });
+    setPane(otherPane(i, "EVENTS"), { fn: "EVENTS", evFocus: m.evs[0].id });
   });
 }
 
 function focusChartOn(i, date) {
   const c = S.charts.get(i);
   if (!c) return;
+  if (c.kc) { kcFocus(c.kc, date); return; }
   const d = new Date(date + "T00:00:00Z");
   const f = (k) => new Date(d.getTime() + k * 86400000).toISOString().slice(0, 10);
   try { c.chart.timeScale().setVisibleRange({ from: f(-60), to: f(45) }); } catch (e) {}
 }
 
-/* ---------- TimesFM overlay */
+/* ---------- TimesFM overlay（走勢主圖用 KLineChart；基金頁的面積圖仍是 Lightweight Charts） */
 async function overlayForecast(i, sec, horizon, legend) {
   legend.textContent = "TimesFM 預測中…（第一次要載入模型）";
   let d;
@@ -1072,11 +1045,11 @@ async function overlayForecast(i, sec, horizon, legend) {
   catch (e) { legend.innerHTML = `<span class="down">預測失敗：${esc(e.message).slice(0, 80)}</span>`; return; }
   const c = S.charts.get(i);
   if (!c || S.panes[i].sec !== sec) return;
-  drawForecast(c.chart, d);
+  if (c.kc) kcBand(c.kc, d, "#4ba3ff"); else drawForecast(c.chart, d);
   const sm = d.summary;
-  legend.innerHTML = `${esc(d.model)} ${d.horizon}日：中位數 <b class="${cls(sm.change_pct)}">${nf(sm.median_end, pxd(sm.median_end))}（${pct(sm.change_pct)}）</b>
+  legend.innerHTML = `<span style="color:#4ba3ff">▒</span> ${esc(d.model)} ${d.horizon}日：中位數 <b class="${cls(sm.change_pct)}">${nf(sm.median_end, pxd(sm.median_end))}（${pct(sm.change_pct)}）</b>
     · 80% ${nf(sm.p10_end, pxd(sm.p10_end))}–${nf(sm.p90_end, pxd(sm.p90_end))} · 收高機率 ${Math.round(sm.p_up * 100)}%`;
-  legend.title = "TimesFM 只根據過去價格做統計預測，不含新聞與基本面；色帶是 P10–P90（80%）區間";
+  legend.title = "TimesFM 只根據過去價格做統計預測，不含新聞與基本面；色帶是 P10–P90（80%）區間，橘色虛線是中位數";
 }
 
 function drawForecast(chart, d) {
@@ -1100,17 +1073,8 @@ async function overlayKronos(i, sec, horizon, legend) {
   try { d = await api(`/api/kronos?s=${encodeURIComponent(sec)}&h=${horizon}`); }
   catch (e) { legend.innerHTML = `<span class="down">Kronos 失敗：${esc(e.message).slice(0, 80)}</span>`; return; }
   const c = S.charts.get(i);
-  if (!c || S.panes[i].sec !== sec) return;
-  const up = cssVar("--up"), dn = cssVar("--down");
-  const k = c.chart.addCandlestickSeries({ upColor: up + "66", downColor: dn + "66", borderUpColor: up, borderDownColor: dn,
-    wickUpColor: up + "aa", wickDownColor: dn + "aa", priceLineVisible: false, lastValueVisible: false, title: "Kronos" });
-  k.setData(d.forecast.map((x) => ({ time: x.date, open: x.open, high: x.high, low: x.low, close: x.close })));
-  const start = { time: d.last_date, value: d.last };
-  for (const key of ["p90", "p10"]) {
-    const l = c.chart.addLineSeries({ color: "#c084fc", lineWidth: 1, lineStyle: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
-    l.setData([start, ...d.forecast.map((x) => ({ time: x.date, value: x[key] }))]);
-  }
-  c.chart.timeScale().fitContent();
+  if (!c || !c.kc || S.panes[i].sec !== sec) return;
+  kcKronos(c.kc, d);
   const sm = d.summary;
   legend.innerHTML = `${esc(d.model)} ${d.horizon}日：收盤中位數 <b class="${cls(sm.change_pct)}">${nf(sm.median_end, pxd(sm.median_end))}（${pct(sm.change_pct)}）</b>
     · 80% ${nf(sm.p10_end, pxd(sm.p10_end))}–${nf(sm.p90_end, pxd(sm.p90_end))} · ${Math.round(sm.p_up * 100)}% 路徑收高`;
@@ -4218,8 +4182,8 @@ async function renderOV(i, body, p) {
                      ["距 52 週高", pct(s.fromHi), cls(s.fromHi), `52 週高 ${nf(s.hi, d)}`], ["距 52 週低", pct(s.fromLo), cls(s.fromLo), `52 週低 ${nf(s.lo, d)}`]]),
     ovGroup("交易", [["成交量", vfmt(s.lastV)], ["20 日均量", vfmt(s.avgV)], ["量比", s.vr == null ? "—" : s.vr.toFixed(2) + "×", s.vr > 1.5 ? "warn" : ""], ["月線 MA20", p20, c20], ["季線 MA60", p60, c60]])));
   const box = h("div", { class: "chart-box ov-chart" });
-  body.append(h("div", { class: "ov-sec" }, h("div", { class: "ov-st" }, h("span", {}, "近一年走勢"), h("span", { class: "ov-leg" }, h("i", { style: "background:#ff9960" }), "MA20", h("i", { style: "background:#5b7a9e" }), "MA60")), box));
-  requestAnimationFrame(() => { if (S.panes[i].sec === sec && S.panes[i].fn === "OV") drawCandles(i, box, rows.slice(-250), true); });
+  body.append(h("div", { class: "ov-sec" }, h("div", { class: "ov-st" }, h("span", {}, "近一年走勢"), h("span", { class: "ov-leg" }, h("i", { style: "background:#ff9960" }), "MA20", h("i", { style: "background:#5b9bd5" }), "MA60")), box));
+  requestAnimationFrame(() => { if (S.panes[i].sec === sec && S.panes[i].fn === "OV") kcCreate(i, box, rows.slice(-250), { sec, interval: "1d", intraday: false, mini: true }); });
 
   const aiBox = h("div", { class: "ov-ai" }, h("div", { class: "hint" }, "讀取 AI 觀點…"));
   const online = (n) => (S.engines.find((e) => e.name === n) || {}).online;

@@ -1,0 +1,337 @@
+/* 走勢主圖：KLineChart（Apache 2.0，https://github.com/klinecharts/KLineChart）
+ *
+ * 其他小圖（淨值、匯率、定期定額、總經……）仍用 Lightweight Charts。這裡負責：
+ *   K 線＋內建技術指標（主圖疊加／副圖）、繁中畫線工具（每檔記住）、量測、截圖，
+ *   以及原本的疊加：TimesFM／Kronos 預測區間、大事與世界事件標記、MAX／BitoPro 比價線。
+ * 依賴 app.js 的 h、esc、nf、pxd、pct、cls、cssVar、S、api、clip、paneEl、setPane、otherPane、toggleMax、EV_STYLE。
+ */
+"use strict";
+
+const KC_MAIN = [["MA", "均線 MA"], ["EMA", "指數均線 EMA"], ["BOLL", "布林通道"], ["SAR", "拋物線 SAR"], ["BBI", "多空指標 BBI"]];
+const KC_SUB = [["VOL", "成交量"], ["MACD", "MACD"], ["KDJ", "KD（KDJ）"], ["RSI", "RSI"], ["BIAS", "乖離率 BIAS"], ["OBV", "能量潮 OBV"],
+  ["CCI", "CCI"], ["DMI", "DMI"], ["WR", "威廉 %R"], ["TRIX", "TRIX"], ["PSY", "心理線 PSY"], ["BRAR", "人氣意願 BRAR"], ["ROC", "變動率 ROC"]];
+const KC_PARAMS = { MA: [20, 60], EMA: [12, 26], RSI: [6, 14] };   // 台股常用參數；其他用預設
+const KC_TOOLS = [
+  ["segment", "╱", "趨勢線：點兩下（起點、終點）"],
+  ["rayLine", "↗", "射線：從起點往一個方向延伸"],
+  ["horizontalStraightLine", "─", "水平線（支撐、壓力）"],
+  ["verticalStraightLine", "│", "垂直線"],
+  ["priceChannelLine", "⫽", "平行通道：點三下"],
+  ["fibonacciLine", "Fib", "費波納契回撤：點高點與低點"],
+  ["ftMeasure", "📏", "量測：點兩下，顯示漲跌幅、價差與 K 棒數"],
+  ["simpleAnnotation", "✎", "文字註記"],
+  ["brush", "🖌", "自由畫筆（按住拖曳）"],
+];
+
+/* bar index of a timestamp (nearest bar at or before it; extrapolated past the last bar) */
+function kcIndexOf(chart, ts) {
+  const d = chart.getDataList(); if (!d.length || ts == null) return 0;
+  let lo = 0, hi = d.length - 1;
+  if (ts > d[hi].timestamp) { const per = d.length > 1 ? (d[hi].timestamp - d[0].timestamp) / (d.length - 1) : 864e5; return hi + Math.round((ts - d[hi].timestamp) / per); }
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (d[m].timestamp <= ts) lo = m; else hi = m - 1; }
+  return lo;
+}
+
+let KC_READY = false;
+function kcRegister() {
+  if (KC_READY || !window.klinecharts) return;
+  KC_READY = true;
+  const k = klinecharts;
+  k.registerLocale("zh-TW", { time: "時間：", open: "開：", high: "高：", low: "低：", close: "收：", volume: "量：", turnover: "成交額：",
+    change: "漲跌：", second: "秒", minute: "分", hour: "小時", day: "日", week: "週", month: "月", year: "年" });
+
+  // 兩點量測：漲跌幅、價差、K 棒數
+  k.registerOverlay({
+    name: "ftMeasure", totalStep: 3, needDefaultPointFigure: true, needDefaultXAxisFigure: true, needDefaultYAxisFigure: true,
+    createPointFigures: ({ coordinates, overlay, chart }) => {
+      if (coordinates.length < 2) return [];
+      const [a, b] = coordinates; const [pa, pb] = overlay.points;
+      const d = pb.value - pa.value, r = pa.value ? d / pa.value * 100 : 0;
+      const up = d >= 0, col = up ? cssVar("--up") : cssVar("--down");
+      const bars = Math.abs(kcIndexOf(chart, pb.timestamp) - kcIndexOf(chart, pa.timestamp));
+      const txt = `${d >= 0 ? "+" : ""}${nf(d, pxd(Math.abs(pa.value)))}（${pct(r)}）· ${bars} 根`;
+      return [
+        { type: "rect", attrs: { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) }, styles: { style: "fill", color: col + "22" }, ignoreEvent: true },
+        { type: "line", attrs: { coordinates: [a, b] }, styles: { color: col, style: "dashed" } },
+        { type: "text", attrs: { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - 6, text: txt, align: "center", baseline: "bottom" },
+          styles: { color: "#fff", backgroundColor: col, borderRadius: 3, paddingLeft: 5, paddingRight: 5, paddingTop: 3, paddingBottom: 3, size: 11 }, ignoreEvent: true },
+      ];
+    },
+  });
+
+  // 事件標記：一個時間點一個；hover 顯示說明、點擊開「大事」頁
+  k.registerOverlay({
+    name: "ftMark", totalStep: 2, lock: true, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
+    createPointFigures: ({ coordinates, overlay }) => {
+      const e = overlay.extendData || {}; const c = coordinates[0]; if (!c) return [];
+      const below = e.pos === "belowBar", dy = below ? 10 : -10, s = 5;
+      const y = c.y + dy;
+      let shape;
+      if (e.shape === "arrowUp") shape = { type: "polygon", attrs: { coordinates: [{ x: c.x, y: y - s }, { x: c.x - s, y: y + s }, { x: c.x + s, y: y + s }] } };
+      else if (e.shape === "arrowDown") shape = { type: "polygon", attrs: { coordinates: [{ x: c.x, y: y + s }, { x: c.x - s, y: y - s }, { x: c.x + s, y: y - s }] } };
+      else if (e.shape === "square") shape = { type: "rect", attrs: { x: c.x - 4, y: y - 4, width: 8, height: 8 } };
+      else shape = { type: "circle", attrs: { x: c.x, y, r: 4 } };
+      shape.styles = { style: "fill", color: e.color };
+      const out = [shape];
+      if (e.text) out.push({ type: "text", attrs: { x: c.x, y: below ? y + 8 : y - 8, text: e.text, align: "center", baseline: below ? "top" : "bottom" },
+        styles: { color: e.color, size: 10, backgroundColor: "transparent", paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 } });
+      return out;
+    },
+  });
+
+  // 預測區間（TimesFM）：P10–P90 色帶＋中位數虛線；點都放在 extendData（時間戳、值）
+  k.registerOverlay({
+    name: "ftBand", totalStep: 2, lock: true, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
+    createPointFigures: ({ overlay, xAxis, yAxis }) => {
+      const e = overlay.extendData; if (!e || !xAxis || !yAxis) return [];
+      const P = (arr) => arr.map(([t, v]) => ({ x: xAxis.convertTimestampToPixel(t), y: yAxis.convertToPixel(v) }));
+      const hi = P(e.hi), lo = P(e.lo), out = [];
+      out.push({ type: "polygon", attrs: { coordinates: [...hi, ...lo.slice().reverse()] }, styles: { style: "fill", color: e.color + "33" }, ignoreEvent: true });
+      out.push({ type: "line", attrs: { coordinates: hi }, styles: { color: e.color + "99", size: 1 }, ignoreEvent: true });
+      out.push({ type: "line", attrs: { coordinates: lo }, styles: { color: e.color + "99", size: 1 }, ignoreEvent: true });
+      if (e.med) out.push({ type: "line", attrs: { coordinates: P(e.med) }, styles: { color: e.medColor || "#ffa028", size: 2, style: "dashed", dashedValue: [5, 4] }, ignoreEvent: true });
+      return out;
+    },
+  });
+
+  // Kronos：中位路徑的半透明 K 棒＋收盤 P10／P90 點線
+  k.registerOverlay({
+    name: "ftCandles", totalStep: 2, lock: true, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
+    createPointFigures: ({ overlay, xAxis, yAxis, chart }) => {
+      const e = overlay.extendData; if (!e || !xAxis || !yAxis) return [];
+      const up = cssVar("--up"), dn = cssVar("--down");
+      const w = Math.max(1, (chart.getBarSpace().gapBar || 6) * 0.8);
+      const out = [];
+      for (const b of e.bars) {
+        const x = xAxis.convertTimestampToPixel(b.t);
+        const yo = yAxis.convertToPixel(b.o), yc = yAxis.convertToPixel(b.c), yh = yAxis.convertToPixel(b.h), yl = yAxis.convertToPixel(b.l);
+        const col = b.c >= b.o ? up : dn;
+        out.push({ type: "line", attrs: { coordinates: [{ x, y: yh }, { x, y: yl }] }, styles: { color: col + "aa", size: 1 }, ignoreEvent: true });
+        out.push({ type: "rect", attrs: { x: x - w / 2, y: Math.min(yo, yc), width: w, height: Math.max(1, Math.abs(yc - yo)) },
+          styles: { style: "stroke_fill", color: col + "55", borderColor: col, borderSize: 1 }, ignoreEvent: true });
+      }
+      for (const key of ["p90", "p10"]) {
+        out.push({ type: "line", attrs: { coordinates: e[key].map(([t, v]) => ({ x: xAxis.convertTimestampToPixel(t), y: yAxis.convertToPixel(v) })) },
+          styles: { color: "#c084fc", size: 1, style: "dashed", dashedValue: [2, 3] }, ignoreEvent: true });
+      }
+      return out;
+    },
+  });
+
+  // 一條線（比價）
+  k.registerOverlay({
+    name: "ftPath", totalStep: 2, lock: true, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
+    createPointFigures: ({ overlay, xAxis, yAxis }) => {
+      const e = overlay.extendData; if (!e || !xAxis || !yAxis) return [];
+      return [{ type: "line", attrs: { coordinates: e.pts.map(([t, v]) => ({ x: xAxis.convertTimestampToPixel(t), y: yAxis.convertToPixel(v) })) },
+        styles: { color: e.color, size: 2 }, ignoreEvent: true }];
+    },
+    createYAxisFigures: ({ overlay, yAxis, bounding }) => {
+      const e = overlay.extendData; if (!e || !yAxis || !e.pts.length) return [];
+      const v = e.pts[e.pts.length - 1][1];
+      return [{ type: "text", attrs: { x: 0, y: yAxis.convertToPixel(v), text: nf(v, pxd(v)), align: "left", baseline: "middle" },
+        styles: { color: "#fff", backgroundColor: e.color, paddingLeft: 4, paddingRight: 4, paddingTop: 2, paddingBottom: 2, size: 11, borderRadius: 2 } }];
+    },
+  });
+}
+
+/* ---------- styles that follow the terminal theme and the up/down colour setting */
+function kcStyles() {
+  const UP = cssVar("--up"), DN = cssVar("--down"), MUT = S.clean ? "#8d999f" : "#8a939c", LINE = S.clean ? "#1a2328" : "#1f252c";
+  const font = getComputedStyle(document.body).fontFamily;
+  const ch = S.clean ? { color: "#5f6b72", bg: "#2e3a40" } : { color: "#a8661a", bg: "#a8661a" };
+  const dir = { show: true, line: { show: true, style: "dashed", dashedValue: [4, 3], size: 1, color: ch.color },
+    text: { show: true, color: "#fff", backgroundColor: ch.bg, borderColor: ch.bg, family: font, size: 11 } };
+  return {
+    grid: { show: true, horizontal: { show: true, color: S.clean ? "#1a2328" : "#11161b" }, vertical: { show: !S.clean, color: "#11161b" } },
+    candle: {
+      bar: { compareRule: "current_open", upColor: UP, downColor: DN, noChangeColor: MUT, upBorderColor: UP, downBorderColor: DN, noChangeBorderColor: MUT,
+        upWickColor: UP, downWickColor: DN, noChangeWickColor: MUT },
+      priceMark: { high: { color: MUT, textFamily: font }, low: { color: MUT, textFamily: font },
+        last: { upColor: UP, downColor: DN, noChangeColor: MUT, compareRule: "previous_close", text: { family: font } } },
+      tooltip: { title: { show: false }, legend: { color: MUT, size: 11, family: font } },
+    },
+    indicator: {
+      ohlc: { compareRule: "current_open", upColor: UP + "aa", downColor: DN + "aa", noChangeColor: MUT },
+      bars: [{ upColor: UP + "88", downColor: DN + "88", noChangeColor: MUT + "88", style: "fill", borderSize: 1, borderStyle: "solid", borderColor: "transparent", borderDashedValue: [2, 2] }],
+      lines: ["#ff9960", "#5b9bd5", "#c084fc", "#3ad6d6", "#f5c518"].map((color) => ({ color, size: 1, style: "solid", smooth: false, dashedValue: [2, 2] })),
+      tooltip: { title: { color: MUT, size: 11, family: font }, legend: { color: MUT, size: 11, family: font } },
+      lastValueMark: { show: false },
+    },
+    xAxis: { axisLine: { color: LINE }, tickLine: { color: LINE }, tickText: { color: MUT, family: font, size: 11 } },
+    yAxis: { axisLine: { color: LINE }, tickLine: { color: LINE }, tickText: { color: MUT, family: font, size: 11 } },
+    separator: { color: LINE, size: 1, activeBackgroundColor: "rgba(255,160,40,.15)" },
+    crosshair: { horizontal: dir, vertical: dir },
+    overlay: { line: { color: "#ffa028", size: 1 }, point: { color: "#ffa028", borderColor: "#ffa02866", activeColor: "#ffa028", activeBorderColor: "#ffa02866" },
+      text: { color: "#ffa028", family: font }, rect: { color: "rgba(255,160,40,.12)", borderColor: "#ffa028" }, polygon: { color: "#ffa028" } },
+  };
+}
+
+/* ---------- saved indicator choice (all charts) and drawings (per symbol) */
+function kcIndCfg() {
+  try { const v = JSON.parse(localStorage.getItem("ft.kInd") || "null"); if (v && Array.isArray(v.main) && Array.isArray(v.sub)) return v; } catch (e) {}
+  return { main: ["MA"], sub: ["VOL"] };
+}
+function kcSaveIndCfg(c) { try { localStorage.setItem("ft.kInd", JSON.stringify(c)); } catch (e) {} }
+const kcDrawKey = (sec, intraday) => `ft.draw.${sec}${intraday ? ".i" : ""}`;
+function kcLoadDraw(sec, intraday) { try { return JSON.parse(localStorage.getItem(kcDrawKey(sec, intraday)) || "[]"); } catch (e) { return []; } }
+function kcSaveDraw(kc, sec, intraday) {
+  const list = kc.getOverlays({ groupId: "draw" }).filter((o) => o.currentStep === -1 && o.points && o.points.length)
+    .map((o) => ({ name: o.name, points: o.points.map((p) => ({ timestamp: p.timestamp, value: p.value })), extendData: typeof o.extendData === "string" ? o.extendData : undefined }));
+  try { localStorage.setItem(kcDrawKey(sec, intraday), JSON.stringify(list.slice(-200))); } catch (e) {}
+}
+
+const kcTs = (t) => (typeof t === "number" ? t * 1000 : Date.parse(t + "T00:00:00Z"));
+const kcPeriod = (iv) => ({ "1d": { type: "day", span: 1 }, "1wk": { type: "week", span: 1 }, "1mo": { type: "month", span: 1 },
+  "5m": { type: "minute", span: 5 }, "15m": { type: "minute", span: 15 }, "60m": { type: "hour", span: 1 }, "1h": { type: "hour", span: 1 } }[iv] || { type: "day", span: 1 });
+
+/* ---------- the chart */
+function kcCreate(i, box, rows, ctx) {
+  kcRegister();
+  const intraday = ctx.intraday;
+  const kc = klinecharts.init(box, { locale: "zh-TW", timezone: intraday ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC", styles: kcStyles(),
+    thousandsSeparator: { sign: "," }, decimalFold: { threshold: 6 } });
+  const data = rows.map((r) => ({ timestamp: kcTs(r.time), open: r.open, high: r.high, low: r.low, close: r.close, volume: r.volume || 0 }));
+  const last = data[data.length - 1];
+  kc.setSymbol({ ticker: ctx.sec, pricePrecision: pxd(last.close), volumePrecision: 0 });
+  const per = kcPeriod(ctx.interval);
+  kc.setPeriod(per);
+  kc.setDataLoader({ getBars: ({ callback }) => callback(data, false) });
+  const st = { kc, box, data, sec: ctx.sec, intraday, extra: { lo: Infinity, hi: -Infinity, right: 0 }, ind: {},
+    periodMs: per.span * { minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5, month: 2592e6 }[per.type] };
+  // y range also covers forecasts / peer line drawn as overlays (overlays don't take part in auto-scaling)
+  kc.overrideYAxis({ paneId: "candle_pane", createRange: ({ defaultRange }) => {
+    const e = st.extra; if (!(e.hi > e.lo)) return defaultRange;
+    const vr = kc.getVisibleRange(); if (vr.realTo < data.length - 2) return defaultRange;
+    const from = Math.min(defaultRange.from, e.lo), to = Math.max(defaultRange.to, e.hi);
+    if (from === defaultRange.from && to === defaultRange.to) return defaultRange;
+    const pad = (to - from) * 0.04;
+    const a = from - pad, b = to + pad;
+    return { ...defaultRange, from: a, to: b, range: b - a, realFrom: a, realTo: b, realRange: b - a, displayFrom: a, displayTo: b, displayRange: b - a };
+  } });
+  const cfg = ctx.mini ? { main: ["MA"], sub: [] } : kcIndCfg();   // 總覽的小圖固定只有均線
+  for (const n of cfg.main) kcAddInd(st, n, true);
+  for (const n of cfg.sub) kcAddInd(st, n, false);
+  // drawings saved for this symbol
+  const onChange = () => kcSaveDraw(kc, ctx.sec, intraday);
+  for (const d of kcLoadDraw(ctx.sec, intraday)) kc.createOverlay({ ...d, groupId: "draw", onPressedMoveEnd: onChange, onRemoved: onChange });
+  st.onChange = onChange;
+  st.fit = (right = st.extra.right) => {
+    const w = box.clientWidth - 70; if (w <= 0) return;
+    const space = Math.max(1, Math.min(40, w / (data.length + right + 2)));
+    kc.setBarSpace(space); kc.setOffsetRightDistance(space * (right + 1)); kc.scrollToRealTime(0);
+  };
+  requestAnimationFrame(() => st.fit());
+  const ro = new ResizeObserver(() => kc.resize());
+  ro.observe(box);
+  S.charts.set(i, { chart: { remove: () => klinecharts.dispose(box) }, ro, kc: st, fit: () => st.fit() });
+  return st;
+}
+
+function kcAddInd(st, name, main) {
+  const v = { name, ...(KC_PARAMS[name] ? { calcParams: KC_PARAMS[name] } : {}) };
+  const id = main ? st.kc.createIndicator({ ...v, paneId: "candle_pane" }, true) : st.kc.createIndicator(v, false);
+  st.ind[name] = { main, id };
+}
+function kcRemoveInd(st, name) {
+  const x = st.ind[name]; if (!x) return;
+  st.kc.removeIndicator(x.main ? { paneId: "candle_pane", name } : { name });
+  delete st.ind[name];
+}
+function kcExtend(st, lo, hi, right) {
+  const e = st.extra;
+  e.lo = Math.min(e.lo, lo); e.hi = Math.max(e.hi, hi); e.right = Math.max(e.right, right || 0);
+  st.fit();
+}
+
+/* ---------- toolbar: indicators, drawing tools, clear, screenshot */
+function kcToolbar(i, getSt) {
+  const bar = h("div", { class: "kc-tools" });
+  const cfg = kcIndCfg();
+  const menu = h("div", { class: "kc-menu hidden" });
+  const mk = (list, main) => list.map(([n, label]) => {
+    const on = (main ? cfg.main : cfg.sub).includes(n);
+    return h("label", { class: "kc-opt" }, h("input", { type: "checkbox", checked: on ? true : null, onchange: (ev) => {
+      const c = kcIndCfg(); const arr = main ? c.main : c.sub; const st = getSt();
+      if (ev.target.checked) { if (!arr.includes(n)) arr.push(n); if (st) kcAddInd(st, n, main); }
+      else { arr.splice(arr.indexOf(n), 1); if (st) kcRemoveInd(st, n); }
+      kcSaveIndCfg(c);
+    } }), label);
+  });
+  menu.append(h("div", { class: "kc-mh" }, "疊在 K 線上"), ...mk(KC_MAIN, true), h("div", { class: "kc-mh" }, "副圖"), ...mk(KC_SUB, false),
+    h("div", { class: "muted kc-mnote" }, "設定會套用到所有標的。均線預設 20／60 日、RSI 6／14 日。"));
+  const indBtn = h("button", { class: "kc-btn", title: "技術指標", onclick: (ev) => { ev.stopPropagation(); menu.classList.toggle("hidden"); } }, "指標 ▾");
+  document.addEventListener("click", (ev) => { if (!menu.contains(ev.target) && ev.target !== indBtn) menu.classList.add("hidden"); });
+  bar.append(h("span", { class: "kc-wrap" }, indBtn, menu), h("span", { class: "kc-sep" }));
+  for (const [name, icon, tip] of KC_TOOLS) {
+    bar.append(h("button", { class: "kc-btn kc-draw", title: tip, onclick: () => {
+      const st = getSt(); if (!st) return;
+      let extendData;
+      if (name === "simpleAnnotation") { extendData = (window.prompt("註記文字", "") || "").slice(0, 40); if (!extendData) return; }
+      st.kc.createOverlay({ name, groupId: "draw", extendData, onDrawEnd: st.onChange, onPressedMoveEnd: st.onChange, onRemoved: st.onChange });
+    } }, icon));
+  }
+  bar.append(h("span", { class: "kc-sep" }),
+    h("button", { class: "kc-btn", title: "清除這檔的所有畫線（右鍵點一條線只刪那一條）", onclick: () => {
+      const st = getSt(); if (!st) return;
+      if (!st.kc.getOverlays({ groupId: "draw" }).length) return;
+      st.kc.removeOverlay({ groupId: "draw" }); st.onChange();
+    } }, "🗑"),
+    h("button", { class: "kc-btn", title: "下載圖表 PNG", onclick: () => {
+      const st = getSt(); if (!st) return;
+      const a = document.createElement("a");
+      a.href = st.kc.getConvertPictureUrl(true, "png", cssVar("--bg") || "#000");
+      a.download = `${st.sec}-${new Date().toISOString().slice(0, 10)}.png`; a.click();
+    } }, "📷"));
+  return bar;
+}
+
+/* ---------- overlays ported from the old chart */
+function kcBand(st, d, color) {
+  const start = [kcTs(d.last_date), d.last];
+  const ts = (x) => kcTs(x.date);
+  const hi = [start, ...d.forecast.map((x) => [ts(x), x.p90])], lo = [start, ...d.forecast.map((x) => [ts(x), x.p10])];
+  const med = [start, ...d.forecast.map((x) => [ts(x), x.median])];
+  st.kc.createOverlay({ name: "ftBand", groupId: "ft", lock: true, points: [{ timestamp: start[0], value: d.last }], extendData: { hi, lo, med, color } });
+  const vals = [...hi, ...lo].map((x) => x[1]);
+  kcExtend(st, Math.min(...vals), Math.max(...vals), kcBarsAhead(st, hi[hi.length - 1][0]));
+}
+function kcBarsAhead(st, ts) {
+  // past the last bar KLineChart spaces time by the chart period (calendar days for daily), not by trading days
+  const last = st.data[st.data.length - 1].timestamp;
+  return Math.ceil((ts - last) / st.periodMs) + 2;
+}
+function kcKronos(st, d) {
+  const start = [kcTs(d.last_date), d.last];
+  const bars = d.forecast.map((x) => ({ t: kcTs(x.date), o: x.open, h: x.high, l: x.low, c: x.close }));
+  const p90 = [start, ...d.forecast.map((x) => [kcTs(x.date), x.p90])], p10 = [start, ...d.forecast.map((x) => [kcTs(x.date), x.p10])];
+  st.kc.createOverlay({ name: "ftCandles", groupId: "ft", lock: true, points: [{ timestamp: start[0], value: d.last }], extendData: { bars, p90, p10 } });
+  const vals = [...p90, ...p10].map((x) => x[1]).concat(bars.flatMap((b) => [b.h, b.l]));
+  kcExtend(st, Math.min(...vals), Math.max(...vals), kcBarsAhead(st, bars[bars.length - 1].t));
+}
+function kcPeer(st, pts, color) {
+  const P = pts.map((r) => [kcTs(r.time), r.close]);
+  st.kc.createOverlay({ name: "ftPath", groupId: "ft", lock: true, points: [{ timestamp: P[0][0], value: P[0][1] }], extendData: { pts: P, color } });
+  const vals = P.map((x) => x[1]);
+  kcExtend(st, Math.min(...vals), Math.max(...vals), 0);
+}
+
+/* markers: {time:"YYYY-MM-DD", position, color, shape, text, evs?} — placed on that bar's high/low */
+function kcMarkers(i, st, markers, onHover, onClick) {
+  const byTs = new Map(st.data.map((b) => [b.timestamp, b]));
+  for (const m of markers) {
+    const ts = kcTs(m.time), b = byTs.get(ts); if (!b) continue;
+    st.kc.createOverlay({ name: "ftMark", groupId: "ft", lock: true, points: [{ timestamp: ts, value: m.position === "belowBar" ? b.low : b.high }],
+      extendData: { ...m, pos: m.position },
+      onMouseEnter: (ev) => { onHover && onHover(m, ev); return false; },
+      onMouseLeave: () => { onHover && onHover(null); return false; },
+      onClick: () => { onClick && onClick(m); return false; } });
+  }
+}
+
+function kcFocus(st, date) {
+  const ts = kcTs(date);
+  const w = st.box.clientWidth - 70;
+  st.kc.setBarSpace(Math.max(2, Math.min(30, w / 105)));
+  st.kc.scrollToTimestamp(ts + 45 * 864e5, 0);
+}

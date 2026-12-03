@@ -56,8 +56,14 @@
 
 ![走勢圖與事件標記](docs/screenshots/02-chart-events.png)
 
+![技術指標與畫線](docs/screenshots/21-kline-tools.png)
+
 - 指令：`台積電`、`2330 走勢`、`^TWII`、`NVDA`；`2330 盤中` 看分時。
-- 月線、季線、1 月～10 年區間；**📌 大事**：指數大波動、Fed 決策、台灣央行、美國 CPI／非農／PCE、中美談判、軍演、歷史大事（滑過看說明，點一下跳到「大事」頁）；**🌐 事件**：God's Eye View 偵測到的地震、軍機、航運異常。
+- 走勢主圖用 [KLineChart](https://github.com/klinecharts/KLineChart)（Apache 2.0）：
+  - **指標 ▾**：疊在 K 線上的均線（預設 20／60 日）、指數均線、布林通道、SAR、BBI；副圖成交量、MACD、KD、RSI、乖離率、OBV、CCI、DMI、威廉 %R 等，勾選後所有標的都套用。
+  - **畫線工具**：趨勢線、射線、水平線、垂直線、平行通道、費波納契、📏 量測（漲跌幅、價差、K 棒數）、文字註記、自由畫筆；每檔各自記住（存在這台瀏覽器），右鍵刪一條、🗑 全刪；📷 下載 PNG。
+  - 其他小圖（淨值、匯率、定期定額、總經）仍用 TradingView Lightweight Charts。
+- 1 月～10 年區間；**📌 大事**：指數大波動、Fed 決策、台灣央行、美國 CPI／非農／PCE、中美談判、軍演、歷史大事（滑過看說明，點一下跳到「大事」頁）；**🌐 事件**：God's Eye View 偵測到的地震、軍機、航運異常。
 - **🔮 預測**：TimesFM 畫出未來 10–120 個交易日的中位數與 80% 區間；**🕯 Kronos**：K 線基礎模型抽樣多條未來路徑，畫出半透明的中位 K 棒與收盤 P10／P90。
 - 每格的功能列：概況、新聞、財報（台股＋美股 SEC 原始申報）、⚖ 判斷（Laya）、🧰 工具箱、⛓ 供應鏈、AI▸。
 
@@ -468,4 +474,4 @@ README 的截圖由 `scripts/screenshots.py`（Playwright）在示範資料模�
 
 ## 致謝
 
-TradingAgents、ai-hedge-fund、Qlib、FinRL、FinGPT、TimesFM、Kronos、Laya、God's Eye View、TWSEMCPServer、TradingView Lightweight Charts 等開源專案；各專案依其原授權使用，模型權重授權請見各上游（例如 TimesFM 3.0 權重限非商業用途）。
+TradingAgents、ai-hedge-fund、Qlib、FinRL、FinGPT、TimesFM、Kronos、Laya、God's Eye View、TWSEMCPServer、KLineChart、TradingView Lightweight Charts 等開源專案；各專案依其原授權使用，模型權重授權請見各上游（例如 TimesFM 3.0 權重限非商業用途）。
