@@ -28,6 +28,28 @@ def test_payload_sends_max_tokens_for_ollama():
     assert p["max_tokens"] == 1234 and p["max_completion_tokens"] == 1234
 
 
+def test_reasoning_from_think_and_env():
+    assert limits.reasoning_from(False, "") == "none"
+    assert limits.reasoning_from(None, "") == "none"
+    assert limits.reasoning_from(True, "") is None
+    assert limits.reasoning_from(False, "LOW") == "low"
+    assert limits.reasoning_from(False, "off") is None
+    assert limits.reasoning_from(True, "none") == "none"
+
+
+def test_payload_sends_reasoning_effort():
+    from tradingagents.llm_clients import openai_client as oc
+    limits._patch_payload()
+    llm = oc.NormalizedChatOpenAI(model="m", api_key="x", base_url="http://127.0.0.1:1/v1", max_tokens=10)
+    try:
+        limits._REASONING["effort"] = "none"
+        assert llm._get_request_payload([("user", "hi")])["reasoning_effort"] == "none"
+        limits._REASONING["effort"] = None
+        assert "reasoning_effort" not in llm._get_request_payload([("user", "hi")])
+    finally:
+        limits._REASONING["effort"] = None
+
+
 def test_install_patches_every_node_factory():
     import tradingagents.graph.setup as setup
     stats, lines = {}, []

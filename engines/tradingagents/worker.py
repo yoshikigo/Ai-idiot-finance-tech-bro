@@ -87,8 +87,9 @@ def run(ctx: Ctx) -> dict:
     stats: dict = {}
     pipe = limits.Pipeline(ctx.job, analysts)
     pp = os.environ.get("FT_TA_PRESENCE_PENALTY", "")
+    reasoning = limits.reasoning_from(deep.get("think"))
     limits.install(caps, ctx.log, stats, timeout=float(os.environ.get("FT_TA_TIMEOUT", "600")),
-                   presence_penalty=float(pp) if pp else None, pipe=pipe)
+                   presence_penalty=float(pp) if pp else None, pipe=pipe, reasoning=reasoning)
     store = resume.Store(ctx.dir, ticker, date, cfg["output_language"],
                          hours=float(os.environ.get("FT_TA_RESUME_HOURS", "12")))
     use_resume = p.get("resume", True) not in (False, "false", "0", 0)
@@ -110,7 +111,8 @@ def run(ctx: Ctx) -> dict:
         names = [lab for _, (k, _, lab) in resume.ANALYSTS.items() if k in reuse]
         ctx.log(f"↺ 沿用上次失敗前已完成的報告：{'、'.join(names)}；只重跑其餘分析師")
     ctx.log("輸出上限：" + "、".join(f"{k} {v}" for k, v in caps.items())
-            + f"；逾時 {os.environ.get('FT_TA_TIMEOUT', '600')} 秒、重試 {cfg['llm_max_retries']} 次")
+            + f"；逾時 {os.environ.get('FT_TA_TIMEOUT', '600')} 秒、重試 {cfg['llm_max_retries']} 次"
+            + f"；思考 {reasoning or '模型預設'}")
     if deep.get("model") != quick.get("model"):
         cfg["quick_think_provider"] = "ollama"
         cfg["quick_think_backend_url"] = f"{quick['url']}/v1"

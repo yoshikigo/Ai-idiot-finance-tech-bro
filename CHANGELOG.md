@@ -2,6 +2,14 @@
 
 各版本新增功能的詳細說明（新的在上面）。使用方式請看 [README](README.md)。
 
+## 🧠 TradingAgents 遵守「思考」設定（2026.12.17-55）
+
+- TradingAgents 走 Ollama 的 OpenAI 相容端點（`/v1`），那裡不認原生的 `think`，所以 ⚙ 把思考關掉對它一直沒有作用。現在每個請求都會帶 `reasoning_effort`：⚙ 的 think 關著就送 `none`。
+- 換成 Qwen4-35B-A3B 這類預設高強度思考的模型時特別重要：不關的話，多空研究員 3072、風控 2048 的上限可能整個被思考吃掉，留下空白報告。
+- `FT_TA_REASONING=none|low|medium|high` 可以單獨指定 TradingAgents 的強度；`off` 回到舊行為（不送）。工作紀錄的「輸出上限」那行會多一段「思考 …」。
+
+升級：`./install.sh tradingagents`。
+
 ## 🕯 走勢主圖改用 KLineChart：技術指標、副圖、畫線工具（2026.12.03-54）
 
 - 走勢（`GP`）與盤中（`GIP`）主圖、總覽頁的近一年 K 線，從 TradingView Lightweight Charts 換成 [KLineChart](https://github.com/klinecharts/KLineChart) v10.1.1（Apache 2.0，`terminal/static/vendor/klinecharts.min.js`，約 240 KB 未壓縮）。其他小圖（淨值、匯率、定期定額、總經、基金淨值）仍用 Lightweight Charts。

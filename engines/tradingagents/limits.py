@@ -12,6 +12,11 @@ node separately:
   trader   交易員                                                    default 3072
   manager  研究經理、投資組合經理（結構化輸出）                       default 4096
 
+Thinking: TradingAgents talks to Ollama's OpenAI-compatible /v1 endpoint, which ignores the native
+`think` flag. We send `reasoning_effort` instead ("none" turns thinking off). Without it a thinking
+model such as Qwen4 reasons at its default (high) effort and can spend a node's whole cap on reasoning,
+leaving an empty report.
+
 Wire format: langchain-openai ≥0.3 renames `max_tokens` to `max_completion_tokens`, which older Ollama
 OpenAI-compat servers ignore (only `max_tokens` → num_predict is honoured). We send both.
 
@@ -202,10 +207,24 @@ def _capped(llm, cap: int, label: str, log, stats, presence_penalty: float | Non
 
 
 _ORIG: dict[str, Callable] = {}
+REASONING_EFFORTS = ("none", "low", "medium", "high")
+_REASONING: dict[str, str | None] = {"effort": None}
+
+
+def reasoning_from(think: Any, env: str | None = None) -> str | None:
+    """FT_TA_REASONING (none/low/medium/high; "off" = send nothing) wins; otherwise follow the terminal's
+    think setting: off → "none", on → nothing (model default)."""
+    v = (env if env is not None else os.environ.get("FT_TA_REASONING", "")).strip().lower()
+    if v in REASONING_EFFORTS:
+        return v
+    if v in ("off", "default", "unset"):
+        return None
+    return None if think not in (False, "false", "0", 0, None) else "none"
 
 
 def _patch_payload():
-    """Mirror max_completion_tokens into max_tokens on every OpenAI-compatible request (Ollama reads max_tokens)."""
+    """Mirror max_completion_tokens into max_tokens on every OpenAI-compatible request (Ollama reads max_tokens),
+    and add reasoning_effort when one is set."""
     from tradingagents.llm_clients import openai_client as oc
     cls = oc.NormalizedChatOpenAI
     if getattr(cls, "_ft_max_tokens_patch", False):
@@ -218,17 +237,20 @@ def _patch_payload():
         if mt:
             p["max_tokens"] = mt
             p["max_completion_tokens"] = mt
+        if _REASONING["effort"] and "reasoning_effort" not in p:
+            p["reasoning_effort"] = _REASONING["effort"]
         return p
     cls._get_request_payload = payload
     cls._ft_max_tokens_patch = True
 
 
 def install(caps: dict[str, int], log: Callable[[str], None], stats: dict, *, timeout: float = 600,
-            presence_penalty: float | None = None, pipe: "Pipeline | None" = None):
+            presence_penalty: float | None = None, pipe: "Pipeline | None" = None, reasoning: str | None = None):
     """Patch the agent factories used by GraphSetup and the tier-client factory used by the graph."""
     import tradingagents.graph.setup as setup
     import tradingagents.graph.trading_graph as tg
 
+    _REASONING["effort"] = reasoning
     _patch_payload()
     for name, (group, label) in FACTORIES.items():
         orig = _ORIG.setdefault(name, getattr(setup, name))
