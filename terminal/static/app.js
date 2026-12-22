@@ -356,7 +356,7 @@ function buildPanes() {
         h("span", { class: "pane-no" }, i + 1),
         h("span", { class: "pane-sec" }),
         h("span", { class: "pane-name" }),
-        S.clean ? themeButton() : null,
+        S.clean ? themeSwitch() : null,
         S.clean ? h("button", { class: "pane-ai", title: "AI 助理（Ctrl+B）", onclick: () => toggleSide() }, "AI") : null,
         h("span", { class: "pane-fns" })),
       h("div", { class: "pane-body" }));
@@ -926,8 +926,8 @@ async function renderGP(i, body, p) {
   } catch (e) { box.innerHTML = `<div class="errbox">${esc(e.message)}</div>`; head.innerHTML = ""; }
 }
 
-/* ---------- 外觀：自動（跟系統）→ 淺色 → 深色，記在這個瀏覽器（ft.theme） */
-const THEME_LABEL = { auto: "外觀：自動（跟系統）", light: "外觀：淺色", dark: "外觀：深色" };
+/* ---------- 外觀：自動（跟系統）／淺色／深色三個按鈕，記在這個瀏覽器（ft.theme） */
+const THEME_LABEL = { auto: "自動", light: "淺色", dark: "深色" };
 const THEME_ICON = {
   auto: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>',
   light: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
@@ -935,17 +935,19 @@ const THEME_ICON = {
 };
 const themeMode = () => document.documentElement.dataset.theme || "auto";
 const isLight = () => S.clean && (themeMode() === "light" || (themeMode() === "auto" && matchMedia("(prefers-color-scheme: light)").matches));
-function themeButton() {
-  const b = h("button", { class: "theme-btn", type: "button" });
-  const paint = () => { const m = themeMode(); b.innerHTML = THEME_ICON[m]; b.title = THEME_LABEL[m] + "（點一下切換）"; b.setAttribute("aria-label", THEME_LABEL[m]); };
-  b.onclick = () => {
-    const order = ["auto", "light", "dark"], next = order[(order.indexOf(themeMode()) + 1) % 3];
-    if (next === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = next;
-    try { next === "auto" ? localStorage.removeItem("ft.theme") : localStorage.setItem("ft.theme", next); } catch (e) {}
-    paint(); repaintTheme();
-  };
-  paint();
-  return b;
+function setTheme(m) {
+  const root = document.documentElement;
+  if (m === "auto") delete root.dataset.theme; else root.dataset.theme = m;
+  try { m === "auto" ? localStorage.removeItem("ft.theme") : localStorage.setItem("ft.theme", m); } catch (e) {}
+  $$(".theme-seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === m)));
+  repaintTheme();
+}
+function themeSwitch() {
+  return h("div", { class: "theme-seg", role: "group", "aria-label": "外觀" }, ...Object.keys(THEME_LABEL).map((m) => {
+    const b = h("button", { type: "button", "data-m": m, title: m === "auto" ? "外觀：跟隨系統" : `外觀：${THEME_LABEL[m]}`, "aria-pressed": String(themeMode() === m), onclick: () => setTheme(m) });
+    b.innerHTML = `${THEME_ICON[m]}<span>${THEME_LABEL[m]}</span>`;
+    return b;
+  }));
 }
 function repaintTheme() { if (!S.clean) return; renderPane(0); renderSide(); drawRail(); }
 
@@ -4141,20 +4143,47 @@ function renderNavWatch(rows) {
   navActive();
 }
 
+/* 可左右滑動的分頁列：對話、各 AI 引擎、定期定額、設定。觸控直接滑，滑鼠可用滾輪或按住拖曳 */
+function sideStrip(busy) {
+  const items = [["ask", "對話"], ...S.engines.map((e) => [e.name, SHORT[e.name] || e.name, busy(e.name) ? "busy" : e.online ? "on" : "off"]), ["dca", "定期定額"], ["settings", "設定"]];
+  const st = { busy: "執行中", on: "可使用", off: "離線" };
+  const strip = h("div", { class: "side-strip", role: "group", "aria-label": "AI 功能" }, ...items.map(([k, label, dot]) =>
+    h("button", { type: "button", "data-k": k, "aria-pressed": String(S.sideTab === k), title: dot ? `${label}（${st[dot]}）` : label, onclick: () => { if (!strip.dragged) openSide(k); } },
+      dot ? h("span", { class: "dot " + dot }) : null, label)));
+  const edges = () => {
+    strip.classList.toggle("more-l", strip.scrollLeft > 2);
+    strip.classList.toggle("more-r", strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2);
+  };
+  strip.addEventListener("scroll", () => { S.stripX = strip.scrollLeft; edges(); }, { passive: true });
+  strip.addEventListener("wheel", (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { strip.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+  strip.addEventListener("mousedown", (e) => {
+    if (e.button) return;
+    const x0 = e.clientX, s0 = strip.scrollLeft; strip.dragged = false;
+    const move = (ev) => { if (Math.abs(ev.clientX - x0) > 5) strip.dragged = true; if (strip.dragged) strip.scrollLeft = s0 - (ev.clientX - x0); };
+    const up = () => { document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up); setTimeout(() => { strip.dragged = false; }); };
+    document.addEventListener("mousemove", move); document.addEventListener("mouseup", up);
+  });
+  // 狀態更新會重畫：保留滑到的位置；換分頁或剛打開側欄時，才把選中的捲到中間
+  strip.place = () => {
+    if (!strip.clientWidth) return;
+    strip.scrollLeft = S.stripX || 0;
+    const on = strip.querySelector('[aria-pressed="true"]');
+    if (on && S.stripTab !== S.sideTab) { strip.scrollLeft = on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2; S.stripTab = S.sideTab; }
+    S.stripX = strip.scrollLeft; edges();
+  };
+  new ResizeObserver(() => strip.place()).observe(strip);
+  return strip;
+}
+
 function renderSideHead(tabs, busy) {
   const nBusy = S.engines.filter((e) => busy(e.name)).length;
-  const sel = h("select", { class: "side-sel", title: "切換：對話、各 AI 引擎、定期定額、設定", onchange: (e) => openSide(e.target.value) },
-    h("option", { value: "ask" }, "對話"),
-    h("optgroup", { label: "AI 引擎" }, ...S.engines.map((e) => h("option", { value: e.name },
-      `${SHORT[e.name] || e.name}${busy(e.name) ? "（執行中）" : e.online ? "" : "（離線）"}`))),
-    h("option", { value: "dca" }, "定期定額試算"),
-    h("option", { value: "settings" }, "設定"));
-  sel.value = S.sideTab;
+  const strip = sideStrip(busy);
   tabs.append(h("div", { class: "side-hd" },
-    S.sideTab === "ask" ? h("b", {}, "AI 助理") : h("button", { class: "side-back", onclick: () => openSide("ask") }, "‹ 對話"),
+    h("b", {}, "AI 助理"),
     nBusy ? h("span", { class: "side-busy" }, h("span", { class: "dot busy" }), `${nBusy} 個工作進行中`) : null,
-    h("span", { class: "grow" }), sel,
-    h("button", { class: "side-x", title: "收起（Ctrl+B）", onclick: () => toggleSide(false) }, "✕")));
+    h("span", { class: "grow" }),
+    h("button", { class: "side-x", title: "收起（Ctrl+B）", onclick: () => toggleSide(false) }, "✕")), strip);
+  strip.place();
 }
 
 function saveAsk() {
