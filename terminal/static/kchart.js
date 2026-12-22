@@ -138,7 +138,7 @@ function kcRegister() {
 /* indicator line colours: never the accent (it means "selected / primary action"), never red or green
    (they mean up and down); darker variants on the light appearance so lines keep about 3:1 against white */
 function kcSeriesColors() {
-  const light = S.clean && matchMedia("(prefers-color-scheme: light)").matches;
+  const light = isLight();
   return light ? ["#2f6fb8", "#8b3fd1", "#0f7c8c", "#9a6b00", "#56616a"] : ["#5b9bd5", "#c084fc", "#3ad6d6", "#e2b86b", "#9aa6ad"];
 }
 

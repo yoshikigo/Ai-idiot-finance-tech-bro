@@ -1092,26 +1092,10 @@ body.clean #rail { flex: none; display: flex; align-items: center; gap: 16px; he
 .rail-dca { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--text); }
 @media (max-width: 1100px) { body.clean .rail-track { display: none; } }
 @media (max-width: 820px) { body.clean #rail { gap: 12px; padding: 0 14px; font-size: 11.5px; overflow-x: auto; } body.clean .rail-now-t, body.clean .rail-dl { display: none; } }
-
-/* ---------- 淺色外觀：跟隨系統（沒有 App 內的深淺色開關，dark-mode.md）；經典四格版面維持深色終端機 */
-@media (prefers-color-scheme: light) {
-  body.clean {
-    --bg: #f2f4f5; --panel: #f2f4f5; --panel-2: #ffffff; --nav: #eaeef0; --side: #ffffff;
-    --line: #dde3e6; --line-2: #cbd3d7; --line-3: #9aa6ad; --text: #1d2327; --text-2: #3d474d; --text-md: #2a3237;
-    --muted: #56616a; --dim: #56616a; --amber: #b03a0a; --amber-dim: #d9a58f; --yellow: #7a5c00; --cyan: #1a6f80; --blue: #2f5f9e; --go: #1d2327;
-    --sel: #e3e9ec; --hover: #e3e9ec; --row-line: #e9edef; --fill: #eef1f3; --on-text: #ffffff; --scroll: #c4ccd1;
-    --ok: #0f7038; --bad: #c62a36; color-scheme: light;
-  }
-  html.tw-colors body.clean { --up: #c62a36; --down: #0f7038; --up-rgb: 198,42,54; --down-rgb: 15,112,56; }
-  html:not(.tw-colors) body.clean { --up: #0f7038; --down: #c62a36; --up-rgb: 15,112,56; --down-rgb: 198,42,54; }
-  body.clean ::selection { background: rgba(176,58,10,.18); }
-  body.clean .nav-brand .logo { color: #fff; }
-  body.clean .suggest, body.clean .kc-menu { box-shadow: 0 10px 28px rgba(20,30,40,.18); }
-}
 body.clean .fx-bar-t { background: var(--fill); }
 
-/* ---------- 淺色外觀：舊元件寫死的深色底改用代號 */
-@media (prefers-color-scheme: light) {
+/* ---------- 舊元件寫死的深色底改用代號（深淺色都適用） */
+@supports (color: red) {
   body.clean input:not([type=checkbox]):not([type=radio]):not([type=range]), body.clean select, body.clean textarea {
     background: var(--panel-2) !important; color: var(--text) !important; border-color: var(--line-2) !important; }
   body.clean input::placeholder, body.clean textarea::placeholder { color: var(--muted); }
@@ -1120,11 +1104,180 @@ body.clean .fx-bar-t { background: var(--fill); }
   body.clean .hold-acct, body.clean .totp-codes, body.clean .fomc-diff, body.clean .lg-review, body.clean .dec-netbar, body.clean .dec-bar,
   body.clean .pipe-no, body.clean .progress, body.clean .side-tabs, body.clean .ev-tag.ev-hist { background: var(--fill); color: var(--text); }
   body.clean .job.sel { background: var(--hover); }
-  body.clean table.grid tr.hl td { background: #fbeadf; }
-  body.clean .ev-card.focus { background: #fdf1e8; }
-  body.clean .pipe-stage.running { background: #fdf3e7; }
-  body.clean .pipe-stage.done .pipe-no { background: #cfe8d8; }
+  body.clean table.grid tr.hl td { background: var(--hl); }
+  body.clean .ev-card.focus { background: var(--hl); }
+  body.clean .pipe-stage.running { background: var(--hl); }
+  body.clean .pipe-stage.done .pipe-no { background: var(--ok); color: var(--on-text); }
   body.clean .lab-expr, body.clean .lab-spec { color: var(--text); }
   body.clean .sc-cmp { color: var(--cyan); border-color: var(--line-2); }
   body.clean ::-webkit-scrollbar-thumb { background: var(--scroll); }
 }
+
+
+/* =====================================================================================================
+   iOS 風格（與 grafana_OS-mointoring 同一套）：系統色、分組卡片、玻璃側欄、藍色強調、深淺色自動或固定
+   代號用實色（不用 light-dark()），圖表從 CSS 讀得到確切顏色
+   ===================================================================================================== */
+body.clean {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", sans-serif;
+  --sans: var(--font);
+  --bg: #000; --panel: #000; --panel-2: #1c1c1e; --side: #1c1c1e; --nav: rgba(18,18,20,.66); --glass-edge: rgba(255,255,255,.12);
+  --line: #38383a; --line-2: #3a3a3c; --line-3: #545458; --row-line: #2c2c2e;
+  --text: #ffffff; --text-2: #d1d1d6; --text-md: #e5e5ea; --muted: #98989f; --dim: #8e8e93; --go: #ffffff;
+  --amber: #3f9eff; --amber-dim: #1f4f80; --accent: #0a84ff; --accent-fill: #0974df; --yellow: #ffb340; --cyan: #64d2ff; --blue: #3f9eff;
+  --sel: #2c2c2e; --hover: #2c2c2e; --fill: #2c2c2e; --pill: #636366; --on-text: #000; --scroll: #48484a; --hl: #1d2a3a;
+  --ok: #30d158; --bad: #ff6961; --warn: #ffb340;
+  color-scheme: dark;
+}
+html.tw-colors body.clean { --up: #ff6961; --down: #30d158; --up-rgb: 255,105,97; --down-rgb: 48,209,88; }
+html:not(.tw-colors) body.clean { --up: #30d158; --down: #ff6961; --up-rgb: 48,209,88; --down-rgb: 255,105,97; }
+@media (prefers-color-scheme: light) {
+  html:not([data-theme=dark]) body.clean {
+    --bg: #f2f2f7; --panel: #f2f2f7; --panel-2: #ffffff; --side: #ffffff; --nav: rgba(242,242,247,.72); --glass-edge: rgba(255,255,255,.8);
+    --line: #d8d8dc; --line-2: #c6c6c8; --line-3: #aeaeb2; --row-line: #e5e5ea;
+    --text: #000000; --text-2: #3a3a3c; --text-md: #1c1c1e; --muted: #646469; --dim: #646469; --go: #000000;
+    --amber: #0062ce; --amber-dim: #9cc3f0; --accent: #007aff; --accent-fill: #0071ec; --yellow: #a05a00; --cyan: #0071a4; --blue: #0062ce;
+    --sel: #e5e5ea; --hover: #e5e5ea; --fill: #ececf0; --pill: #ffffff; --on-text: #ffffff; --scroll: #c7c7cc; --hl: #e3eefc;
+    --ok: #1e7a34; --bad: #d70015; --warn: #a05a00;
+    color-scheme: light;
+  }
+  html.tw-colors:not([data-theme=dark]) body.clean { --up: #d70015; --down: #1e7a34; --up-rgb: 215,0,21; --down-rgb: 30,122,52; }
+  html:not(.tw-colors):not([data-theme=dark]) body.clean { --up: #1e7a34; --down: #d70015; --up-rgb: 30,122,52; --down-rgb: 215,0,21; }
+}
+html[data-theme=light] body.clean {
+  --bg: #f2f2f7; --panel: #f2f2f7; --panel-2: #ffffff; --side: #ffffff; --nav: rgba(242,242,247,.72); --glass-edge: rgba(255,255,255,.8);
+  --line: #d8d8dc; --line-2: #c6c6c8; --line-3: #aeaeb2; --row-line: #e5e5ea;
+  --text: #000000; --text-2: #3a3a3c; --text-md: #1c1c1e; --muted: #646469; --dim: #646469; --go: #000000;
+  --amber: #0062ce; --amber-dim: #9cc3f0; --accent: #007aff; --accent-fill: #0071ec; --yellow: #a05a00; --cyan: #0071a4; --blue: #0062ce;
+  --sel: #e5e5ea; --hover: #e5e5ea; --fill: #ececf0; --pill: #ffffff; --on-text: #ffffff; --scroll: #c7c7cc; --hl: #e3eefc;
+  --ok: #1e7a34; --bad: #d70015; --warn: #a05a00;
+  color-scheme: light;
+}
+html.tw-colors[data-theme=light] body.clean { --up: #d70015; --down: #1e7a34; --up-rgb: 215,0,21; --down-rgb: 30,122,52; }
+html:not(.tw-colors)[data-theme=light] body.clean { --up: #1e7a34; --down: #d70015; --up-rgb: 30,122,52; --down-rgb: 215,0,21; }
+@media (prefers-contrast: more) { body.clean { --muted: #b0b0b6; --line: #636366; } html[data-theme=light] body.clean { --muted: #48484d; --line: #8e8e93; } }
+
+/* ---------- 版面骨架 */
+body.clean { background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+body.clean #nav { background: var(--nav); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
+  border-right: .5px solid var(--line); box-shadow: inset -.5px 0 0 var(--glass-edge); }
+body.clean #side { background: var(--side); border-left: .5px solid var(--line); }
+body.clean .pane { background: var(--panel); }
+@media (prefers-reduced-transparency: reduce) { body.clean #nav, body.clean #rail { background: var(--panel-2); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* 側欄：分組標題小字、項目 36px 圓角、選中淡灰底＋粗體、圖示用強調色 */
+body.clean .nav-brand { font-weight: 700; letter-spacing: -.01em; }
+body.clean .nav-brand .logo { background: var(--accent-fill); color: #fff; border-radius: 8px; }
+body.clean .nav-brand .nav-user { background: var(--fill); border: 0; color: var(--amber); font-weight: 500; }
+body.clean #nav input, body.clean #cmd { background: var(--fill) !important; border: 0 !important; border-radius: 10px !important; min-height: 36px; color: var(--text) !important; }
+body.clean .nav-g > button, body.clean .nav-g summary, body.clean .nav-gh { color: var(--muted); font-weight: 600; font-size: 13px; }
+body.clean .nav-it { min-height: 34px; border-radius: 10px; font-size: 15px; color: var(--text); }
+body.clean .nav-it:hover { background: var(--hover); }
+body.clean .nav-it.on, body.clean .nav-it[aria-current] { background: var(--fill); font-weight: 600; color: var(--text); }
+body.clean .nav-g svg, body.clean .nav-gh svg { color: var(--amber); }
+
+/* 頁首：大標題、返回鈕與 AI 鈕是純文字按鈕 */
+body.clean .pane-head { background: transparent; border-bottom: 0; }
+body.clean .pane-no, body.clean .pane-target { display: none; }
+body.clean .pane-name { color: var(--muted); font-size: 15px; }
+body.clean .pane-name > b:first-child, body.clean .pane-name .pn-sym, body.clean .pane-title { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -.022em; color: var(--text); }
+body.clean .pane-name .pn-px { font: 600 17px var(--font); color: var(--text); }
+body.clean .pane-name .up, body.clean .pane-name .down { font-family: var(--font); font-size: 15px; }
+body.clean .pane-back, body.clean .pane-ai, body.clean .theme-btn { background: transparent; border: 0; color: var(--amber); min-height: 36px; min-width: 36px; border-radius: 10px; font: 400 15px var(--font); }
+body.clean .pane-back:hover, body.clean .pane-ai:hover, body.clean .theme-btn:hover { background: var(--fill); }
+
+/* 分頁（總覽、走勢…）改成分段控制：淡灰槽、白色滑塊 */
+body.clean .pane-fns { gap: 2px; padding: 2px; margin: 10px 0 2px; background: var(--fill); border-radius: 10px; flex-basis: auto; align-self: flex-start; }
+body.clean .pane-fns button { min-height: 30px; padding: 0 14px; border: 0; border-radius: 8px; color: var(--text); font: 500 14px var(--font); background: none; }
+body.clean .pane-fns button:hover { color: var(--text); background: transparent; }
+body.clean .pane-fns button.on { background: var(--pill); font-weight: 600; border: 0; box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 3px 8px rgba(0,0,0,.06); }
+
+/* 卡片：22px 圓角、無邊框；小卡 14px */
+body.clean :is(.fx-sec, .mcard, .data-card, .lg-card, .tw-card, .dec, .lab-chart, .lab-spec, .lab-preset, .res-chart, .res-table, .dca-chart, .pipe-stage, .fomc-diff, .mlist, .ov-sec, .news-item, .ev-card, .jobview) {
+  background: var(--panel-2); border: 0; border-radius: 22px; }
+body.clean .fx-sec { padding: 6px 16px 10px; overflow: hidden; }
+body.clean .fx-sec h4 { font-size: 20px; font-weight: 600; letter-spacing: -.01em; color: var(--text); padding: 12px 0 6px; border: 0; background: none; }
+body.clean .fx-idx { gap: 12px; padding: 0 0 12px; border: 0; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+body.clean .fx-card { background: var(--panel-2); border: 0; border-radius: 14px; padding: 12px 14px; gap: 2px; }
+body.clean .fx-card > span:first-child { font-size: 13px; color: var(--muted); }
+body.clean .fx-card b { font-size: 22px; font-weight: 700; letter-spacing: -.015em; }
+body.clean .fx-card span:last-child { font-size: 13px; }
+body.clean .fx-card.click:hover { background: var(--hover); }
+body.clean .fx-summary { font-size: 20px; line-height: 1.4; letter-spacing: -.008em; color: var(--text); max-width: 46em; }
+body.clean .ov-sum { font-size: 15px; color: var(--muted); }
+
+/* 表格：無直線、髮絲分隔線、表頭次要色 */
+body.clean table.grid th { background: transparent; color: var(--muted); font: 600 13px var(--font); border-bottom: .5px solid var(--line); padding: 8px 10px; }
+body.clean table.grid td { border-bottom: .5px solid var(--row-line); padding: 9px 10px; font: 14px var(--font); }
+body.clean table.grid td.nm, body.clean table.grid td.wrap { font-size: 14px; color: var(--text); }
+body.clean table.grid tr:last-child td { border-bottom: 0; }
+body.clean table.grid tr:hover td { background: var(--hover); }
+
+/* 按鈕：主要＝藍底白字；次要＝淡灰底藍字；全部圓角、至少 32px 高 */
+body.clean .btn { background: var(--accent-fill); color: #fff; border: 0; border-radius: 10px; min-height: 34px; padding: 0 16px; font: 600 15px var(--font); }
+body.clean .btn:hover { filter: brightness(1.08); }
+body.clean .btn.ghost, body.clean .mini-btn, body.clean .ranges button, body.clean .kc-btn, body.clean .hold-tabs button, body.clean .data-coll button, body.clean .sc-nets button {
+  background: var(--fill); color: var(--amber); border: 0; border-radius: 8px; min-height: 30px; padding: 0 12px; font: 500 14px var(--font); }
+body.clean .ranges button.on, body.clean .hold-tabs button.on, body.clean .sc-nets button.on, body.clean .data-coll button.on { background: var(--pill); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 3px 8px rgba(0,0,0,.06); }
+body.clean .btn.danger { background: var(--fill); color: var(--bad); }
+body.clean .kc-btn { color: var(--text-2); background: transparent; min-width: 32px; padding: 0 8px; }
+body.clean .kc-btn:hover { background: var(--fill); color: var(--text); border: 0; }
+
+/* 輸入框：淡灰底、無框、圓角 */
+body.clean input:not([type=checkbox]):not([type=radio]):not([type=range]), body.clean select, body.clean textarea {
+  background: var(--fill) !important; color: var(--text) !important; border: 0 !important; border-radius: 10px !important; min-height: 34px; padding: 6px 12px; font: 15px var(--font); }
+body.clean input::placeholder, body.clean textarea::placeholder { color: var(--muted); }
+
+/* 標籤與晶片：膠囊形 */
+body.clean .chip, body.clean .chips label, body.clean .tag, body.clean .rail-dca, body.clean .ev-tag { background: var(--fill); border: 0; border-radius: 999px; padding: 3px 12px; color: var(--amber); }
+body.clean .chips label:has(input:checked) { background: var(--accent-fill); color: #fff; }
+
+/* 對話：使用者藍色泡泡靠右、AI 淡灰泡泡靠左；建議問題是膠囊 */
+body.clean .msg.user .body { background: var(--accent-fill); color: #fff; border-radius: 18px 18px 6px 18px; padding: 9px 13px; }
+body.clean .msg.assistant .body { background: var(--fill); color: var(--text); border-radius: 18px 18px 18px 6px; padding: 10px 14px; max-width: 92%; }
+body.clean .ask-sugg button, body.clean .sugg button, body.clean .ask-chips button { background: var(--fill); color: var(--amber); border: 0; border-radius: 18px; min-height: 36px; padding: 0 14px; font: 15px var(--font); }
+body.clean .ask-in textarea { border-radius: 20px !important; }
+body.clean .ask-in .btn, body.clean .ask-send { border-radius: 50%; width: 40px; height: 40px; padding: 0; }
+
+/* 交易時段軸：玻璃頂欄 */
+body.clean #rail { background: var(--nav); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); border-bottom: .5px solid var(--line); font-size: 13px; }
+body.clean .rail-track { background: var(--fill); }
+body.clean .rail-seg.tw { background: var(--line-3); }
+body.clean .rail-mk.open i { background: var(--ok); border-color: var(--ok); }
+body.clean .rail-now { background: var(--accent); }
+
+/* 外觀切換鈕 */
+.theme-btn { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.theme-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+body:not(.clean) .theme-btn { display: none; }
+
+/* 焦點框改藍色 */
+body.clean :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+
+body.clean .pane-sec { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -.022em; color: var(--text); }
+body.clean .nav-grp summary { color: var(--muted); font-size: 13px; font-weight: 600; border-radius: 10px; min-height: 32px; }
+body.clean .nav-grp summary svg { color: var(--amber); opacity: 1; }
+body.clean .nav-grp summary:hover { background: var(--hover); color: var(--text); }
+@media (max-width: 820px) { body.clean .pane-sec { font-size: 22px; } body.clean .fx-summary { font-size: 17px; } }
+
+/* iOS 風格：補齊 — KPI 卡、AI 建議、送出鈕、選單鈕 */
+body.clean .fx-kpis { gap: 10px; }
+body.clean .fx-kpis > div { background: var(--panel-2); border: 0; border-radius: 14px; padding: 10px 14px; }
+body.clean .fx-kpis b { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+body.clean .ae-s button { background: var(--fill); color: var(--amber); border: 0; border-radius: 18px; min-height: 36px; padding: 0 14px; font: 14px var(--font); text-align: left; cursor: pointer; }
+body.clean .ae-s button:hover { filter: brightness(.96); }
+body.clean .ask-send { background: var(--accent-fill); color: #fff; }
+body.clean .ask-dock { border-top: 0; }
+body.clean .ask-dock textarea, body.clean #askIn { background: var(--fill); border: 0; border-radius: 18px; color: var(--text); }
+@media (max-width: 900px) {
+  body.clean .pane-menu { border: 0; background: var(--fill); color: var(--amber); border-radius: 10px; width: 36px; height: 32px; }
+}
+body.clean .ask-box { background: var(--fill); border: 0; border-radius: 22px; padding: 4px 4px 4px 12px; }
+body.clean .ask-box textarea, body.clean #askIn { background: transparent; border-radius: 0; }
+body.clean .ask-box:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+body.clean .ask-box textarea:focus-visible { outline: none; }
+body.clean .fx-sec { min-width: 0; overflow-x: auto; }
+body.clean .fx-sec table.grid td, body.clean .fx-sec table.grid th { white-space: nowrap; }
+@media (max-width: 1500px) { body.clean table.grid td, body.clean table.grid th { padding-left: 6px; padding-right: 6px; } }
+body.clean button.mini { background: var(--fill); color: var(--amber); border: 0; border-radius: 8px; padding: 3px 10px; font-size: 12px; }
+body.clean button.mini.danger, body.clean button.mini[data-danger] { color: var(--bad); }

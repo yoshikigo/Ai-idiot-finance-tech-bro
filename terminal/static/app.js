@@ -152,7 +152,7 @@ async function boot() {
   setupResizer();
   if (S.clean) buildRail();
   // light / dark follows the system: charts draw with colours read at creation, so redraw them
-  try { matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (!S.clean) return; S.panes.forEach((_, j) => { if (j === 0) renderPane(j); }); renderSide(); drawRail(); }); } catch (e) {}
+  try { matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (themeMode() === "auto") repaintTheme(); }); } catch (e) {}
   clocks(); setInterval(clocks, 1000);
   tape(); setInterval(tape, 30000);
   setInterval(refreshLive, 15000);
@@ -356,6 +356,7 @@ function buildPanes() {
         h("span", { class: "pane-no" }, i + 1),
         h("span", { class: "pane-sec" }),
         h("span", { class: "pane-name" }),
+        S.clean ? themeButton() : null,
         S.clean ? h("button", { class: "pane-ai", title: "AI 助理（Ctrl+B）", onclick: () => toggleSide() }, "AI") : null,
         h("span", { class: "pane-fns" })),
       h("div", { class: "pane-body" }));
@@ -924,6 +925,29 @@ async function renderGP(i, body, p) {
     if (p.focusDate && !intraday) { focusChartOn(i, p.focusDate); S.panes[i].focusDate = null; }
   } catch (e) { box.innerHTML = `<div class="errbox">${esc(e.message)}</div>`; head.innerHTML = ""; }
 }
+
+/* ---------- 外觀：自動（跟系統）→ 淺色 → 深色，記在這個瀏覽器（ft.theme） */
+const THEME_LABEL = { auto: "外觀：自動（跟系統）", light: "外觀：淺色", dark: "外觀：深色" };
+const THEME_ICON = {
+  auto: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>',
+  light: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  dark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
+};
+const themeMode = () => document.documentElement.dataset.theme || "auto";
+const isLight = () => S.clean && (themeMode() === "light" || (themeMode() === "auto" && matchMedia("(prefers-color-scheme: light)").matches));
+function themeButton() {
+  const b = h("button", { class: "theme-btn", type: "button" });
+  const paint = () => { const m = themeMode(); b.innerHTML = THEME_ICON[m]; b.title = THEME_LABEL[m] + "（點一下切換）"; b.setAttribute("aria-label", THEME_LABEL[m]); };
+  b.onclick = () => {
+    const order = ["auto", "light", "dark"], next = order[(order.indexOf(themeMode()) + 1) % 3];
+    if (next === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = next;
+    try { next === "auto" ? localStorage.removeItem("ft.theme") : localStorage.setItem("ft.theme", next); } catch (e) {}
+    paint(); repaintTheme();
+  };
+  paint();
+  return b;
+}
+function repaintTheme() { if (!S.clean) return; renderPane(0); renderSide(); drawRail(); }
 
 /* ---------- 交易時段軸：台股、美股現在開沒開，以及你下一次定期定額扣款（只在這個瀏覽器顯示） */
 const RAIL_MKTS = [
