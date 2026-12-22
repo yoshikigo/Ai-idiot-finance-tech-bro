@@ -89,7 +89,7 @@ function kcRegister() {
       out.push({ type: "polygon", attrs: { coordinates: [...hi, ...lo.slice().reverse()] }, styles: { style: "fill", color: e.color + "33" }, ignoreEvent: true });
       out.push({ type: "line", attrs: { coordinates: hi }, styles: { color: e.color + "99", size: 1 }, ignoreEvent: true });
       out.push({ type: "line", attrs: { coordinates: lo }, styles: { color: e.color + "99", size: 1 }, ignoreEvent: true });
-      if (e.med) out.push({ type: "line", attrs: { coordinates: P(e.med) }, styles: { color: e.medColor || "#ffa028", size: 2, style: "dashed", dashedValue: [5, 4] }, ignoreEvent: true });
+      if (e.med) out.push({ type: "line", attrs: { coordinates: P(e.med) }, styles: { color: e.medColor || (S.clean ? cssVar("--text") : "#ffa028"), size: 2, style: "dashed", dashedValue: [5, 4] }, ignoreEvent: true });
       return out;
     },
   });
@@ -135,15 +135,22 @@ function kcRegister() {
   });
 }
 
+/* indicator line colours: never the accent (it means "selected / primary action"), never red or green
+   (they mean up and down); darker variants on the light appearance so lines keep about 3:1 against white */
+function kcSeriesColors() {
+  const light = S.clean && matchMedia("(prefers-color-scheme: light)").matches;
+  return light ? ["#2f6fb8", "#8b3fd1", "#0f7c8c", "#9a6b00", "#56616a"] : ["#5b9bd5", "#c084fc", "#3ad6d6", "#e2b86b", "#9aa6ad"];
+}
+
 /* ---------- styles that follow the terminal theme and the up/down colour setting */
 function kcStyles() {
-  const UP = cssVar("--up"), DN = cssVar("--down"), MUT = S.clean ? "#8d999f" : "#8a939c", LINE = S.clean ? "#1a2328" : "#1f252c";
+  const UP = cssVar("--up"), DN = cssVar("--down"), MUT = S.clean ? cssVar("--muted") : "#8a939c", LINE = S.clean ? cssVar("--row-line") : "#1f252c";
   const font = getComputedStyle(document.body).fontFamily;
-  const ch = S.clean ? { color: "#5f6b72", bg: "#2e3a40" } : { color: "#a8661a", bg: "#a8661a" };
+  const ch = S.clean ? { color: cssVar("--line-3"), bg: cssVar("--text-2") } : { color: "#a8661a", bg: "#a8661a" };
   const dir = { show: true, line: { show: true, style: "dashed", dashedValue: [4, 3], size: 1, color: ch.color },
-    text: { show: true, color: "#fff", backgroundColor: ch.bg, borderColor: ch.bg, family: font, size: 11 } };
+    text: { show: true, color: S.clean ? cssVar("--on-text") : "#fff", backgroundColor: ch.bg, borderColor: ch.bg, family: font, size: 11 } };
   return {
-    grid: { show: true, horizontal: { show: true, color: S.clean ? "#1a2328" : "#11161b" }, vertical: { show: !S.clean, color: "#11161b" } },
+    grid: { show: true, horizontal: { show: true, color: S.clean ? cssVar("--row-line") : "#11161b" }, vertical: { show: !S.clean, color: "#11161b" } },
     candle: {
       bar: { compareRule: "current_open", upColor: UP, downColor: DN, noChangeColor: MUT, upBorderColor: UP, downBorderColor: DN, noChangeBorderColor: MUT,
         upWickColor: UP, downWickColor: DN, noChangeWickColor: MUT },
@@ -154,7 +161,7 @@ function kcStyles() {
     indicator: {
       ohlc: { compareRule: "current_open", upColor: UP + "aa", downColor: DN + "aa", noChangeColor: MUT },
       bars: [{ upColor: UP + "88", downColor: DN + "88", noChangeColor: MUT + "88", style: "fill", borderSize: 1, borderStyle: "solid", borderColor: "transparent", borderDashedValue: [2, 2] }],
-      lines: ["#ff9960", "#5b9bd5", "#c084fc", "#3ad6d6", "#f5c518"].map((color) => ({ color, size: 1, style: "solid", smooth: false, dashedValue: [2, 2] })),
+      lines: kcSeriesColors().map((color) => ({ color, size: 1, style: "solid", smooth: false, dashedValue: [2, 2] })),
       tooltip: { title: { color: MUT, size: 11, family: font }, legend: { color: MUT, size: 11, family: font } },
       lastValueMark: { show: false },
     },

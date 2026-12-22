@@ -55,7 +55,7 @@ async def main(only):
     want = lambda n: not only or n in only  # noqa: E731
     async with async_playwright() as p:
         b = await p.chromium.launch()
-        ctx = await b.new_context(viewport={"width": 1600, "height": 960})
+        ctx = await b.new_context(viewport={"width": 1600, "height": 960}, color_scheme="dark")
         pg = await ctx.new_page()
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -75,7 +75,7 @@ async def main(only):
             await cmd(pg, "1 台積電", 3500)
             await shot(pg, "01-overview")
         if want("14-mobile"):
-            m = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True)
+            m = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, color_scheme="dark")
             mp = await m.new_page()
             await mp.goto(B + "/")
             await layout(mp, "classic")
@@ -97,7 +97,7 @@ async def main(only):
             await pg.wait_for_timeout(5000)
             await shot(pg, "13-dca")
         if want("00-clean-mobile"):
-            m = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True)
+            m = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, color_scheme="dark")
             mp = await m.new_page()
             await mp.goto(B + "/")
             await layout(mp, "clean")
@@ -105,6 +105,16 @@ async def main(only):
             await mp.wait_for_timeout(3500)
             await shot(mp, "00-clean-mobile")
             await m.close()
+        if want("22-light"):  # 簡潔版面跟隨系統的淺色外觀
+            lc = await b.new_context(viewport={"width": 1600, "height": 960}, color_scheme="light")
+            lp = await lc.new_page()
+            await lp.goto(B + "/")
+            await lp.evaluate(LOGIN)
+            await layout(lp, "clean")
+            await lp.evaluate("toggleSide(false)")
+            await cmd(lp, "2330", 4500)
+            await shot(lp, "22-light")
+            await lc.close()
         print("errors:", errs)
         await b.close()
 
