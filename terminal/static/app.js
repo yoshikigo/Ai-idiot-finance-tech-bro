@@ -884,16 +884,26 @@ function fiveCard(sec) {
   return card;
 }
 const fiveCls = (dir) => (dir == null ? "na" : dir > 0 ? "up" : dir < 0 ? "down" : "mid");
-function drawFive(card, d) {
-  const s = d.summary, ai = d.ai, n = (ai && ai.notes) || {};
-  const aiNote = (t) => (t ? h("p", { class: "five-ai" }, h("span", { class: "five-tag" }, "AI"), t) : null);
-  const row = (it) => {
-    const det = h("details", { class: "five-row" },
-      h("summary", {}, h("span", { class: "five-n" }, it.name), h("span", { class: "five-d " + fiveCls(it.dir) }, it.label), h("span", { class: "five-t" }, it.text), h("span", { class: "five-v" }, it.value)),
-      h("p", {}, h("b", {}, "這是什麼："), it.what), h("p", {}, h("b", {}, "容易誤會："), it.pitfall));
-    return h("div", { class: "five-item" }, det, aiNote(n[it.key]));
-  };
-  const b = d.backtest, sg = (v) => (v > 0 ? "+" : "") + v.toFixed(1) + "%";
+const aiNote = (t) => (t ? h("p", { class: "five-ai" }, h("span", { class: "five-tag" }, "AI"), t) : null);
+const cardRow = (it, note) => h("div", { class: "five-item" }, h("details", { class: "five-row" },
+  h("summary", {}, h("span", { class: "five-n" }, it.name), it.label ? h("span", { class: "five-d " + fiveCls(it.dir) }, it.label) : null, h("span", { class: "five-t" }, it.text), h("span", { class: "five-v" }, it.value)),
+  h("p", {}, h("b", {}, "這是什麼："), it.what), it.pitfall ? h("p", {}, h("b", {}, "容易誤會："), it.pitfall) : null), aiNote(note));
+/* 「請 AI 用白話解釋」按鈕：kind＝five／ema／beta；寫完重新讀一次卡片 */
+function cardAsk(kind, d, card, draw) {
+  const q = d.periods ? { s: d.symbol, n: d.periods.join(",") } : { s: d.symbol };
+  const err = h("span", { class: "five-err", role: "status" });
+  const btn = h("button", { class: "btn ghost", type: "button" }, d.ai ? "重新解釋" : "請 AI 用白話解釋");
+  btn.addEventListener("click", async () => {
+    btn.disabled = true; btn.textContent = "本機 AI 解釋中…"; err.textContent = "";
+    try { const a = await api(`/api/${kind}/ai`, { method: "POST", json: q });
+      draw(card, await api(`/api/${kind}?${new URLSearchParams(q)}`).catch(() => ({ ...d, ai: a }))); }
+    catch (e) { btn.disabled = false; btn.textContent = "再試一次"; err.textContent = e.message; }
+  });
+  return [err, btn];
+}
+const aiFoot = (ai) => (ai ? h("p", { class: "five-ft" }, `AI 註解：${ai.model || "本機模型"} · ${String(ai.at || "").replace("T", " ").slice(0, 16)}${ai.dropped ? ` · 有 ${ai.dropped} 段沒通過檢查，已略過` : ""}${ai.stale ? " · 之後數字有變動，可以重新解釋" : ""}`) : null);
+function backtestBox(b) {
+  const sg = (v) => (v > 0 ? "+" : "") + v.toFixed(1) + "%";
   const bt = h("div", { class: "five-bt" }, h("h5", {}, "以前這樣的時候，後來怎麼了？"));
   if (b.ok) bt.append(
     h("p", { class: "muted" }, `${b.since} 以來，${b.what}的情況出現過 ${b.episodes} 次。之後 ${b.horizon} 個交易日（約 1 個月）：`),
@@ -902,23 +912,78 @@ function drawFive(card, d) {
         h("tr", {}, h("td", {}, "漲跌幅中位數"), h("td", {}, sg(b.median)), h("td", {}, sg(b.base_median))),
         h("tr", {}, h("td", {}, "八成落在"), h("td", {}, `${sg(b.p10)}～${sg(b.p90)}`), h("td", {}, "—")))));
   bt.append(h("p", { class: "five-vd" }, b.text));
-  const btn = h("button", { class: "btn ghost", type: "button" }, ai ? "重新解釋" : "請 AI 用白話解釋");
-  btn.addEventListener("click", async () => {
-    btn.disabled = true; btn.textContent = "本機 AI 解釋中…"; err.textContent = "";
-    try { const a = await api("/api/five/ai", { method: "POST", json: { s: d.symbol } });
-      const now = await api(`/api/five?s=${encodeURIComponent(d.symbol)}`).catch(() => ({ ...d, ai: a })); drawFive(card, now); }
-    catch (e) { btn.disabled = false; btn.textContent = "再試一次"; err.textContent = e.message; }
-  });
-  const err = h("span", { class: "five-err", role: "status" });
+  return bt;
+}
+function drawFive(card, d) {
+  const s = d.summary, n = (d.ai && d.ai.notes) || {};
   card.replaceChildren(...[
-    h("div", { class: "five-hd" }, h("h4", {}, "五指標判讀"), h("span", { class: "five-d " + fiveCls(Math.abs(s.net) >= 3 ? Math.sign(s.net) : 0) }, s.label), h("span", { class: "muted" }, s.text), h("span", { class: "grow" }), err, btn),
+    h("div", { class: "five-hd" }, h("h4", {}, "五指標判讀"), h("span", { class: "five-d " + fiveCls(Math.abs(s.net) >= 3 ? Math.sign(s.net) : 0) }, s.label), h("span", { class: "muted" }, s.text), h("span", { class: "grow" }), ...cardAsk("five", d, card, drawFive)),
     ...s.notes.map((t) => h("p", { class: "five-note" }, t)),
     aiNote(n.summary),
-    h("div", { class: "five-list" }, ...d.items.map(row)),
-    n.remind ? aiNote("新手提醒：" + n.remind) : null,
-    ai ? h("p", { class: "five-ft" }, `AI 註解：${ai.model || "本機模型"} · ${String(ai.at || "").replace("T", " ").slice(0, 16)}${ai.dropped ? ` · 有 ${ai.dropped} 段沒通過檢查，已略過` : ""}${ai.stale ? " · 之後數字有變動，可以重新解釋" : ""}`) : null,
-    bt,
+    h("div", { class: "five-list" }, ...d.items.map((it) => cardRow(it, n[it.key]))),
+    n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai), backtestBox(d.backtest),
     h("p", { class: "five-ft" }, `資料到 ${d.as_of}（日線；盤中時今天的數字還會變）。五個指標大多由同一個收盤價算出來，常會一起偏多或偏空，不是五個獨立的證據。這張卡描述現況，不是買賣建議。`)].filter(Boolean));
+}
+
+/* ---------- EMA 現象卡：天數跟著圖上「指標 ▾」選的走 */
+const emaOn = (p) => (p.ema == null ? kcIndCfg().main.includes("EMA") : !!p.ema);
+function emaCard(sec) {
+  const card = h("section", { class: "five plain", "aria-label": "EMA 現象" }, h("div", { class: "loading" }, "計算 EMA"));
+  api(`/api/ema?s=${encodeURIComponent(sec)}&n=${kcEmaDays().join(",")}`).then((d) => drawEma(card, d)).catch((e) => { card.innerHTML = `<div class="hint">EMA 現象：${esc(e.message)}</div>`; });
+  return card;
+}
+function drawEma(card, d) {
+  const n = (d.ai && d.ai.notes) || {};
+  card.replaceChildren(...[
+    h("div", { class: "five-hd" }, h("h4", {}, "EMA 現象"), h("span", { class: "five-d " + fiveCls(d.dir) }, d.label),
+      h("span", { class: "muted" }, d.lines.map((x) => `EMA${x.n} ${nf(x.value, pxd(x.value))}`).join("　")), h("span", { class: "grow" }), ...cardAsk("ema", d, card, drawEma)),
+    aiNote(n.summary),
+    h("div", { class: "five-list" }, ...d.items.map((it) => cardRow(it, n[it.key]))),
+    n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai), backtestBox(d.backtest),
+    h("p", { class: "five-ft" }, `資料到 ${d.as_of}（日線）。EMA 是把過去的價格平均出來的，只會跟在股價後面，不會提前知道。要換天數：圖上方「指標 ▾」→ EMA。不是買賣建議。`)].filter(Boolean));
+}
+/* 圖上改了 EMA 天數或開關時，下面的卡片跟著更新 */
+function refreshEma(i) {
+  const el = paneEl(i), p = S.panes[i]; if (!el || p.fn !== "GP") return;
+  const slot = $(".ema-slot", el); if (!slot) return;
+  const on = emaOn(p);
+  slot.replaceChildren(...(on ? [emaCard(p.sec)] : []));
+  const b = $(".ema-btn", el); if (b) b.classList.toggle("on", on);
+  if (on) $(".pane-body", el).classList.add("with-five");
+}
+
+/* ---------- Beta 估計卡（公式移植自 pybeta） */
+function betaCard(sec) {
+  const card = h("section", { class: "five plain", "aria-label": "Beta 估計" }, h("div", { class: "loading" }, "估計 beta"));
+  api(`/api/beta?s=${encodeURIComponent(sec)}`).then((d) => drawBeta(card, d)).catch((e) => { card.innerHTML = `<div class="hint">Beta 估計：${esc(e.message)}</div>`; });
+  return card;
+}
+function drawBeta(card, d) {
+  const n = (d.ai && d.ai.notes) || {}, f1 = (v) => Math.abs(v).toFixed(1);
+  const mv = (v) => `${v >= 0 ? "漲" : "跌"}約 ${f1(v)}%`;
+  const box = h("div", { class: "beta-chart" });
+  const best = d.record ? Math.min(...d.methods.map((m) => m.err)) : null;
+  card.replaceChildren(...[
+    h("div", { class: "five-hd" }, h("h4", {}, "Beta 估計"), h("b", { class: "beta-v" }, (d.beta.toFixed(2) === "-0.00" ? "0.00" : d.beta.toFixed(2))), h("span", { class: "five-d" }, d.label), h("span", { class: "muted" }, `和${d.bench_name}比`), h("span", { class: "grow" }), ...cardAsk("beta", d, card, drawBeta)),
+    h("p", { class: "five-note" }, d.text + (d.example.length ? `用過去的平均來看：大盤漲 1%，它${mv(d.example[0].s)}；大盤跌 10%，它${mv(d.example[1].s)}。` : "")),
+    aiNote(n.summary),
+    h("div", { class: "five-list" }, ...d.items.map((it) => cardRow(it, n[it.key]))),
+    n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai),
+    d.curve.length > 20 ? h("div", { class: "five-bt" }, h("h5", {}, "beta 一直在變"), h("p", { class: "muted" }, "每一點是當時往前一年的 beta；虛線是 1（和大盤一樣）。"), box) : null,
+    d.record ? h("div", { class: "five-bt" }, h("h5", {}, "這個估計以前準嗎？"), h("p", {}, d.record.text)) : null,
+    h("details", { class: "jr-list" }, h("summary", {}, `比較 ${d.methods.length} 種算法`),
+      h("table", { class: "five-tb beta-tb" }, h("thead", {}, h("tr", {}, h("th", {}, "算法"), h("th", {}, "beta"), h("th", { title: "和之後半年實際 beta 的平均差距，越小越準" }, "過去平均差"))),
+        h("tbody", {}, ...d.methods.map((m) => h("tr", {}, h("td", {}, h("b", {}, m.name), h("div", { class: "muted" }, m.note)), h("td", {}, m.beta.toFixed(2)),
+          h("td", {}, m.err == null ? "—" : m.err.toFixed(2) + (m.err === best ? " ★" : ""))))))),
+    h("p", { class: "five-ft" }, `資料到 ${d.as_of}，日報酬。beta 只描述「跟著大盤動多少」，不含公司自己出事的風險。算法移植自開源專案 pybeta（MIT）。不是買賣建議。`)].filter(Boolean));
+  if (d.curve.length > 20) requestAnimationFrame(() => {
+    if (!box.isConnected) return;
+    const ch = LightweightCharts.createChart(box, { ...chartTheme(), autoSize: true, handleScroll: false, handleScale: false, localization: { priceFormatter: (v) => v.toFixed(2) } });
+    const l = ch.addLineSeries({ color: kcSeriesColors()[0], lineWidth: 2, priceLineVisible: false });
+    l.setData(d.curve);
+    l.createPriceLine({ price: 1, color: cssVar("--muted"), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+    ch.timeScale().fitContent();
+  });
 }
 
 async function renderGP(i, body, p) {
@@ -948,11 +1013,18 @@ async function renderGP(i, body, p) {
   if (XPEER[p.sec]) ranges.append(h("button", { class: p.peer !== false ? "on peer-btn" : "peer-btn", title: "同一個台幣交易對在另一家台灣交易所的收盤價（線），看兩邊價差",
     onclick: () => { S.panes[i].peer = p.peer === false; renderPane(i); } }, plain("⇄ " + XPEER[p.sec][1])));
   if (!intraday) ranges.append(h("button", { class: fiveOn(p) ? "on" : "", title: "五指標判讀：RSI、EMA、MACD、VWAP、布林通道現在各說什麼（新手說明）",
-    onclick: () => { S.panes[i].five = !fiveOn(p); renderPane(i); } }, "五指標"));
+    onclick: () => { S.panes[i].five = !fiveOn(p); renderPane(i); } }, "五指標"),
+    h("button", { class: emaOn(p) ? "on ema-btn" : "ema-btn", title: "EMA 現象：排列、方向、乖離、交叉（天數在「指標 ▾」選）", onclick: () => { S.panes[i].ema = !emaOn(p); refreshEma(i); } }, "EMA"),
+    h("button", { class: p.beta ? "on" : "", title: "Beta 估計：這檔跟著大盤動多少", onclick: () => { S.panes[i].beta = !p.beta; renderPane(i); } }, "Beta"));
   const tools = kcToolbar(i, () => (S.charts.get(i) || {}).kc);
   const box = h("div", { class: "chart-box kc-box" });
   body.append(head, ranges, tools, box);
-  if (!intraday && fiveOn(p)) { body.classList.add("with-five"); body.append(fiveCard(p.sec)); }
+  if (!intraday) {
+    if (emaOn(p) || p.beta || fiveOn(p)) body.classList.add("with-five");
+    body.append(h("div", { class: "ema-slot" }, emaOn(p) ? emaCard(p.sec) : null));
+    if (p.beta) body.append(betaCard(p.sec));
+    if (fiveOn(p)) body.append(fiveCard(p.sec));
+  }
   try {
     const [rows, q] = await Promise.all([api(`/api/history?s=${encodeURIComponent(p.sec)}&range=${cur[1]}&interval=${cur[2]}`),
                                          api(`/api/quotes?s=${encodeURIComponent(p.sec)}`).then((x) => x[0]).catch(() => null)]);
@@ -4521,6 +4593,7 @@ async function renderOV(i, body, p) {
   requestAnimationFrame(() => { if (S.panes[i].sec === sec && S.panes[i].fn === "OV") kcCreate(i, box, rows.slice(-250), { sec, interval: "1d", intraday: false, mini: true }); });
 
   body.append(h("div", { class: "ov-sec" }, fiveCard(sec)));
+  if (!/^\^|=X$|=F$|^FUND:|-TWD/.test(sec)) body.append(h("div", { class: "ov-sec" }, betaCard(sec)));
 
   const aiBox = h("div", { class: "ov-ai" }, h("div", { class: "hint" }, "讀取 AI 觀點…"));
   const online = (n) => (S.engines.find((e) => e.name === n) || {}).online;

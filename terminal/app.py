@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import brief, context, dca, edgar, toolkit, events, five, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world
+from ft_common import beta, brief, context, dca, edgar, ema, toolkit, events, five, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -999,55 +999,102 @@ def api_kit(kind: str, s: str = "", expiry: str = "", market_: str = Query("all"
         _err(e)
 
 
-# ------------------------------------------------------------------ 五指標判讀（RSI／EMA／MACD／VWAP／布林）
-FIVE_DIR = DATA / "five"
+# ------------------------------------------------------------------ 新手說明卡：五指標、EMA 現象、Beta（規則計算；AI 只寫註解）
+CARD_DIR = DATA / "five"
 
 
-def _five_file(sym: str) -> Path:
+def _card_file(kind: str, r: dict) -> Path:
     import hashlib
-    return FIVE_DIR / (hashlib.sha256(sym.encode()).hexdigest()[:24] + ".json")
+    k = r["symbol"] if kind == "five" else f"{kind}:{r['symbol']}:{r.get('periods') or ''}"
+    return CARD_DIR / (hashlib.sha256(k.encode()).hexdigest()[:24] + ".json")
 
 
-def _five_read(s: str) -> dict:
+def _card_read(kind: str, s: str, n: str | None = None) -> dict:
     sym = context.resolve(s) or s.upper()
     try:
-        return five.read(sym)
+        return ema.read(sym, n) if kind == "ema" else {"five": five, "beta": beta}[kind].read(sym)
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
     except Exception as e:  # noqa: BLE001
         _err(e)
 
 
-@app.get("/api/five")
-def api_five(s: str):
-    """規則算出的判讀＋回測；同一天寫過的 AI 註解一起帶上（數字已變動時 stale=true）。"""
-    r = _five_read(s)
+def _card(kind: str, s: str, n: str | None = None) -> dict:
+    """計算結果；同一天寫過的 AI 註解一起帶上（數字已變動時 stale=true）。"""
+    r = _card_read(kind, s, n)
     try:
-        ai = json.loads(_five_file(r["symbol"]).read_text())
+        ai = json.loads(_card_file(kind, r).read_text())
         if ai.get("as_of") == r["as_of"]:
-            r["ai"] = {**ai, "stale": ai.get("key") != five.facts_key(r)}
+            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key}[kind](r)
+            r["ai"] = {**ai, "stale": ai.get("key") != key}
     except (OSError, ValueError):
         pass
     return r
 
 
-@app.post("/api/five/ai")
-async def api_five_ai(req: Request):
-    """本機 Ollama 把判讀翻成新手看得懂的話。只送公開的指標數字，不含任何人的持股。"""
+async def _card_ai(kind: str, req: Request) -> dict:
+    """本機 Ollama 把結果翻成新手看得懂的話。只送公開的市場數字，不含任何人的持股。"""
     import datetime as _dt
     _ev_body_check(req)
-    r = await run_in_threadpool(_five_read, str((await req.json()).get("s") or ""))
+    b = await req.json()
+    r = await run_in_threadpool(_card_read, kind, str(b.get("s") or ""), str(b.get("n") or "") or None)
     llm = ollama.resolve(llm_block(load_settings()), "ask")
     try:
-        out = await run_in_threadpool(five.explain, r, llm)
+        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta}[kind].explain, r, llm)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except Exception as e:  # noqa: BLE001
         raise HTTPException(502, f"本機 AI 沒有回應：{type(e).__name__}") from e
     out["at"] = _dt.datetime.now().isoformat(timespec="seconds")
-    FIVE_DIR.mkdir(parents=True, exist_ok=True)
-    _five_file(r["symbol"]).write_text(json.dumps(out, ensure_ascii=False))
+    CARD_DIR.mkdir(parents=True, exist_ok=True)
+    _card_file(kind, r).write_text(json.dumps(out, ensure_ascii=False))
     return {**out, "stale": False}
+
+
+@app.get("/api/five")
+def api_five(s: str):
+    return _card("five", s)
+
+
+@app.post("/api/five/ai")
+async def api_five_ai(req: Request):
+    return await _card_ai("five", req)
+
+
+@app.get("/api/beta")
+def api_beta(s: str):
+    return _card("beta", s)
+
+
+@app.post("/api/beta/ai")
+async def api_beta_ai(req: Request):
+    return await _card_ai("beta", req)
+
+
+@app.get("/api/ema")
+def api_ema(s: str, n: str = "12,26"):
+    return _card("ema", s, n)
+
+
+@app.post("/api/ema/ai")
+async def api_ema_ai(req: Request):
+    return await _card_ai("ema", req)
+
+
+@app.get("/api/ema/seed")
+def api_ema_seed(s: str, before: str, n: str = "12,26", interval: str = "1d"):
+    """走勢圖左邊界以前的 EMA 值，讓短區間的圖也能畫出正確的長天期 EMA。"""
+    if interval not in ("1d", "1wk", "1mo"):
+        raise HTTPException(400, "只支援日、週、月線")
+    try:
+        ns = [int(x) for x in n.split(",")][:ema.MAX_LINES]
+        if not all(2 <= x <= 400 for x in ns):
+            raise ValueError("EMA 天數 2～400")
+        return ema.seed(s, interval, before, ns)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    except Exception as e:  # noqa: BLE001
+        _err(e)
 
 
 # ------------------------------------------------------------------ 定期定額回測

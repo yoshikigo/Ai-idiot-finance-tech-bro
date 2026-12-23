@@ -100,6 +100,15 @@ async def main(only):
             await pg.locator(".jr-sec").evaluate("e => e.scrollIntoView()")
             await pg.wait_for_timeout(500)
             await shot(pg, "24-journal")
+        if want("25-ema"):
+            await cmd(pg, "2330 走勢", 3000)
+            await pg.get_by_text("指標 ▾").click()
+            await pg.get_by_role("button", name="月季年", exact=True).click()
+            await pg.mouse.click(5, 5)
+            await pg.locator(".ema-slot .btn").click()
+            await pg.wait_for_timeout(2500)
+            await shot(pg, "25-ema")
+            await pg.evaluate("localStorage.removeItem('ft.kInd'); localStorage.removeItem('ft.kEma')")
         if want("23-five"):
             await cmd(pg, "2330 走勢", 4000)
             await pg.locator(".five .btn").click()

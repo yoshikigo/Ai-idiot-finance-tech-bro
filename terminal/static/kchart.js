@@ -10,6 +10,13 @@
 const KC_MAIN = [["MA", "均線 MA"], ["EMA", "指數均線 EMA"], ["BOLL", "布林通道"], ["VWAP", "成交均價 VWAP"], ["SAR", "拋物線 SAR"], ["BBI", "多空指標 BBI"]];
 const KC_SUB = [["VOL", "成交量"], ["MACD", "MACD"], ["KDJ", "KD（KDJ）"], ["RSI", "RSI"], ["BIAS", "乖離率 BIAS"], ["OBV", "能量潮 OBV"],
   ["CCI", "CCI"], ["DMI", "DMI"], ["WR", "威廉 %R"], ["TRIX", "TRIX"], ["PSY", "心理線 PSY"], ["BRAR", "人氣意願 BRAR"], ["ROC", "變動率 ROC"]];
+const KC_EMA_DAYS = [5, 10, 12, 20, 26, 50, 60, 120, 200];
+const KC_EMA_SETS = [["經典", [12, 26]], ["短線", [5, 10, 20]], ["月季年", [20, 60, 120, 200]]];
+/* 選好的 EMA 天數（所有標的共用，2～5 條） */
+function kcEmaDays() {
+  try { const v = JSON.parse(localStorage.getItem("ft.kEma") || "null"); if (Array.isArray(v) && v.length >= 2 && v.length <= 5 && v.every((n) => KC_EMA_DAYS.includes(n))) return v; } catch (e) {}
+  return [12, 26];
+}
 const KC_PARAMS = { MA: [20, 60], EMA: [12, 26], RSI: [6, 14] };   // 台股常用參數；其他用預設
 const KC_TOOLS = [
   ["segment", "╱", "趨勢線：點兩下（起點、終點）"],
@@ -45,6 +52,20 @@ function kcVwap(list, n, intraday) {
   });
 }
 
+/* EMA：seed 是圖上第一根之前的 EMA 值（伺服器用更早的歷史算好），有的話就接著算；沒有就從第 n 根的平均開始 */
+function kcEma(list, ns, seed) {
+  const out = list.map(() => ({}));
+  ns.forEach((n, j) => {
+    let v = seed && seed[n] != null ? seed[n] : null, sum = 0;
+    list.forEach((b, k) => {
+      if (v == null) { sum += b.close; if (k === n - 1) v = sum / n; }
+      else v += (b.close - v) * 2 / (n + 1);
+      if (v != null) out[k][`ema${j + 1}`] = v;
+    });
+  });
+  return out;
+}
+
 let KC_READY = false;
 function kcRegister() {
   if (KC_READY || !window.klinecharts) return;
@@ -57,6 +78,11 @@ function kcRegister() {
     figures: [{ key: "vwap", title: "VWAP: ", type: "line" }],
     styles: { lines: [{ color: "#e08a1e", size: 2, style: "solid", smooth: false, dashedValue: [2, 2] }] },
     calc: (list, ind) => kcVwap(list, ind.calcParams[0], !!(ind.extendData && ind.extendData.intraday)) });
+
+  k.registerIndicator({ name: "EMA", shortName: "EMA", series: "price", precision: 2, calcParams: [12, 26], shouldOhlc: true,
+    figures: [12, 26].map((n, j) => ({ key: `ema${j + 1}`, title: `EMA${n}: `, type: "line" })),
+    regenerateFigures: (ns) => ns.map((n, j) => ({ key: `ema${j + 1}`, title: `EMA${n}: `, type: "line" })),
+    calc: (list, ind) => kcEma(list, ind.calcParams, ind.extendData && ind.extendData.seed) });
 
   // 錨定均價：從點的那一天算到最後一根
   k.registerOverlay({
@@ -178,6 +204,9 @@ function kcSeriesColors() {
   return light ? ["#2f6fb8", "#8b3fd1", "#0f7c8c", "#9a6b00", "#56616a"] : ["#5b9bd5", "#c084fc", "#3ad6d6", "#e2b86b", "#9aa6ad"];
 }
 
+/* EMA 另用一組顏色，和均線 MA 同時開也分得出來 */
+const kcEmaColors = () => (isLight() ? ["#b25000", "#c2185b", "#00798c", "#3f7d20", "#5a5a60"] : ["#ff9f0a", "#ff6fae", "#64d2ff", "#a4d65e", "#d1d1d6"]);
+
 /* ---------- styles that follow the terminal theme and the up/down colour setting */
 function kcStyles() {
   const UP = cssVar("--up"), DN = cssVar("--down"), MUT = S.clean ? cssVar("--muted") : "#8a939c", LINE = S.clean ? cssVar("--row-line") : "#1f252c";
@@ -240,7 +269,7 @@ function kcCreate(i, box, rows, ctx) {
   const per = kcPeriod(ctx.interval);
   kc.setPeriod(per);
   kc.setDataLoader({ getBars: ({ callback }) => callback(data, false) });
-  const st = { kc, box, data, sec: ctx.sec, intraday, extra: { lo: Infinity, hi: -Infinity, right: 0 }, ind: {},
+  const st = { kc, box, data, sec: ctx.sec, intraday, interval: ctx.interval, extra: { lo: Infinity, hi: -Infinity, right: 0 }, ind: {},
     periodMs: per.span * { minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5, month: 2592e6 }[per.type] };
   // y range also covers forecasts / peer line drawn as overlays (overlays don't take part in auto-scaling)
   kc.overrideYAxis({ paneId: "candle_pane", createRange: ({ defaultRange }) => {
@@ -272,9 +301,21 @@ function kcCreate(i, box, rows, ctx) {
 }
 
 function kcAddInd(st, name, main) {
+  if (name === "EMA") return kcAddEma(st);
   const v = { name, ...(KC_PARAMS[name] ? { calcParams: KC_PARAMS[name] } : {}), ...(name === "VWAP" ? { extendData: { intraday: st.intraday }, calcParams: st.intraday ? [] : [20] } : {}) };
   const id = main ? st.kc.createIndicator({ ...v, paneId: "candle_pane" }, true) : st.kc.createIndicator(v, false);
   st.ind[name] = { main, id };
+}
+function kcAddEma(st) {
+  const ns = kcEmaDays(), draw = (seed) => {
+    if (st.ind.EMA) st.kc.removeIndicator({ paneId: "candle_pane", name: "EMA" });
+    st.ind.EMA = { main: true, id: st.kc.createIndicator({ name: "EMA", calcParams: ns, extendData: { seed }, styles: { lines: kcEmaColors().map((color) => ({ color, size: 1.5, style: "solid", smooth: false, dashedValue: [2, 2] })) }, paneId: "candle_pane" }, true) };
+  };
+  draw(null);
+  if (st.intraday || typeof api !== "function") return;
+  const day = new Date(st.data[0].timestamp).toISOString().slice(0, 10), tag = (st.emaTag = ns.join(","));
+  api(`/api/ema/seed?s=${encodeURIComponent(st.sec)}&before=${day}&n=${tag}&interval=${st.interval}`)
+    .then((seed) => { if (st.ind.EMA && st.emaTag === tag && st.box.isConnected) draw(seed); }).catch(() => {});
 }
 function kcRemoveInd(st, name) {
   const x = st.ind[name]; if (!x) return;
@@ -294,17 +335,40 @@ function kcToolbar(i, getSt) {
   const menu = h("div", { class: "kc-menu hidden" });
   const mk = (list, main) => list.map(([n, label]) => {
     const on = (main ? cfg.main : cfg.sub).includes(n);
-    return h("label", { class: "kc-opt" }, h("input", { type: "checkbox", checked: on ? true : null, onchange: (ev) => {
+    return h("label", { class: "kc-opt" }, h("input", { type: "checkbox", "data-n": n, checked: on ? true : null, onchange: (ev) => {
       const c = kcIndCfg(); const arr = main ? c.main : c.sub; const st = getSt();
       if (ev.target.checked) { if (!arr.includes(n)) arr.push(n); if (st) kcAddInd(st, n, main); }
       else { arr.splice(arr.indexOf(n), 1); if (st) kcRemoveInd(st, n); }
       kcSaveIndCfg(c);
+      if (n === "EMA") { paintEma(); refreshEma(i); }
     } }), label);
   });
-  menu.append(h("div", { class: "kc-mh" }, "疊在 K 線上"), ...mk(KC_MAIN, true), h("div", { class: "kc-mh" }, "副圖"), ...mk(KC_SUB, false),
-    h("div", { class: "muted kc-mnote" }, "設定會套用到所有標的。均線預設 20／60 日、RSI 6／14 日。VWAP 在盤中圖每天重新算，日線以上用最近 20 根 K 棒。"));
+  // EMA 天數：點選就畫，至少 2 條、最多 5 條
+  const emaBox = h("div", { class: "kc-ema", role: "group", "aria-label": "EMA 天數" });
+  const setEma = (ns) => {
+    try { localStorage.setItem("ft.kEma", JSON.stringify(ns)); } catch (e) {}
+    const c = kcIndCfg(), st = getSt();
+    if (!c.main.includes("EMA")) { c.main.push("EMA"); kcSaveIndCfg(c); }
+    if (st) kcAddEma(st);
+    paintEma(); refreshEma(i);
+  };
+  const paintEma = () => {
+    const ns = kcEmaDays(), on = kcIndCfg().main.includes("EMA");
+    const box = menu.querySelector('input[data-n="EMA"]'); if (box) box.checked = on;
+    emaBox.replaceChildren(
+      h("div", { class: "kc-er" }, ...KC_EMA_SETS.map(([l, v]) => h("button", { type: "button", "aria-pressed": String(on && v.join() === ns.join()), onclick: () => setEma(v) }, l))),
+      h("div", { class: "kc-er" }, ...KC_EMA_DAYS.map((n) => h("button", { type: "button", "aria-pressed": String(on && ns.includes(n)), title: `EMA${n}`, onclick: () => {
+        const cur = on ? ns : [], next = cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n].sort((a, b) => a - b);
+        if (on && next.length < 2) return flash("至少留 2 條 EMA，才能比較快慢");
+        if (next.length > 5) return flash("最多 5 條 EMA");
+        setEma(next.length < 2 ? [...new Set([n, ...ns])].sort((a, b) => a - b).slice(0, 5) : next);
+      } }, n))));
+  };
+  menu.append(h("div", { class: "kc-mh" }, "疊在 K 線上"), ...mk(KC_MAIN, true).flatMap((el, k) => (KC_MAIN[k][0] === "EMA" ? [el, emaBox] : [el])), h("div", { class: "kc-mh" }, "副圖"), ...mk(KC_SUB, false),
+    h("div", { class: "muted kc-mnote" }, "設定會套用到所有標的。均線預設 20／60 日。EMA 選好天數後，圖下方會出現「EMA 現象」說明。RSI 預設 6／14 日。VWAP 在盤中圖每天重新算，日線以上用最近 20 根 K 棒。"));
+  paintEma();
   const indBtn = h("button", { class: "kc-btn", title: "技術指標", onclick: (ev) => { ev.stopPropagation(); menu.classList.toggle("hidden"); } }, "指標 ▾");
-  document.addEventListener("click", (ev) => { if (!menu.contains(ev.target) && ev.target !== indBtn) menu.classList.add("hidden"); });
+  document.addEventListener("click", (ev) => { if (ev.target.isConnected && !menu.contains(ev.target) && ev.target !== indBtn) menu.classList.add("hidden"); });
   bar.append(h("span", { class: "kc-wrap" }, indBtn, menu), h("span", { class: "kc-sep" }));
   for (const [name, icon, tip] of KC_TOOLS) {
     bar.append(h("button", { class: "kc-btn kc-draw", title: tip, onclick: () => {

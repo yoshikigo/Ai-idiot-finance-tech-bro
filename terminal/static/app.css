@@ -1358,3 +1358,17 @@ body.clean .jr-imp textarea { border: 0; border-radius: 14px; }
 html[data-theme=light] body.clean input[type=date] { color-scheme: light; }
 @media (prefers-color-scheme: light) { html:not([data-theme=dark]) body.clean input[type=date] { color-scheme: light; } }
 @media (max-width: 820px) { .hold-form.jr-form input[type=number]:last-of-type { width: calc(50% - 4px); } }
+
+/* EMA 天數選擇、EMA 現象卡、Beta 卡 */
+.kc-ema { margin: 2px 0 6px 22px; }
+.kc-er { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; max-width: 260px; }
+.kc-er button { min-width: 36px; min-height: 28px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 8px; background: transparent; color: var(--text); font: 12.5px var(--font); cursor: pointer; }
+body.clean .kc-er button { border: 0; background: var(--fill); }
+.kc-er button[aria-pressed=true], body.clean .kc-er button[aria-pressed=true] { background: var(--accent-fill, #0974df); color: #fff; }
+.five.plain .five-row summary { grid-template-columns: 96px 1fr auto 14px; }
+.five.plain .five-row summary:has(.five-d) { grid-template-columns: 96px auto 1fr auto 14px; }
+.beta-v { font-size: 22px; font-variant-numeric: tabular-nums; }
+.beta-chart { height: 180px; }
+.beta-tb { max-width: none; } .beta-tb td { vertical-align: top; } .beta-tb td .muted { font-size: 12px; }
+.with-five .ema-slot:empty { display: none; }
+@media (max-width: 820px) { .five.plain .five-row summary { grid-template-columns: 1fr auto 14px; } .kc-er button { min-height: 36px; min-width: 42px; } }

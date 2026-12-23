@@ -21,6 +21,14 @@ def answer(messages, json_mode=False):
                            "rank": "營收年增率", "ascending": False, "top_n": 10, "rebalance": "revenue", "stop_loss": 0.1,
                            "explanation": "（模擬）把「營收連續成長」寫成營收年增率>15 且連 2 個月成長，投信最近在買用 10 日買超加總>0，本益比低於 25。"},
                           ensure_ascii=False)
+    if "看懂 beta" in full:
+        return json.dumps({"summary": "（模擬）大盤像一台公車，這檔像站在車尾的乘客，車一晃它晃得更大。", "market": "（模擬）不是每次晃動都是公車造成的，也有自己站不穩的時候。",
+                           "updown": "（模擬）看它在上坡和下坡是不是一樣黏著公車。", "trend": "（模擬）和一年前比，黏公車的程度有沒有變。", "crash": "（模擬）緊急煞車那幾天，它平均往前撲多遠。",
+                           "methods": "（模擬）換幾把尺去量，結果差不多就比較放心。", "remind": "（模擬）beta 高不代表一定會漲，只代表晃得大。"}, ensure_ascii=False)
+    if "看懂 EMA" in full:
+        return json.dumps({"summary": "（模擬）幾條線像不同速度的跑者，現在看誰跑在前面。", "order": "（模擬）快的在前、慢的在後，隊形很整齊。", "slope": "（模擬）看每個人是在上坡還是下坡。",
+                           "gap": "（模擬）股價像被橡皮筋綁在平均線上，拉遠了會有拉力。", "cross": "（模擬）快跑者追過慢跑者的那一刻，就叫交叉。", "spread": "（模擬）大家擠在一起，還看不出誰會領先。",
+                           "remind": "（模擬）線是跟著股價走的，不是股價跟著線走。"}, ensure_ascii=False)
     if "完全沒有投資經驗的新手" in full:
         return json.dumps({"summary": "（模擬）五個指標像五個朋友在看同一場球賽，大家看法不完全一樣，先弄懂每個人在說什麼就好。",
                            "rsi": "（模擬）RSI 像體溫計，量的是最近漲得有多急。", "ema": "（模擬）兩條平均線像快慢兩個跑者，看誰跑在前面。",

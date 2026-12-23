@@ -159,6 +159,14 @@ def _stats(fwd: np.ndarray, mask: np.ndarray) -> dict:
             "base_median": float(np.median(fwd)), "base_mean": base, "p": p}
 
 
+def verdict(st: dict, who: str) -> tuple[str, str]:
+    if st["episodes"] < MIN_EPISODES:
+        return "few", f"過去只出現過 {st['episodes']} 次，次數太少，不能當參考。"
+    if st["p"] < 0.05:
+        return "diff", (f"過去出現這種狀況後，表現比平常{'好' if st['mean'] > st['base_mean'] else '差'}，不太像碰巧。但過去有效不保證以後有效。")
+    return "same", f"上面的差距可能只是碰巧，還不能說真的有差。也就是說，{who}對這檔接下來 {HORIZON} 天幫助不大。"
+
+
 def backtest(x: pd.DataFrame, d: pd.DataFrame, items: list[dict]) -> dict:
     """同一檔過去出現相同狀態後 20 個交易日的漲跌（收盤到收盤，不含手續費與稅）。"""
     use = [i["key"] for i in items if i["dir"] is not None]
@@ -187,14 +195,7 @@ def backtest(x: pd.DataFrame, d: pd.DataFrame, items: list[dict]) -> dict:
         return {**out, "ok": False, "text": "過去沒有可以比較的日子。"}
     st = _stats(fwd, mask)
     out.update(st)
-    if st["episodes"] < MIN_EPISODES:
-        out["verdict"], out["text"] = "few", f"過去只出現過 {st['episodes']} 次，次數太少，不能當參考。"
-    elif st["p"] < 0.05:
-        better = st["mean"] > st["base_mean"]
-        out["verdict"] = "diff"
-        out["text"] = f"過去出現這種狀況後，表現比平常{'好' if better else '差'}，不太像碰巧。但過去有效不保證以後有效。"
-    else:
-        out["verdict"], out["text"] = "same", "上面的差距可能只是碰巧，還不能說真的有差。也就是說，光看這五個指標，對這檔接下來 20 天幫助不大。"
+    out["verdict"], out["text"] = verdict(st, "光看這五個指標，")
     return out
 
 
@@ -251,17 +252,17 @@ def _numbers(t: str) -> set[float]:
 
 
 def check(text: str, allowed: set[float]) -> bool:
-    """AI 寫的一段可不可以給人看：沒有買賣建議，數字都在資料裡（容許四捨五入到整數，10 以下的小數目不管）。"""
+    """AI 寫的一段可不可以給人看：沒有買賣建議，數字都在資料裡（容許四捨五入到整數或一位小數，10 以下的小數目不管）。"""
     if not text or _ADVICE.search(_NEG.sub("", text)):
         return False
-    ok = allowed | {float(round(a)) for a in allowed}
+    ok = allowed | {float(round(a)) for a in allowed} | {round(a, 1) for a in allowed}
     return all(n in ok or (n <= 10 and n == int(n)) for n in _numbers(text))
 
 
-def explain(r: dict, llm: dict) -> dict:
+def ask_notes(llm: dict, system: str, fact_text: str, keys, extra: str = "") -> dict:
+    """請本機 AI 依資料寫註解（JSON，一個 key 一段），逐段檢查後才留下。extra：說明文字裡也可以引用的數字。"""
     from . import ollama
-    f = facts(r)
-    raw = ollama.ask(llm, AI_SYSTEM, f, json_mode=True)
+    raw = ollama.ask(llm, system, fact_text, json_mode=True)
     m = re.search(r"\{.*\}", raw or "", re.S)
     try:
         j = json.loads(m.group(0)) if m else None
@@ -269,12 +270,11 @@ def explain(r: dict, llm: dict) -> dict:
         j = None
     if not isinstance(j, dict):
         raise ValueError("AI 這次沒有照格式回答，請再按一次")
-    allowed = _numbers(f) | _numbers(" ".join(WHAT.values())) | {100.0}
+    allowed = _numbers(fact_text) | _numbers(extra) | {100.0}
     out, dropped = {}, 0
-    usable = {i["key"] for i in r["items"] if i["dir"] is not None} | {"summary", "remind"}
-    for k in ("summary", *KEYS, "remind"):
+    for k in keys:
         t = j.get(k)
-        if not isinstance(t, str) or not t.strip() or k not in usable:
+        if not isinstance(t, str) or not t.strip():
             continue
         if check(t, allowed):
             out[k] = t.strip()[:400]
@@ -282,4 +282,9 @@ def explain(r: dict, llm: dict) -> dict:
             dropped += 1
     if not out:
         raise ValueError("AI 的回答沒有通過檢查（數字對不上或寫了買賣建議），請再按一次")
-    return {"notes": out, "dropped": dropped, "model": llm.get("model"), "key": facts_key(r), "as_of": r["as_of"]}
+    return {"notes": out, "dropped": dropped, "model": llm.get("model")}
+
+
+def explain(r: dict, llm: dict) -> dict:
+    keys = ["summary", *[i["key"] for i in r["items"] if i["dir"] is not None], "remind"]
+    return {**ask_notes(llm, AI_SYSTEM, facts(r), keys, " ".join(WHAT.values())), "key": facts_key(r), "as_of": r["as_of"]}
