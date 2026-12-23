@@ -2665,7 +2665,7 @@ async function loadUser() {
 function updateUserBtn() {
   const b = $("#userBtn");
   if (b) b.textContent = S.user ? `👤 ${S.user.username}` : "👤 登入";
-  const n = $("#navUser"); if (n) { n.textContent = S.user ? S.user.username : "登入"; n.title = S.user ? "我的持股與定期定額" : "登入以使用持股、定期定額"; n.setAttribute("aria-label", n.title); }
+  paintNavUser();
 }
 function afterAuthChange() {
   if (S.public && !S.user) { location.reload(); return; }  // public URL: back to the login gate
@@ -4086,11 +4086,20 @@ function navGroup(key, label, kids) {
   return d;
 }
 
+// 帳號：一顆圓形圖示；登入＝藍色，未登入＝灰色，名稱放在提示文字
+function paintNavUser(n = $("#navUser")) {
+  if (!n) return;
+  n.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0z"/></svg>';
+  n.classList.toggle("in", !!S.user);
+  n.title = S.user ? `${S.user.username}：我的持股與定期定額` : "登入以使用持股、定期定額";
+  n.setAttribute("aria-label", n.title);
+}
+
 function buildNav() {
   const nav = h("aside", { id: "nav" });
   // 帳號放在側欄頂端（側欄底部容易被視窗邊緣遮住，sidebars.md）
   const brand = h("div", { class: "nav-brand" }, h("span", { class: "logo" }, "FT"), h("span", {}, "金融終端"),
-    h("button", { class: "nav-user", id: "navUser", title: S.user ? "我的持股與定期定額" : "登入以使用持股、定期定額", onclick: () => setPane(0, { fn: "HOLD" }) }, S.user ? S.user.username : "登入"));
+    h("button", { class: "nav-user", id: "navUser", type: "button", onclick: () => setPane(0, { fn: "HOLD" }) }));
   const form = $("#cmdform");
   $("#cmd").placeholder = "搜尋股票、ETF、基金或指令";
   const scroll = h("div", { class: "nav-scroll" });
@@ -4107,6 +4116,7 @@ function buildNav() {
     h("button", { class: "nav-it", onclick: () => openSide("settings") }, "設定"),
     h("button", { class: "nav-it", title: "切回四格的經典終端機版面（設定裡可再切回來）", onclick: () => setLayout("classic") }, "經典版面"),
     h("div", { class: "nav-status", id: "navStatus" }));
+  paintNavUser(brand.querySelector(".nav-user"));
   nav.append(brand, form, scroll, foot);
   $("#main").prepend(nav);
   $("#main").append(h("div", { class: "nav-scrim", onclick: () => document.body.classList.remove("nav-open") }));
