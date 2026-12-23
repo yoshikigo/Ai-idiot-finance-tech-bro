@@ -122,6 +122,13 @@ async def main(only):
         if want("28-rotation"):
             await cmd(pg, "輪動 美股", 5000)
             await shot(pg, "28-rotation")
+        # 這兩張要先啟動 research 引擎（示範資料）
+        if want("30-breadth"):
+            await cmd(pg, "市場健康度", 6000)
+            await shot(pg, "30-breadth")
+        if want("31-trend"):
+            await cmd(pg, "趨勢選股 2330", 6000)
+            await shot(pg, "31-trend")
         if want("29-compound"):
             await cmd(pg, "複利預測", 1500)
             await pg.locator(".cp-f input").nth(6).fill("3000000")

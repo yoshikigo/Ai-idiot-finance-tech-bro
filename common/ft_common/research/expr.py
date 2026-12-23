@@ -12,6 +12,7 @@ Only whitelisted AST nodes, names and functions are accepted.
 from __future__ import annotations
 
 import ast
+import re
 
 import numpy as np
 import pandas as pd
@@ -133,7 +134,10 @@ _CMP = {ast.Gt: lambda a, b: a > b, ast.GtE: lambda a, b: a >= b, ast.Lt: lambda
 
 def parse(text: str) -> ast.Expression:
     t = (text or "").strip().replace("＞", ">").replace("＜", "<").replace("＝", "=").replace("，", ",").replace("（", "(") \
-        .replace("）", ")").replace(" and ", " & ").replace(" or ", " | ").replace("且", " & ").replace("或", " | ")
+        .replace("）", ")").replace("且", " and ").replace("或", " or ")
+    # Python 的 & 比 > 優先：「A > B & C > D」會變成 A > (B & C) > D。這裡 & | 一律當成「而且／或」
+    t = re.sub(r"\s*&+\s*", " and ", t)
+    t = re.sub(r"\s*\|+\s*", " or ", t).strip()
     if not t:
         raise ExprError("空的條件")
     if len(t) > 400:

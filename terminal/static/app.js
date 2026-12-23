@@ -66,9 +66,9 @@ const FN_LABEL = { OV: "總覽", GP: "走勢", GIP: "盤中", DES: "概況", N: 
 const KIT_TABS = [["tech", "技術面"], ["options", "選擇權"], ["research", "評等籌碼"], ["earnings", "財報季"], ["value", "價值檢查"], ["intel", "市場情報"]];
 const KIT_WORD = { "技術": "tech", "技術面": "tech", "技術分析": "tech", "選擇權": "options", "期權": "options", "評等": "research", "籌碼": "research", "目標價": "research", "法人": "research", "財報季": "earnings", "EPS": "earnings", "法說": "earnings", "價值": "value", "價值投資": "value", "情報": "intel", "類股輪動": "intel", "市場情報": "intel", "工具箱": "tech" };
 const MON_FNS = ["WEI", "TW", "TWETF", "FX", "CMDTY", "CRYPTO", "RATES", "MAG7"];
-const MON_TITLE = { TRACK: "策略追蹤", SECTOR: "產業分布", TWFX: "台幣匯率", MACRO: "美國總經（FRED）", TWMACRO: "台灣總經", LEDGER: "分析紀錄與檢討", EVENTS: "重大事件", FOCUS: "今日焦點", SC: "供應鏈地圖", HOLD: "我的持股", WEI: "全球指數", TW: "台股焦點", TWETF: "熱門 ETF", FX: "外匯", CMDTY: "商品", CRYPTO: "加密貨幣", RATES: "利率／債券", MAG7: "美股科技", W: "自選清單", HELP: "說明", ETFM: "台股 ETF 總覽", FUNDS: "基金搜尋", WORLD: "世界事件（God's Eye View）", LAB: "策略研究", DATA: "資料庫目錄", COMPOUND: "定期定額複利預測" };
+const MON_TITLE = { TRACK: "策略追蹤", SECTOR: "產業分布", TWFX: "台幣匯率", MACRO: "美國總經（FRED）", TWMACRO: "台灣總經", LEDGER: "分析紀錄與檢討", EVENTS: "重大事件", FOCUS: "今日焦點", SC: "供應鏈地圖", HOLD: "我的持股", WEI: "全球指數", TW: "台股焦點", TWETF: "熱門 ETF", FX: "外匯", CMDTY: "商品", CRYPTO: "加密貨幣", RATES: "利率／債券", MAG7: "美股科技", W: "自選清單", HELP: "說明", ETFM: "台股 ETF 總覽", FUNDS: "基金搜尋", WORLD: "世界事件（God's Eye View）", LAB: "策略研究", DATA: "資料庫目錄", COMPOUND: "定期定額複利預測", BREADTH: "市場健康度", TREND: "趨勢選股（Minervini）" };
 const AI_CMDS = { TA: "tradingagents", HF: "hedgefund", QLIB: "qlib", QL: "qlib", RL: "finrl", FINRL: "finrl", FG: "fingpt", FINGPT: "fingpt", TFM: "timesfm", TIMESFM: "timesfm", KR: "kronos", KRONOS: "kronos", LY: "laya", ASK: "ask", SET: "settings", DCA: "dca" };
-const ZH_CMD = { "複利": "COMPOUND", "複利預測": "COMPOUND", "複利試算": "COMPOUND", "定期定額預測": "COMPOUND", "時光機": "TIME", "回放": "TIME", "回到過去": "TIME", "輪動": "ROT", "產業輪動": "ROT", "輪動圖": "ROT", "追蹤": "TRACK", "策略追蹤": "TRACK", "模擬追蹤": "TRACK", "產業": "SECTOR", "產業分布": "SECTOR", "類股": "SECTOR", "美股產業": "SECTOR", "台股產業": "SECTOR", "台灣總經": "TWMACRO", "台經": "TWMACRO", "國內總經": "TWMACRO", "景氣燈號": "TWMACRO", "燈號": "TWMACRO", "景氣": "TWMACRO", "總經": "MACRO", "經濟": "MACRO", "美國總經": "MACRO", "FRED": "MACRO", "紀錄": "LEDGER", "分析紀錄": "LEDGER", "歷史紀錄": "LEDGER", "檢討": "LEDGER", "準確度": "LEDGER", "大事": "EVENTS", "重大事件": "EVENTS", "大事記": "EVENTS", "焦點": "FOCUS", "今日焦點": "FOCUS", "每日焦點": "FOCUS", "盤後": "FOCUS", "供應鏈": "SC", "產業鏈": "SC", "產業地圖": "SC", "供應鏈地圖": "SC",
+const ZH_CMD = { "市場健康度": "BREADTH", "健康度": "BREADTH", "市場廣度": "BREADTH", "廣度": "BREADTH", "趨勢選股": "TREND", "MINERVINI": "TREND", "趨勢樣板": "TREND", "複利": "COMPOUND", "複利預測": "COMPOUND", "複利試算": "COMPOUND", "定期定額預測": "COMPOUND", "時光機": "TIME", "回放": "TIME", "回到過去": "TIME", "輪動": "ROT", "產業輪動": "ROT", "輪動圖": "ROT", "追蹤": "TRACK", "策略追蹤": "TRACK", "模擬追蹤": "TRACK", "產業": "SECTOR", "產業分布": "SECTOR", "類股": "SECTOR", "美股產業": "SECTOR", "台股產業": "SECTOR", "台灣總經": "TWMACRO", "台經": "TWMACRO", "國內總經": "TWMACRO", "景氣燈號": "TWMACRO", "燈號": "TWMACRO", "景氣": "TWMACRO", "總經": "MACRO", "經濟": "MACRO", "美國總經": "MACRO", "FRED": "MACRO", "紀錄": "LEDGER", "分析紀錄": "LEDGER", "歷史紀錄": "LEDGER", "檢討": "LEDGER", "準確度": "LEDGER", "大事": "EVENTS", "重大事件": "EVENTS", "大事記": "EVENTS", "焦點": "FOCUS", "今日焦點": "FOCUS", "每日焦點": "FOCUS", "盤後": "FOCUS", "供應鏈": "SC", "產業鏈": "SC", "產業地圖": "SC", "供應鏈地圖": "SC",
   "持股": "HOLD", "我的持股": "HOLD", "庫存": "HOLD", "登入": "HOLD", "走勢": "GP", "K線": "GP", "線圖": "GP", "盤中": "GIP", "概況": "DES", "資料": "DES", "新聞": "N", "財報": "FA",
   "自選": "W", "台股": "TW", "全球": "WEI", "世界": "WORLD", "事件": "WORLD", "上帝視角": "WORLD", "地緣": "WORLD", "指數": "WEI", "美股": "MAG7", "外匯": "FX", "匯率": "TWFX", "台幣": "TWFX", "台幣匯率": "TWFX", "換匯": "TWFX", "商品": "CMDTY", "原物料": "CMDTY",
   "利率": "RATES", "加密": "CRYPTO", "說明": "HELP", "幫助": "HELP", "研究": "LAB", "策略": "LAB", "回測": "LAB", "選股": "LAB", "策略研究": "LAB", "資料庫": "DATA", "目錄": "DATA", "基金": "FUND", "熱門ETF": "TWETF", "ETF排行": "ETF",
@@ -296,6 +296,8 @@ async function run(raw) {
     return setPane(target, { fn: "SC", net, node: hit.node, hl: hit.symbol || "" });
   }
   if (head === "DATA") return setPane(target, { fn: "DATA" });
+  if (head === "BREADTH") return setPane(target, { fn: "BREADTH" });
+  if (head === "TREND") return setPane(target, { fn: "TREND", trQ: tail.join(" ") });
   if (head === "COMPOUND") return setPane(target, { fn: "COMPOUND" });
   if (head === "TRACK") return setPane(target, { fn: "TRACK", trk: "" });
   if (head === "LAB") { if (LAB[target]) LAB[target].aiRan = false; return setPane(target, { fn: "LAB", q: tail.join(" ") }); }
@@ -421,7 +423,7 @@ function renderPane(i) {
     if (S.sideTab === "ask" && ai && !ai.value && S.askSec !== (usesSec ? p.sec : "")) renderSide();
   }
   const R = { OV: renderOV, TRACK: renderTrack, SECTOR: renderSector, KIT: renderKit, TIME: renderTime, TWFX: renderTWFX, MACRO: renderMacro, TWMACRO: renderTWMacro, LEDGER: renderLedger, EVENTS: renderEvents, FOCUS: renderFocus, SC: renderSC, HOLD: renderHold, GP: renderGP, GIP: renderGP, DES: renderDES, N: renderN, FA: renderFA, ETF: renderETF, W: renderW, HELP: renderHelp,
-              ETFM: renderETFMon, FUNDS: renderFundSearch, FUNDD: renderFund, WORLD: renderWorld, LAYA: renderLaya, LAB: renderLab, DATA: renderData, COMPOUND: renderCompound };
+              ETFM: renderETFMon, FUNDS: renderFundSearch, FUNDD: renderFund, WORLD: renderWorld, LAYA: renderLaya, LAB: renderLab, DATA: renderData, COMPOUND: renderCompound, BREADTH: renderBreadth, TREND: renderTrend };
   if (R[p.fn]) R[p.fn](i, body, p);
   else if (MON_FNS.includes(p.fn)) renderMon(i, body, p);
   else body.innerHTML = `<div class="empty">未知功能 ${esc(p.fn)}</div>`;
@@ -1864,6 +1866,7 @@ function renderHelp(i, body) {
     <tr><td>台股 · 熱門ETF · 全球 · 美股 · 外匯 · 商品 · 利率 · 加密</td><td>市場監控表（英文代碼 TW、TWETF、WEI、MAG7、FX、CMDTY、RATES、CRYPTO 也可以）</td></tr>
     <tr><td>自選</td><td>自選清單（可新增／刪除，同步跑馬燈）</td></tr>
     <tr><td>判斷 2330（或視窗的 ⚖ 判斷）</td><td>Laya 決策模型：買進／持有／觀望／賣出／放空 各自的百分比、多空淨值、收高機率、大跌風險、未來區間分布（一週／一個月／一季）</td></tr>
+    <tr><td>市場健康度、趨勢選股（趨勢選股 2330）</td><td>全部上市櫃股票有多少站上均線、創新高；Minervini 八條件選股，可查單一股票、和隨機選股比</td></tr>
     <tr><td>策略研究（LAB）、選股 營收連續成長…</td><td>FinLab 式研究：用中文描述想法讓 AI 建策略，或用內建策略／自己寫條件（例 營收年增率 &gt; 20、new_high(ma(月營收, 3), 12)），回測年化報酬、夏普、最大回撤、每年／每月報酬、今天的選股名單</td></tr>
     <tr><td>資料庫（DATA）</td><td>官方資料目錄：股價、本益比殖利率、三大法人、融資融券、月營收、季財報；涵蓋期間、背景下載進度、欄位瀏覽</td></tr>
     <tr><td>世界（WORLD）</td><td>God's Eye View 現實世界訊號：台海／南海軍機、荷莫茲／紅海／麻六甲／巴拿馬船舶、地震、氣旋；走勢圖的 🌐 事件 會把事件標在 K 線上</td></tr>
@@ -4478,11 +4481,11 @@ function setLayout(v) {
 }
 
 const NAV = [
-  ["市場", [["FOCUS", "今日焦點"], ["W", "自選清單"], ["TW", "台股"], ["MAG7", "美股科技"], ["WEI", "全球指數"], ["ETF", "台股 ETF"], ["FUND", "基金"], ["SECTOR", "產業分布"], ["ROT", "產業輪動"]]],
+  ["市場", [["FOCUS", "今日焦點"], ["W", "自選清單"], ["TW", "台股"], ["MAG7", "美股科技"], ["WEI", "全球指數"], ["ETF", "台股 ETF"], ["FUND", "基金"], ["SECTOR", "產業分布"], ["ROT", "產業輪動"], ["BREADTH", "市場健康度"]]],
   ["總經", [["TWMACRO", "台灣總經"], ["MACRO", "美國總經"], ["TWFX", "台幣匯率"], ["FX", "外匯"], ["RATES", "利率"], ["CMDTY", "商品"], ["CRYPTO", "加密貨幣"]]],
   ["事件", [["EVENTS", "重大事件"], ["SC", "供應鏈"], ["WORLD", "世界事件"]]],
   ["我的", [["HOLD", "持股"], ["DCA", "定期定額"], ["COMPOUND", "複利預測"], ["LEDGER", "分析紀錄"]]],
-  ["研究", [["LAB", "策略研究"], ["TRACK", "策略追蹤"], ["DATA", "資料庫"]]],
+  ["研究", [["TREND", "趨勢選股"], ["LAB", "策略研究"], ["TRACK", "策略追蹤"], ["DATA", "資料庫"]]],
 ];
 const NAV_FN = { ETF: "ETFM", FUND: "FUNDS" };
 const NAV_ICON = {
@@ -5057,6 +5060,103 @@ function drawHealth(out, d) {
   out.append(h("ul", { class: "lab-notes" }, h("li", {}, d.method_note), h("li", {}, `${d.from} ～ ${d.to}，${d.days} 個交易日。`),
     Object.keys(d.skipped || {}).length ? h("li", {}, "略過：" + Object.entries(d.skipped).map(([k, v]) => `${k}（${v}）`).join("、")) : null,
     h("li", {}, "風險平價＝每檔貢獻一樣多的波動；HRP＝先依相關性分群再分配；最小 CVaR＝讓最差 5% 日子的平均損失最小。都不需要預測報酬，所以比「最大夏普」穩定。")));
+}
+
+/* ---------- 市場健康度（全部上市櫃股票，資料來自策略研究引擎） */
+async function labCard(i, body, fn, url, draw) {
+  body.innerHTML = `<div class="loading">計算中（資料更新後第一次要幾秒）</div>`;
+  try {
+    const d = await api(url);
+    if (S.panes[i].fn !== fn || !body.isConnected) return;
+    const card = h("section", { class: "five plain rot" });
+    body.replaceChildren(card); draw(card, d);
+  } catch (e) { if (S.panes[i].fn === fn) body.innerHTML = `<div class="errbox">${esc(e.message)}</div>`; }
+}
+const renderBreadth = (i, body) => labCard(i, body, "BREADTH", "/api/breadth", drawBreadth);
+const brBar = (x) => h("div", { class: "br-row" }, h("span", {}, x.name), h("i", {}, h("b", { style: `width:${x.a60}%` })), h("span", {}, `${Math.round(x.a60)}%`), h("span", { class: "muted" }, `${x.n} 檔`));
+function drawBreadth(card, d) {
+  const n = (d.ai && d.ai.notes) || {}, rec = d.record, pc = (v) => (v == null ? "—" : Math.round(v * 100) + "%");
+  const c1 = h("div", { class: "br-chart" }), c2 = h("div", { class: "br-chart low" });
+  const tr = (r, on) => h("tr", { class: on ? "on" : "" }, h("td", {}, h("b", {}, r.name), r.hi ? ` ${r.lo}～${r.hi}%` : "", on ? "　← 現在" : ""), h("td", {}, r.n), h("td", {}, pc(r.up_rate)), h("td", {}, r.mean == null ? "—" : pct(r.mean, 1)), h("td", { class: "muted" }, r.note));
+  card.replaceChildren(...[
+    h("div", { class: "five-hd" }, h("h4", {}, "台股多數股票健康嗎"), h("span", { class: "five-d" }, d.label), h("span", { class: "muted" }, `${d.n.toLocaleString()} 檔上市櫃股票`), h("span", { class: "grow" }), ...cardAsk("breadth", d, card, drawBreadth)),
+    h("p", {}, `現在有 ${Math.round(d.value)}% 的股票站上季線（近 60 天的平均價），比 20 個交易日前${Math.round(d.chg) === 0 ? "差不多" : `${d.chg > 0 ? "多" : "少"} ${Math.abs(Math.round(d.chg))} 個百分點`}。`),
+    h("div", { class: "kd-bar", role: "img", "aria-label": `站上季線 ${Math.round(d.value)}%，${d.label}` }, h("div", { class: "kd-pin", style: `left:${d.value}%` }, h("b", {}, `${Math.round(d.value)}%`)),
+      h("div", { class: "kd-zs" }, ...d.zones.map((z, q) => h("div", { class: q === d.zone ? "on" : "" }, h("span", {}, z.name)))), h("div", { class: "kd-ax" }, ...[0, 20, 40, 60, 80, 100].map((v) => h("span", {}, v)))),
+    d.div === "up" ? h("p", { class: "five-vd" }, "注意：近 20 個交易日 0050 是漲的，但一半以上的股票沒漲，代表漲勢集中在少數大公司。") : null,
+    aiNote(n.summary), h("div", { class: "five-list" }, ...d.items.map((it) => cardRow(it, n[it.key]))), n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai),
+    h("div", { class: "five-bt" }, h("h5", {}, "近兩年走勢"), h("p", { class: "br-lg" }, h("i", { class: "a" }), "站上季線 %　", h("i", { class: "b" }), "站上 200 日線 %"), c1, h("p", { class: "muted" }, "創一年新高減新低的檔數（往上＝新高比較多）"), c2),
+    h("div", { class: "five-bt" }, h("h5", {}, "哪些產業撐著"), h("p", { class: "muted" }, "各產業站上季線的股票比例："), ...d.markets.map(brBar), h("div", { class: "br-inds" }, ...d.industries.map(brBar))),
+    h("div", { class: "five-bt" }, h("h5", {}, "最近 10 天"), h("div", { class: "hold-scroll" }, h("table", { class: "five-tb br-tb" }, h("thead", {}, h("tr", {}, ...["日期", "上漲", "下跌", "漲 5% 以上", "跌 5% 以上", "新高", "新低", "站上季線"].map((x) => h("th", {}, x)))),
+      h("tbody", {}, ...d.days.map((r) => h("tr", {}, h("td", {}, r.t.slice(5)), h("td", { class: "up" }, r.up), h("td", { class: "down" }, r.down), h("td", {}, r.up5), h("td", {}, r.down5), h("td", {}, r.nh), h("td", {}, r.nl), h("td", {}, Math.round(r.a60) + "%"))))))),
+    rec ? h("div", { class: "five-bt" }, h("h5", {}, "這個指標以前能預測嗎？"), h("p", { class: "muted" }, `${rec.since} 以來每 20 個交易日看一次（${rec.n} 次），0050 之後 20 個交易日的表現：`),
+      h("div", { class: "hold-scroll" }, h("table", { class: "five-tb br-tb" }, h("thead", {}, h("tr", {}, ...["當時狀況", "次數", "上漲比例", "平均漲跌", "和其他時候比"].map((x) => h("th", {}, x)))),
+        h("tbody", {}, ...rec.rows.map((r, q) => tr(r, q === d.zone)), tr(rec.div, d.div === "up"), h("tr", {}, h("td", {}, "平常（所有日子）"), h("td", {}, rec.n), h("td", {}, pc(rec.base.up_rate)), h("td", {}, pct(rec.base.mean, 1)), h("td", {}, ""))))),
+      h("p", { class: "five-vd" }, rec.text)) : null,
+    h("p", { class: "five-ft" }, `資料到 ${d.as_of}，收盤後更新，價格已還原配息。只包含目前還在上市櫃的公司，已經下市的不在內，所以過去的數字會比實際好看一點。不是買賣建議。`)].filter(Boolean));
+  requestAnimationFrame(() => {
+    if (!c1.isConnected) return;
+    const mk = (el) => LightweightCharts.createChart(el, { ...chartTheme(), autoSize: true, handleScroll: false, handleScale: false });
+    const a = mk(c1), b = mk(c2), pts = (k) => d.series.filter((x) => x[k] != null).map((x) => ({ time: x.t, value: x[k] })), o = { priceLineVisible: false, lastValueVisible: false, priceFormat: { type: "price", precision: 0, minMove: 1 } };
+    a.addLineSeries({ ...o, color: cssVar("--accent") || "#0a84ff", lineWidth: 2 }).setData(pts("a60"));
+    a.addLineSeries({ ...o, color: cssVar("--yellow") || "#ffb340", lineWidth: 2 }).setData(pts("a200"));
+    b.addHistogramSeries(o).setData(d.series.map((x) => ({ time: x.t, value: x.net, color: cssVar(x.net >= 0 ? "--up" : "--down") })));
+    a.timeScale().fitContent(); b.timeScale().fitContent();
+  });
+}
+
+/* ---------- 趨勢選股（Minervini 趨勢樣板） */
+let trTest = null;       // 回測結果：{ key: 資料日期, bt, va }
+function renderTrend(i, body, p) {
+  const q = (p.trQ || "").trim();
+  return labCard(i, body, "TREND", "/api/trend" + (q ? `?code=${encodeURIComponent(q)}` : ""), (card, d) => drawTrend(card, d, i));
+}
+function drawTrend(card, d, i = 0) {
+  const n = (d.ai && d.ai.notes) || {}, one = d.one;
+  const inp = h("input", { type: "text", placeholder: "股票代號或名稱，例如 2330", "aria-label": "查一檔股票", value: S.panes[i].trQ || "" });
+  const find = h("form", { class: "tr-find", onsubmit: (e) => { e.preventDefault(); setPane(i, { trQ: inp.value.trim() }); } }, inp, h("button", { class: "btn ghost", type: "submit" }, "檢查這一檔"));
+  const ok = (v) => h("span", { class: v ? "tr-y" : "tr-n" }, v ? "符合" : "不符合");
+  const test = h("div", { class: "tr-test" });
+  const row = (r) => h("tr", { class: "click", onclick: () => quickOpen(r.symbol) }, h("td", {}, h("b", {}, r.name), h("span", { class: "muted" }, ` ${r.code}　${r.industry || ""}`)), h("td", {}, nf(r.close, 2)), h("td", {}, Math.round(r.rs)), h("td", { class: cls(r.m3) }, pct(r.m3, 0)), h("td", {}, r.hi > -.05 ? "在高點" : pct(r.hi, 0)));
+  card.replaceChildren(...[
+    h("div", { class: "five-hd" }, h("h4", {}, `${d.hits} 檔符合全部八個條件`), h("span", { class: "muted" }, `${d.n.toLocaleString()} 檔成交量夠的股票裡佔 ${Math.round(d.share)}%`), h("span", { class: "grow" }), ...cardAsk("trend", d, card, (c, x) => drawTrend(c, { ...x, one }, i))),
+    h("p", {}, "這是美國交易員 Minervini 公開的選股方法：只看已經往上走一段時間、而且比多數股票強的股票。符合條件代表「過去走勢強」，不代表接下來會漲。"),
+    aiNote(n.summary), aiNote(n.rules), aiNote(n.risk), n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai),
+    h("div", { class: "five-bt" }, h("h5", {}, "查一檔股票"), find,
+      one ? h("div", { class: "tr-one" }, h("p", {}, h("b", {}, `${one.name} ${one.code}`), `：八個條件符合 ${one.checks.filter(Boolean).length} 個`, one.young ? "。上市不到一年，資料不夠，有些條件無法判斷。" : one.in_pool ? "" : "。成交量太小或正在處置，不列入名單。"),
+        h("ul", {}, ...d.rules.map((x, k) => h("li", {}, ok(one.checks[k]), h("span", {}, h("b", {}, x.name), h("small", {}, x.what)))))) : null),
+    h("div", { class: "five-bt" }, h("h5", {}, "八個條件怎麼篩"), h("div", { class: "hold-scroll" }, h("table", { class: "five-tb br-tb" }, h("thead", {}, h("tr", {}, h("th", {}, "條件"), h("th", {}, "單看這條"), h("th", {}, "一路篩下來剩"))),
+      h("tbody", {}, ...d.rules.map((x) => h("tr", {}, h("td", { class: "tr-r" }, h("b", {}, x.name), h("small", {}, x.what)), h("td", {}, x.alone), h("td", {}, x.left))))))),
+    h("div", { class: "five-bt" }, h("h5", {}, "符合的股票"), d.rows.length ? h("p", { class: "muted" }, `依強度排序${d.hits > d.rows.length ? `，列出前 ${d.rows.length} 檔` : ""}。強度 90 代表近一年表現贏過 90% 的股票。點一列看走勢。`) : h("p", {}, "今天沒有股票符合全部條件。市場弱的時候很常見。"),
+      d.rows.length ? h("div", { class: "hold-scroll tr-list" }, h("table", { class: "five-tb br-tb" }, h("thead", {}, h("tr", {}, ...["股票", "收盤", "強度", "3 個月", "離一年高點"].map((x) => h("th", {}, x)))), h("tbody", {}, ...d.rows.map(row)))) : null),
+    h("div", { class: "five-bt" }, h("h5", {}, "這個方法在台股有用嗎？"), test),
+    h("p", { class: "five-ft" }, `資料到 ${d.as_of}，收盤後更新。只包含目前還在上市櫃的公司，已經下市的不在內，回測會偏樂觀。不是買賣建議。`)].filter(Boolean));
+  trendTest(test, d.as_of);
+}
+function trendTest(box, key) {
+  if (trTest && trTest.key === key) return drawTrendTest(box, trTest);
+  const err = h("span", { class: "five-err", role: "status" });
+  const btn = h("button", { class: "btn ghost", type: "button", onclick: async () => {
+    btn.disabled = true; btn.textContent = "回測中，約 10～60 秒…"; err.textContent = "";
+    try {
+      const spec = (await api("/api/research/catalog")).presets.find((x) => x.id === "minervini");
+      const bt = await api("/api/research/backtest", { method: "POST", json: { spec } }), va = await api("/api/research/validate", { method: "POST", json: { spec } });
+      trTest = { key, bt, va };
+      if (box.isConnected) drawTrendTest(box, trTest);
+    } catch (e) { btn.disabled = false; btn.textContent = "再試一次"; err.textContent = e.message; }
+  } }, "用過去的資料測試");
+  box.replaceChildren(h("p", { class: "muted" }, "假設每個月底買進強度最高的 10 檔、跌 8% 停損、含手續費和稅，再和 0050、和「隨機亂選」比。"), btn, err);
+}
+function drawTrendTest(box, { bt, va }) {
+  const m = bt.metrics, r = va.random, luck = r.p_value > .05, win = m.bench_cagr != null && m.cagr > m.bench_cagr, p1 = (v) => (v == null ? "—" : pct(v, 1));
+  const deeper = m.bench_mdd != null && m.mdd < m.bench_mdd;
+  box.replaceChildren(
+    h("p", { class: "muted" }, `${m.start} 到 ${m.end}，共 ${m.trades} 筆交易，每筆賺錢的比例 ${m.win_rate == null ? "—" : Math.round(m.win_rate) + "%"}。`),
+    h("table", { class: "five-tb" }, h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, "平均每年"), h("th", {}, "途中最慘跌"))), h("tbody", {},
+      h("tr", {}, h("td", {}, "這個方法"), h("td", {}, p1(m.cagr)), h("td", {}, p1(m.mdd))), h("tr", {}, h("td", {}, "一直抱 0050"), h("td", {}, p1(m.bench_cagr)), h("td", {}, p1(m.bench_mdd))))),
+    h("p", {}, `和亂選比（用不含停損的簡化算法）：這個方法平均每年 ${p1(r.strategy.cagr)}，隨機選股一般是 ${p1(r.random.cagr_median)}，九成落在 ${p1(r.random.cagr_p5)}～${p1(r.random.cagr_p95)}。`),
+    h("p", { class: "five-vd" }, `${luck ? (r.strategy.cagr < r.random.cagr_median ? "和隨機選股比沒有比較好，還低於亂選的一般結果。" : "和隨機選股比，看不出明顯差別，可能只是碰巧。") : "比隨機選股好，不太像碰巧。"}${m.bench_cagr == null ? "" : win ? `平均每年比抱 0050 多${deeper ? "，但途中跌得更深" : ""}。` : `平均每年輸給直接抱 0050${deeper ? "，途中還跌得更深" : ""}。`}`),
+    h("p", { class: "muted" }, "想改條件或看每年報酬，到「策略研究」選「Minervini 趨勢樣板」。過去的結果不保證未來。"));
 }
 
 /* ---------- 定期定額複利預測：輸入只留在這個分頁的記憶體，不寫進瀏覽器儲存空間 */

@@ -1435,3 +1435,16 @@ body.clean .kc-er button { border: 0; background: var(--fill); }
 .cp-yr summary { cursor: pointer; font-weight: 600; min-height: 28px; } .cp-sc { overflow-x: auto; } .cp-sc table { max-width: none; } .cp-sc :is(th, td) { white-space: nowrap; padding-left: 12px; }
 .cp-link { padding: 4px 8px 8px; }
 @media (max-width: 820px) { .cp-g { grid-template-columns: 1fr 1fr; } .cp-k { grid-template-columns: 1fr 1fr; } body.clean .cp-k b { font-size: 18px; } .cp-cs { grid-template-columns: 1fr; } }
+
+/* 市場健康度、趨勢選股 */
+.br-chart { height: 220px; } .br-chart.low { height: 120px; }
+.br-lg { color: var(--muted); font-size: 13px; } .br-lg i { display: inline-block; width: 14px; height: 3px; margin-right: 6px; vertical-align: middle; border-radius: 2px; background: var(--accent, #0a84ff); } .br-lg .b { background: var(--yellow, #ffb340); }
+.br-row { display: grid; grid-template-columns: 128px 1fr 44px 56px; align-items: center; gap: 10px; min-height: 28px; font-size: 13px; font-variant-numeric: tabular-nums; } .br-row > span:nth-child(n+3) { text-align: right; } .br-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.br-row i { height: 8px; border-radius: 4px; background: var(--fill, #1c2127); overflow: hidden; } .br-row i b { display: block; height: 100%; border-radius: 4px; background: var(--accent-fill, #0974df); }
+.br-inds { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 28px; border-top: 1px solid var(--row-line, var(--line)); margin-top: 6px; padding-top: 6px; }
+.five-tb.br-tb { max-width: 760px; } .br-tb :is(th, td) { white-space: nowrap; padding-left: 10px; padding-right: 10px; } .br-tb td.tr-r { white-space: normal; min-width: 150px; } .br-tb .on td { background: var(--hl, #1d2a3a); }
+.tr-r small, .tr-one small { display: block; color: var(--muted); font-size: 12px; } .br-tb tr.click { cursor: pointer; }
+.tr-find { display: flex; gap: 8px; margin: 8px 0; } .tr-find input { flex: 1; min-width: 0; max-width: 300px; min-height: 40px; padding: 6px 12px; font-size: 16px; background: var(--fill, #1c2127); border: 0; border-radius: 10px; color: var(--text); }
+.tr-one ul { list-style: none; margin: 8px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 20px; } .tr-one li { display: flex; gap: 10px; align-items: flex-start; }
+.tr-y, .tr-n { flex: none; width: 58px; text-align: center; padding: 1px 0; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--fill, #1c2127); color: var(--muted); } .tr-y { background: var(--accent-fill, #0974df); color: #fff; }
+.tr-list { max-height: 520px; overflow: auto; } .tr-test .btn { margin-right: 10px; }

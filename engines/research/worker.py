@@ -21,7 +21,7 @@ from fastapi import HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from ft_common.engine import Ctx, Engine, serve, table
-from ft_common.research import ai, backtest, collect, expr, fields as F, presets, store, track, validate
+from ft_common.research import ai, backtest, breadth, collect, expr, fields as F, presets, store, track, trend, validate
 
 SCHEMA = [
     {"name": "mode", "label": "策略來源", "type": "select", "default": "preset",
@@ -160,6 +160,27 @@ def series(field: str, code: str, n: int = 400):
     s = df[code].dropna().tail(n)
     return {"field": f.name, "unit": f.unit, "freq": f.freq,
             "points": [{"t": d.date().isoformat(), "v": round(float(v), 4)} for d, v in s.items()]}
+
+
+_calc_lock = threading.Lock()
+
+
+def _calc_card(fn, *a):
+    try:
+        with _calc_lock:                                           # 第一次要讀整個股價表，不要同時算兩份
+            return fn(*a)
+    except (ValueError, KeyError) as e:
+        raise HTTPException(400, str(e).strip("'")) from e
+
+
+@app.get("/breadth")
+def breadth_api():
+    return _calc_card(breadth.read)
+
+
+@app.get("/trend")
+def trend_api(code: str = ""):
+    return _calc_card(trend.read, code)
 
 
 def _bt(spec: dict) -> dict:

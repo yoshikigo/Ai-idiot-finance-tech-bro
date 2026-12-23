@@ -171,6 +171,20 @@
 
 兩頁都有「請 AI 用白話解釋」，由本機 Ollama 寫。點子參考 [OpenAlice](https://github.com/TraderAlice/OpenAlice)，程式全部自己寫，沒有使用它的程式碼。
 
+### 市場健康度
+
+![市場健康度](docs/screenshots/30-breadth.png)
+
+`市場健康度`：不看指數，看全部上市櫃股票有多少在漲、站上月線／季線／200 日線、創一年新高或新低，和 0050 是不是同方向，以及各產業的狀況。下面附「以前在每一區之後怎樣」的檢查，看不出差別就直接寫看不出差別。
+
+### 趨勢選股（Minervini）
+
+![趨勢選股](docs/screenshots/31-trend.png)
+
+`趨勢選股`、`趨勢選股 2330`：Minervini 趨勢樣板的八個條件，列出每一條篩掉多少、哪些股票全部符合，也可以查單一股票過了哪幾條。按「用過去的資料測試」會和 0050、和隨機選股比較。同一套條件也在「策略研究」的內建策略裡，可以改條件、往後追蹤。
+
+兩頁都用策略研究的台股資料庫（`ft-research`），收盤後更新，可以請本機 AI 用白話解釋（只送全市場統計，不送個股名單）。點子參考 [xang1234/stock-screener](https://github.com/xang1234/stock-screener)（Apache-2.0），程式全部自己寫。
+
 ### 定期定額複利預測
 
 ![定期定額複利預測](docs/screenshots/29-compound.png)

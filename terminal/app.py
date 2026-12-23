@@ -412,6 +412,84 @@ async def api_research(path: str, req: Request):
     return JSONResponse(r.json(), status_code=r.status_code)
 
 
+# ---- 市場健康度、趨勢選股：研究引擎算好，這裡加上 AI 註解
+async def _lab_card(kind: str, code: str = "") -> dict:
+    url = ENGINES.get("research")
+    if not url:
+        raise HTTPException(404, "沒有設定 research 引擎")
+    try:
+        async with httpx.AsyncClient(timeout=300) as c:
+            r = await c.get(f"{url}/{kind}", params={"code": code} if code else {})
+    except httpx.HTTPError as e:
+        raise HTTPException(503, "策略研究引擎沒有回應（systemctl --user status ft-research）") from e
+    if r.status_code == 404:
+        raise HTTPException(503, "策略研究引擎還是舊版，請再跑一次 ./install.sh terminal")
+    if r.status_code != 200:
+        try:
+            msg = str(r.json().get("detail"))
+        except ValueError:
+            msg = "策略研究引擎計算失敗（journalctl --user -u ft-research）"
+        raise HTTPException(400 if r.status_code == 400 else 502, msg)
+    return r.json()
+
+
+def _lab_mod(kind: str):
+    from ft_common.research import breadth, trend
+    return {"breadth": breadth, "trend": trend}[kind]
+
+
+async def _lab_read(kind: str, code: str = "") -> dict:
+    r = await _lab_card(kind, code)
+    try:
+        ai = json.loads(_card_file(kind, {"symbol": "TW"}).read_text())
+        if ai.get("as_of") == r["as_of"]:
+            r["ai"] = {**ai, "stale": ai.get("key") != _lab_mod(kind).key(r)}
+    except (OSError, ValueError):
+        pass
+    return r
+
+
+async def _lab_ai(kind: str, req: Request) -> dict:
+    """只送全市場的統計數字給本機 AI，沒有個股名單、沒有查詢過的股票，也沒有任何人的持股。"""
+    import datetime as _dt
+    _ev_body_check(req)
+    r = await _lab_card(kind)
+    llm = ollama.resolve(llm_block(load_settings()), "ask")
+    try:
+        out = await run_in_threadpool(_lab_mod(kind).explain, r, llm)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(502, f"本機 AI 沒有回應：{type(e).__name__}") from e
+    out["at"] = _dt.datetime.now().isoformat(timespec="seconds")
+    CARD_DIR.mkdir(parents=True, exist_ok=True)
+    _card_file(kind, {"symbol": "TW"}).write_text(json.dumps(out, ensure_ascii=False))
+    return {**out, "stale": False}
+
+
+@app.get("/api/breadth")
+async def api_breadth():
+    return await _lab_read("breadth")
+
+
+@app.post("/api/breadth/ai")
+async def api_breadth_ai(req: Request):
+    return await _lab_ai("breadth", req)
+
+
+@app.get("/api/trend")
+async def api_trend(code: str = ""):
+    if code:                                                       # 中文名稱也可以：台積電 → 2330
+        sym = await run_in_threadpool(context.resolve, code)
+        code = (sym or code)[:20]
+    return await _lab_read("trend", code)
+
+
+@app.post("/api/trend/ai")
+async def api_trend_ai(req: Request):
+    return await _lab_ai("trend", req)
+
+
 # ------------------------------------------------------------------ translate (Ollama, cached)
 TRANSLATIONS = DATA / "translations.json"
 
