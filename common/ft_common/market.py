@@ -199,6 +199,24 @@ def history(sym: str, period: str = "1y", interval: str = "1d", start: str | Non
     return cached(key, ttl, load)
 
 
+def raw_history(sym: str, start: str) -> pd.DataFrame:
+    """未還原的日線：Close／Low／High（Yahoo 已調整分割、未調整配息）、Adj（還原權息）、Split（當天的分割倍數，沒有＝0）。"""
+    def load():
+        if FAKE or sym in TWX_MARKETS:
+            df = history(sym, start=start)
+            return pd.DataFrame({"Close": df["Close"], "Low": df["Low"], "High": df["High"], "Adj": df["Close"], "Split": 0.0})
+        df = _yf().Ticker(sym).history(start=start, interval="1d", auto_adjust=False, actions=True)
+        if not len(df):
+            return df
+        df = df.dropna(subset=["Close"])
+        out = pd.DataFrame({"Close": df["Close"], "Low": df["Low"].fillna(df["Close"]), "High": df["High"].fillna(df["Close"]),
+                            "Adj": df["Adj Close"].fillna(df["Close"]) if "Adj Close" in df else df["Close"],
+                            "Split": df["Stock Splits"] if "Stock Splits" in df else 0.0})
+        out.index = pd.DatetimeIndex(out.index).tz_localize(None).normalize()
+        return out
+    return cached(f"raw:{sym}:{start}", 300, load)
+
+
 def clean_ohlcv(df: pd.DataFrame) -> pd.DataFrame:
     """Yahoo sometimes returns a half-filled bar (today's TW row with Volume but Close=NaN, or a NaN Open):
     drop rows without a close, fill the other prices from the close and missing volume with 0."""

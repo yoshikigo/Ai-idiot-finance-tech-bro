@@ -45,7 +45,7 @@ def _usd_sym(code: str) -> str:
 
 def _fake_series(code: str, days: int) -> pd.Series:
     import numpy as np
-    rng = np.random.default_rng(abs(hash(code)) % 2 ** 32)
+    rng = np.random.default_rng(market._seed(code))  # noqa: SLF001 — hash() 每次啟動都不同
     idx = pd.bdate_range(end=dt.date.today(), periods=days)
     walk = np.cumprod(1 + rng.normal(0, 0.004, len(idx)))
     return pd.Series(_FAKE_TWD.get(code, 1.0) * walk / walk[-1], index=idx)

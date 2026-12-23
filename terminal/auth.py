@@ -103,6 +103,10 @@ def _conn() -> sqlite3.Connection:
     CREATE TABLE IF NOT EXISTS nav(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, date TEXT NOT NULL,
         total_twd REAL NOT NULL, cash_twd REAL NOT NULL, basis_twd REAL, alloc TEXT NOT NULL, at TEXT NOT NULL,
         PRIMARY KEY(user_id, date));
+    CREATE TABLE IF NOT EXISTS trades(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        symbol TEXT NOT NULL, side TEXT NOT NULL, date TEXT NOT NULL, shares REAL NOT NULL, price REAL NOT NULL,
+        fee REAL NOT NULL DEFAULT 0, note TEXT, created TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS trades_user ON trades(user_id);
     """)
     return c
 
@@ -890,6 +894,77 @@ def delete_dca(pid: int, req: Request):
         cur = c.execute("DELETE FROM dca_plans WHERE id=? AND user_id=?", (pid, u["id"]))
     if not cur.rowcount:
         raise HTTPException(404, "找不到這個定期定額")
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ 交易日誌（只在本機計算；不進 AI、agent API、Obsidian）
+MAX_TRADES = 3000
+
+
+def _trades(uid: int) -> list[dict]:
+    with _conn() as c:
+        rows = c.execute("SELECT id, symbol, side, date, shares, price, fee, note FROM trades WHERE user_id=? ORDER BY date DESC, id DESC",
+                         (uid,)).fetchall()
+    return [dict(zip(("id", "symbol", "side", "date", "shares", "price", "fee", "note"), r)) for r in rows]
+
+
+def _add_trades(uid: int, ts: list[dict]):
+    with _lock, _conn() as c:
+        n = c.execute("SELECT COUNT(*) FROM trades WHERE user_id=?", (uid,)).fetchone()[0]
+        if n + len(ts) > MAX_TRADES:
+            raise HTTPException(400, f"最多 {MAX_TRADES} 筆交易")
+        c.executemany("INSERT INTO trades(user_id,symbol,side,date,shares,price,fee,note,created) VALUES(?,?,?,?,?,?,?,?,?)",
+                      [(uid, t["symbol"], t["side"], t["date"], t["shares"], t["price"], t["fee"], t["note"], _now()) for t in ts])
+
+
+@router.get("/api/me/trades")
+def list_trades(req: Request, resp: Response):
+    from ft_common import journal
+    _no_store(resp)
+    u = require_user(req)
+    ts = _trades(u["id"])
+    rep = journal.report(ts)
+    for r in rep["rows"] + rep["errors"] + ts:
+        r["name"] = name_fn(r["symbol"]) if name_fn else None
+    return {"trades": ts, **rep, "at": _now()}
+
+
+@router.post("/api/me/trades")
+async def add_trade(req: Request):
+    from ft_common import journal
+    _csrf(req)
+    u = require_user(req)
+    b = await req.json()
+    try:
+        t = journal.clean(b.get("symbol"), b.get("side"), b.get("date"), b.get("shares"), b.get("price"), b.get("fee"), b.get("note"))
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    _add_trades(u["id"], [t])
+    return {"ok": True}
+
+
+@router.post("/api/me/trades/import")
+def import_trades(req: Request, b: dict):
+    from ft_common import context, journal
+    _csrf(req)
+    u = require_user(req)
+    text = str(b.get("text") or "")
+    if len(text) > 500_000:
+        raise HTTPException(400, "內容太長，請分批匯入")
+    ts, errs = journal.parse(text, context.resolve)
+    new = journal.new_only(ts, _trades(u["id"]))
+    _add_trades(u["id"], new)
+    return {"added": len(new), "skipped": len(ts) - len(new), "errors": errs[:20], "n_errors": len(errs)}
+
+
+@router.delete("/api/me/trades/{tid}")
+def delete_trade(tid: int, req: Request):
+    _csrf(req)
+    u = require_user(req)
+    with _lock, _conn() as c:
+        cur = c.execute("DELETE FROM trades WHERE id=? AND user_id=?", (tid, u["id"]))
+    if not cur.rowcount:
+        raise HTTPException(404, "找不到這筆交易")
     return {"ok": True}
 
 

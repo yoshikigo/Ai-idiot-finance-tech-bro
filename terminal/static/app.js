@@ -2805,7 +2805,7 @@ async function refreshHold(i, first) {
   }
   if (S.panes[i].fn !== "HOLD") return;
   const ae2 = document.activeElement;
-  if (!first && (S.panes[i].editing || S.panes[i].dcaEditing || S.panes[i].rbDirty || (ae2 && body.contains(ae2) && /INPUT|SELECT|TEXTAREA/.test(ae2.tagName)))) return;
+  if (!first && (S.panes[i].editing || S.panes[i].dcaEditing || S.panes[i].rbDirty || S.panes[i].jrOpen || (ae2 && body.contains(ae2) && /INPUT|SELECT|TEXTAREA/.test(ae2.tagName)))) return;
   const scroll = body.scrollTop;
   body.innerHTML = "";
   holdView(i, body, d, dd);
@@ -2834,6 +2834,7 @@ function holdView(i, body, d, dd) {
   body.append(holdForm(i, d));
   if (!d.rows.length) {
     body.append(h("div", { class: "empty" }, "還沒有持股：在上面輸入代號或名稱、股數、每股成本後按「新增」。"));
+    body.append(journalSection(i));
     body.append(dcaSection(i, dd));
     return;
   }
@@ -2873,10 +2874,132 @@ function holdView(i, body, d, dd) {
     const covered = d.exposure.reduce((a, x) => a + x.weight, 0);
     body.append(h("section", { class: "fx-sec" }, h("h4", {}, `供應鏈曝險（佔總市值；地圖外 ${nf(Math.max(0, 100 - covered), 1)}%）`), ex));
   }
+  body.append(journalSection(i));
   body.append(rebalSection(i));
   body.append(navSection(i));
   if (d.rows.filter((r) => r.value_twd).length >= 2) body.append(healthSection(i));
   body.append(dcaSection(i, dd));
+}
+
+/* ---------- 交易日誌：我的買賣 vs 定期定額（只在本機計算，不送給 AI） */
+function journalSection(i) {
+  const sec = h("section", { class: "fx-sec jr-sec" });
+  const out = h("div", {}, h("div", { class: "loading" }, "計算交易日誌"));
+  sec.append(h("h4", {}, "交易日誌", h("span", { class: "muted", style: "font-weight:400" }, "　我自己挑時間買賣，有比定期定額好嗎？")), out);
+  const load = () => api("/api/me/trades").then((d) => drawJournal(i, out, d, load)).catch((e) => { out.innerHTML = `<div class="errbox">${esc(e.message)}</div>`; });
+  load();
+  return sec;
+}
+
+function journalForm(i, load) {
+  const p = S.panes[i];
+  const today = new Date().toLocaleDateString("sv-SE");
+  const sym = h("input", { placeholder: "代號或名稱：0050、台積電、VOO", spellcheck: "false" });
+  const side = h("select", { "aria-label": "買進或賣出" }, h("option", { value: "buy" }, "買進"), h("option", { value: "sell" }, "賣出"));
+  const date = h("input", { type: "date", value: today, max: today, "aria-label": "成交日期" });
+  const shares = h("input", { type: "number", step: "any", min: "0", placeholder: "股數" });
+  const price = h("input", { type: "number", step: "any", min: "0", placeholder: "成交價" });
+  const fee = h("input", { type: "number", step: "any", min: "0", placeholder: "手續費＋稅", title: "用成交的幣別：台股填台幣、美股填美元" });
+  const msg = h("span", { class: "hold-msg", role: "status" });
+  const save = h("button", { class: "btn", type: "submit" }, "新增交易");
+  const box = h("div", { class: "jr-imp hidden" });
+  const imp = h("button", { class: "btn ghost", type: "button", onclick: () => { p.jrOpen = box.classList.toggle("hidden") ? null : true; } }, "匯入");
+  const form = h("form", { class: "hold-form jr-form" }, sym, side, date, shares, price, fee, save, imp, msg);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    msg.textContent = "";
+    let s = sym.value.trim();
+    if (!s) { msg.textContent = "請輸入標的"; return; }
+    if (!isFund(s.toUpperCase()) && (/[一-鿿]/.test(s) || /^\d{4,6}[A-Z]?$/i.test(s) || !/[.=^-]/.test(s))) {
+      const r = await resolveSec(s);
+      if (!r) { msg.textContent = `找不到「${s}」`; return; }
+      s = r;
+    }
+    save.disabled = true;
+    try { await api("/api/me/trades", { method: "POST", json: { symbol: s, side: side.value, date: date.value, shares: shares.value, price: price.value, fee: fee.value } }); await load(); }
+    catch (err) { msg.textContent = err.message; save.disabled = false; }
+  });
+  const ta = h("textarea", { rows: "6", spellcheck: "false", "aria-label": "要匯入的交易", placeholder: "日期,代號,買賣,股數,價格,手續費,稅\n2026-03-05,0050,買,100,185.5,20,0\n115/06/10,台積電,賣,10,1050,20,31" });
+  const res = h("div", { class: "hold-msg", role: "status" });
+  const file = h("input", { type: "file", accept: ".csv,.txt,text/csv", "aria-label": "選擇 CSV 檔" });
+  file.addEventListener("change", async () => {
+    const f = file.files[0]; if (!f) return;
+    const buf = await f.arrayBuffer();
+    try { ta.value = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch (e) { ta.value = new TextDecoder("big5").decode(buf); }  // 券商檔常是 Big5
+  });
+  const go = h("button", { class: "btn", type: "button", onclick: async () => {
+    if (!ta.value.trim()) { res.textContent = "先貼上內容或選檔案"; return; }
+    go.disabled = true; res.textContent = "匯入中…";
+    try {
+      const r = await api("/api/me/trades/import", { method: "POST", json: { text: ta.value } });
+      const t = `新增 ${r.added} 筆${r.skipped ? `，${r.skipped} 筆已經有了` : ""}${r.n_errors ? `，${r.n_errors} 列有問題` : ""}`;
+      if (r.n_errors) { res.textContent = [t, ...r.errors].join("\n"); go.disabled = false; }
+      else { p.jrOpen = null; flash(t); await load(); }
+    } catch (e) { res.textContent = e.message; go.disabled = false; }
+  } }, "匯入這些交易");
+  box.append(h("p", { class: "muted" }, "貼上券商匯出的交易明細，或選 CSV 檔。第一列有標題會自動對欄位；沒有標題就依「日期、代號、買賣、股數、價格、手續費、稅」的順序。同一份檔案重複匯入不會重複新增。"), ta, h("div", { class: "health-bar" }, file, go), res);
+  return h("div", {}, form, box);
+}
+
+function drawJournal(i, out, d, load) {
+  const p = S.panes[i];
+  p.jrOpen = null;
+  const nm = (r) => [h("b", {}, r.symbol.replace(/\.TWO?$/, "").replace(/^FUND:/, "")), " ", r.name || ""];
+  const kids = [journalForm(i, load)];
+  const t = d.total;
+  if (!d.trades.length) kids.push(h("div", { class: "empty" }, "還沒有交易紀錄。把每次買進、賣出記下來（同一檔至少買 3 次、前後超過 60 天），就能看出自己挑時間買有沒有比較好。"));
+  if (d.rows.length) {
+    const kpi = (l, v, sub, c) => h("div", {}, h("span", { class: "muted" }, l), h("b", { class: c || "" }, v), h("span", { class: "muted" }, sub));
+    kids.push(h("div", { class: "fx-kpis hold-kpis" },
+      kpi("我的損益", signed0(t.pnl), `投入 ${nf(t.cost, 0)}・報酬 ${pct(t.ret)}`, cls(t.pnl)),
+      kpi("挑買點的影響", t.timing == null ? "還不能比" : signed0(t.timing), t.timing == null ? "買進次數太少" : `和每月定期買比（${t.timing_n} 檔）`, cls(t.timing)),
+      kpi("賣出的影響", t.sell == null ? "沒有賣過" : signed0(t.sell), t.sell == null ? "" : `和沒賣比・${t.n_sell} 次中 ${t.sell_up} 次賣掉後又漲`, cls(t.sell)),
+      kpi("平均買在", t.pos60 == null ? "—" : `${Math.round(t.pos60 * 100)}%`, "近 60 天高低區間；越高越像追高")));
+    const say = [];
+    if (t.timing != null) say.push(`挑時間買，比每月固定買${t.timing >= 0 ? "多賺" : "少賺"} ${nf(Math.abs(t.timing), 0)} 元。` +
+      (t.good || t.bad ? `${t.timing_n} 檔裡有 ${t.good} 檔明顯比隨便挑日子好、${t.bad} 檔明顯比較差。` : "但和隨便挑日子買比，沒有明顯差別，所以這個差距可能只是運氣。"));
+    if (t.sell != null) say.push(`賣出的決定，和一直抱著比${t.sell >= 0 ? "多賺" : "少賺"} ${nf(Math.abs(t.sell), 0)} 元（賣掉後的錢當作放著沒動）。`);
+    if (say.length) kids.push(h("p", { class: "jr-say" }, say.join("")));
+    const tb = h("tbody");
+    const V = { good: ["比亂挑好", "up"], bad: ["比亂挑差", "down"], same: ["差不多", "muted"] };
+    for (const r of d.rows) {
+      const m = r.timing;
+      tb.append(h("tr", {},
+        h("td", { class: "nm click", onclick: () => quickOpen(r.symbol, isFund(r.symbol) ? "FUNDD" : "GP") }, ...nm(r)),
+        h("td", {}, `${r.n_buy}／${r.n_sell}`), h("td", {}, nf(r.cost, 0)), h("td", { class: cls(r.pnl) }, signed0(r.pnl)), h("td", { class: cls(r.ret) }, pct(r.ret)),
+        ...(m ? [h("td", { class: cls(-(m.avg / m.dca_avg - 1)), title: `還原權息後的台幣單價：我 ${nf(m.avg, 2)}，定期買 ${nf(m.dca_avg, 2)}（${m.from}～${m.to}）` }, `${m.avg <= m.dca_avg ? "便宜" : "貴"} ${nf(Math.abs(m.avg / m.dca_avg - 1) * 100, 1)}%`),
+          h("td", { class: cls(m.effect) }, signed0(m.effect)),
+          h("td", { title: "把每次買進換成同期間的隨機日子，重複 4000 次" }, `贏過 ${Math.round(m.beat)}%　`, h("span", { class: V[m.verdict][1] }, V[m.verdict][0]))]
+          : [h("td", { colspan: "3", class: "muted", style: "text-align:left;white-space:normal" }, r.timing_note || "—")]),
+        h("td", { class: cls(r.sell_effect) }, r.sell_effect == null ? "—" : signed0(r.sell_effect))));
+    }
+    const tbl = h("table", { class: "grid hold-tbl" });
+    tbl.innerHTML = "<thead><tr><th>標的</th><th>買／賣次數</th><th>投入</th><th>損益</th><th>報酬</th><th>平均買價比定期買</th><th>挑買點</th><th>和隨便挑日子比</th><th>賣出</th></tr></thead>";
+    tbl.append(tb);
+    kids.push(h("div", { class: "hold-scroll" }, tbl));
+  }
+  for (const e of d.errors) kids.push(h("div", { class: "jr-err" }, ...nm(e), `：${e.error}（沒有算進上面的合計）`));
+  if (d.trades.length) {
+    const tb = h("tbody");
+    for (const r of d.trades) {
+      const del = h("button", { class: "mini danger", onclick: async () => {
+        if (!del.dataset.armed) { del.dataset.armed = "1"; del.textContent = "確定？"; setTimeout(() => { delete del.dataset.armed; del.textContent = "刪除"; }, 3000); return; }
+        try { await api(`/api/me/trades/${r.id}`, { method: "DELETE" }); await load(); } catch (err) { flash(err.message); }
+      } }, "刪除");
+      tb.append(h("tr", {}, h("td", { class: "nm" }, r.date), h("td", { class: "nm" }, ...nm(r)), h("td", { class: "nm" }, r.side === "buy" ? "買進" : "賣出"),
+        h("td", {}, nf(r.shares, r.shares % 1 ? 4 : 0)), h("td", {}, nf(r.price, pxd(r.price))), h("td", {}, r.fee ? nf(r.fee, r.fee % 1 ? 2 : 0) : "—"), h("td", { class: "nm" }, del)));
+    }
+    const tbl = h("table", { class: "grid hold-tbl" });
+    tbl.innerHTML = `<thead><tr><th style="text-align:left">日期</th><th style="text-align:left">標的</th><th style="text-align:left">買賣</th><th>股數</th><th>成交價</th><th>費用</th><th></th></tr></thead>`;
+    tbl.append(tb);
+    kids.push(h("details", { class: "jr-list", ...(p.jrList ? { open: "" } : {}), ontoggle: (e) => { p.jrList = e.target.open; } }, h("summary", {}, `全部交易（${d.trades.length} 筆）`), h("div", { class: "hold-scroll" }, tbl)));
+    kids.push(h("ul", { class: "lab-notes" },
+      h("li", {}, "定期買＝同樣的錢，在你第一次到最後一次買進之間，每月固定一天平均買；1～28 號各算一次取平均。手續費用你實際付的，兩邊相同。"),
+      h("li", {}, "「贏過 95% 以上」才算明顯比隨便挑好；標的很多時，偶爾有一檔達標也可能是碰巧。"),
+      h("li", {}, "價格用還原權息（股利再投入）、已調整分割，外幣以當天匯率換台幣，所以損益會和券商 App 有些不同。"),
+      h("li", {}, "只存在這台主機，不會送給 AI、Obsidian、Hermes 或 Open WebUI。記錄過去、不是買賣建議。")));
+  }
+  out.replaceChildren(...kids);
 }
 
 /* ---------- 目標配置與再平衡（整股、依市場交易單位；只在本機計算） */

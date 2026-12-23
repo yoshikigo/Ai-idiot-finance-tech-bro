@@ -29,6 +29,12 @@ SEED = """async () => {
     await fetch('/api/me/holdings/' + r.id, {method: 'PUT', headers: H, body: JSON.stringify({symbol: r.symbol, shares: r.shares, cost: +(r.last * f[r.symbol]).toFixed(2), opened: '2025-03-10'})});
   for (const x of [['0050.TW', 5000, '6,16,26'], ['VOO', 3000, '6'], ['BTC-USD', 1000, '16']])
     await fetch('/api/me/dca', {method: 'POST', headers: H, body: JSON.stringify({symbol: x[0], amount: x[1], freq: 'monthly', days: x[2], start: '2023-01-01'})});
+  const H1 = await (await fetch('/api/history?s=0050.TW&range=2y')).json(), H2 = await (await fetch('/api/history?s=NVDA&range=2y')).json();
+  const T = [];
+  [30, 95, 160, 210, 290, 350].forEach((k) => H1[k] && T.push([H1[k].time, '0050', '買', 300, H1[k].close, 20, 0].join(',')));
+  if (H1[400]) T.push([H1[400].time, '0050', '賣', 500, H1[400].close, 20, 60].join(','));
+  [60, 200].forEach((k) => H2[k] && T.push([H2[k].time, 'NVDA', '買', 2, H2[k].close, 1, 0].join(',')));
+  await fetch('/api/me/trades/import', {method: 'POST', headers: H, body: JSON.stringify({text: T.join('\\n')})});
   return 'seeded'; }"""
 PAGES = [("02-chart-events", "^TWII 走勢", 4000), ("03-etf", "ETF", 3000), ("04-etf-detail", "0056 ETF", 3500),
          ("05-focus", "焦點", 4000), ("06-supply-chain", "供應鏈 CoWoS", 3500), ("07-events", "大事", 3000),
@@ -89,6 +95,11 @@ async def main(only):
             if want(name):
                 await cmd(pg, c, w)
                 await shot(pg, name)
+        if want("24-journal"):
+            await cmd(pg, "持股", 4500)
+            await pg.locator(".jr-sec").evaluate("e => e.scrollIntoView()")
+            await pg.wait_for_timeout(500)
+            await shot(pg, "24-journal")
         if want("23-five"):
             await cmd(pg, "2330 走勢", 4000)
             await pg.locator(".five .btn").click()
