@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import brief, context, dca, edgar, toolkit, events, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world
+from ft_common import brief, context, dca, edgar, toolkit, events, five, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -997,6 +997,57 @@ def api_kit(kind: str, s: str = "", expiry: str = "", market_: str = Query("all"
         raise HTTPException(400, str(e))
     except Exception as e:  # noqa: BLE001
         _err(e)
+
+
+# ------------------------------------------------------------------ 五指標判讀（RSI／EMA／MACD／VWAP／布林）
+FIVE_DIR = DATA / "five"
+
+
+def _five_file(sym: str) -> Path:
+    import hashlib
+    return FIVE_DIR / (hashlib.sha256(sym.encode()).hexdigest()[:24] + ".json")
+
+
+def _five_read(s: str) -> dict:
+    sym = context.resolve(s) or s.upper()
+    try:
+        return five.read(sym)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    except Exception as e:  # noqa: BLE001
+        _err(e)
+
+
+@app.get("/api/five")
+def api_five(s: str):
+    """規則算出的判讀＋回測；同一天寫過的 AI 註解一起帶上（數字已變動時 stale=true）。"""
+    r = _five_read(s)
+    try:
+        ai = json.loads(_five_file(r["symbol"]).read_text())
+        if ai.get("as_of") == r["as_of"]:
+            r["ai"] = {**ai, "stale": ai.get("key") != five.facts_key(r)}
+    except (OSError, ValueError):
+        pass
+    return r
+
+
+@app.post("/api/five/ai")
+async def api_five_ai(req: Request):
+    """本機 Ollama 把判讀翻成新手看得懂的話。只送公開的指標數字，不含任何人的持股。"""
+    import datetime as _dt
+    _ev_body_check(req)
+    r = await run_in_threadpool(_five_read, str((await req.json()).get("s") or ""))
+    llm = ollama.resolve(llm_block(load_settings()), "ask")
+    try:
+        out = await run_in_threadpool(five.explain, r, llm)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(502, f"本機 AI 沒有回應：{type(e).__name__}") from e
+    out["at"] = _dt.datetime.now().isoformat(timespec="seconds")
+    FIVE_DIR.mkdir(parents=True, exist_ok=True)
+    _five_file(r["symbol"]).write_text(json.dumps(out, ensure_ascii=False))
+    return {**out, "stale": False}
 
 
 # ------------------------------------------------------------------ 定期定額回測

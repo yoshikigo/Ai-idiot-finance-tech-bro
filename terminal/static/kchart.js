@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const KC_MAIN = [["MA", "均線 MA"], ["EMA", "指數均線 EMA"], ["BOLL", "布林通道"], ["SAR", "拋物線 SAR"], ["BBI", "多空指標 BBI"]];
+const KC_MAIN = [["MA", "均線 MA"], ["EMA", "指數均線 EMA"], ["BOLL", "布林通道"], ["VWAP", "成交均價 VWAP"], ["SAR", "拋物線 SAR"], ["BBI", "多空指標 BBI"]];
 const KC_SUB = [["VOL", "成交量"], ["MACD", "MACD"], ["KDJ", "KD（KDJ）"], ["RSI", "RSI"], ["BIAS", "乖離率 BIAS"], ["OBV", "能量潮 OBV"],
   ["CCI", "CCI"], ["DMI", "DMI"], ["WR", "威廉 %R"], ["TRIX", "TRIX"], ["PSY", "心理線 PSY"], ["BRAR", "人氣意願 BRAR"], ["ROC", "變動率 ROC"]];
 const KC_PARAMS = { MA: [20, 60], EMA: [12, 26], RSI: [6, 14] };   // 台股常用參數；其他用預設
@@ -18,6 +18,7 @@ const KC_TOOLS = [
   ["verticalStraightLine", "│", "垂直線"],
   ["priceChannelLine", "⫽", "平行通道：點三下"],
   ["fibonacciLine", "Fib", "費波納契回撤：點高點與低點"],
+  ["ftAvwap", "⚓", "錨定均價：點一天，畫出從那天起所有成交的平均價（VWAP）"],
   ["ftMeasure", "📏", "量測：點兩下，顯示漲跌幅、價差與 K 棒數"],
   ["simpleAnnotation", "✎", "文字註記"],
   ["brush", "🖌", "自由畫筆（按住拖曳）"],
@@ -32,6 +33,18 @@ function kcIndexOf(chart, ts) {
   return lo;
 }
 
+/* 成交量加權均價。盤中：每個交易日重新算（用 UTC 日期分段，台股、美股的一個交易日都落在同一個 UTC 日期）；日線以上：最近 n 根 */
+function kcVwap(list, n, intraday) {
+  let pv = 0, vol = 0, day = null;
+  return list.map((b, k) => {
+    const v = b.volume || 0, tp = (b.high + b.low + b.close) / 3;
+    if (intraday) { const d = Math.floor(b.timestamp / 864e5); if (d !== day) { day = d; pv = vol = 0; } }
+    pv += tp * v; vol += v;
+    if (!intraday && k >= n) { const o = list[k - n], ov = o.volume || 0; pv -= (o.high + o.low + o.close) / 3 * ov; vol -= ov; }
+    return vol > 0 && (intraday || k >= n - 1) ? { vwap: pv / vol } : {};
+  });
+}
+
 let KC_READY = false;
 function kcRegister() {
   if (KC_READY || !window.klinecharts) return;
@@ -39,6 +52,29 @@ function kcRegister() {
   const k = klinecharts;
   k.registerLocale("zh-TW", { time: "時間：", open: "開：", high: "高：", low: "低：", close: "收：", volume: "量：", turnover: "成交額：",
     change: "漲跌：", second: "秒", minute: "分", hour: "小時", day: "日", week: "週", month: "月", year: "年" });
+
+  k.registerIndicator({ name: "VWAP", shortName: "VWAP", series: "price", precision: 2, calcParams: [20], shouldOhlc: false,
+    figures: [{ key: "vwap", title: "VWAP: ", type: "line" }],
+    styles: { lines: [{ color: "#e08a1e", size: 2, style: "solid", smooth: false, dashedValue: [2, 2] }] },
+    calc: (list, ind) => kcVwap(list, ind.calcParams[0], !!(ind.extendData && ind.extendData.intraday)) });
+
+  // 錨定均價：從點的那一天算到最後一根
+  k.registerOverlay({
+    name: "ftAvwap", totalStep: 2, needDefaultPointFigure: true, needDefaultXAxisFigure: true, needDefaultYAxisFigure: false,
+    createPointFigures: ({ overlay, xAxis, yAxis, chart }) => {
+      const p = overlay.points[0]; if (!p || !xAxis || !yAxis) return [];
+      const d = chart.getDataList(); let pv = 0, vol = 0, last = null; const pts = [];
+      for (let q = kcIndexOf(chart, p.timestamp); q < d.length; q++) {
+        const b = d[q]; pv += (b.high + b.low + b.close) / 3 * (b.volume || 0); vol += b.volume || 0;
+        if (vol > 0) { last = pv / vol; pts.push({ x: xAxis.convertTimestampToPixel(b.timestamp), y: yAxis.convertToPixel(last) }); }
+      }
+      if (!pts.length) return [];
+      const e = pts[pts.length - 1];
+      return [{ type: "line", attrs: { coordinates: pts.length > 1 ? pts : [e, e] }, styles: { color: "#e08a1e", size: 2, style: "dashed", dashedValue: [6, 3] } },
+        { type: "text", attrs: { x: e.x - 4, y: e.y - 6, text: `⚓ ${nf(last, pxd(last))}`, align: "right", baseline: "bottom" },
+          styles: { color: "#fff", backgroundColor: "#9a5b0c", borderRadius: 3, paddingLeft: 5, paddingRight: 5, paddingTop: 3, paddingBottom: 3, size: 11 }, ignoreEvent: true }];
+    },
+  });
 
   // 兩點量測：漲跌幅、價差、K 棒數
   k.registerOverlay({
@@ -236,7 +272,7 @@ function kcCreate(i, box, rows, ctx) {
 }
 
 function kcAddInd(st, name, main) {
-  const v = { name, ...(KC_PARAMS[name] ? { calcParams: KC_PARAMS[name] } : {}) };
+  const v = { name, ...(KC_PARAMS[name] ? { calcParams: KC_PARAMS[name] } : {}), ...(name === "VWAP" ? { extendData: { intraday: st.intraday }, calcParams: st.intraday ? [] : [20] } : {}) };
   const id = main ? st.kc.createIndicator({ ...v, paneId: "candle_pane" }, true) : st.kc.createIndicator(v, false);
   st.ind[name] = { main, id };
 }
@@ -266,7 +302,7 @@ function kcToolbar(i, getSt) {
     } }), label);
   });
   menu.append(h("div", { class: "kc-mh" }, "疊在 K 線上"), ...mk(KC_MAIN, true), h("div", { class: "kc-mh" }, "副圖"), ...mk(KC_SUB, false),
-    h("div", { class: "muted kc-mnote" }, "設定會套用到所有標的。均線預設 20／60 日、RSI 6／14 日。"));
+    h("div", { class: "muted kc-mnote" }, "設定會套用到所有標的。均線預設 20／60 日、RSI 6／14 日。VWAP 在盤中圖每天重新算，日線以上用最近 20 根 K 棒。"));
   const indBtn = h("button", { class: "kc-btn", title: "技術指標", onclick: (ev) => { ev.stopPropagation(); menu.classList.toggle("hidden"); } }, "指標 ▾");
   document.addEventListener("click", (ev) => { if (!menu.contains(ev.target) && ev.target !== indBtn) menu.classList.add("hidden"); });
   bar.append(h("span", { class: "kc-wrap" }, indBtn, menu), h("span", { class: "kc-sep" }));

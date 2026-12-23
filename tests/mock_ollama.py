@@ -21,6 +21,11 @@ def answer(messages, json_mode=False):
                            "rank": "營收年增率", "ascending": False, "top_n": 10, "rebalance": "revenue", "stop_loss": 0.1,
                            "explanation": "（模擬）把「營收連續成長」寫成營收年增率>15 且連 2 個月成長，投信最近在買用 10 日買超加總>0，本益比低於 25。"},
                           ensure_ascii=False)
+    if "完全沒有投資經驗的新手" in full:
+        return json.dumps({"summary": "（模擬）五個指標像五個朋友在看同一場球賽，大家看法不完全一樣，先弄懂每個人在說什麼就好。",
+                           "rsi": "（模擬）RSI 像體溫計，量的是最近漲得有多急。", "ema": "（模擬）兩條平均線像快慢兩個跑者，看誰跑在前面。",
+                           "macd": "（模擬）MACD 看的是力道有沒有在變大，像踩油門還是放油門。", "vwap": "（模擬）VWAP 是大家的平均成本，像團購的平均價。",
+                           "boll": "（模擬）布林通道像馬路的兩邊，路變窄代表最近很平靜。", "remind": "（模擬）五個一起偏多，也不代表一定會漲。"}, ensure_ascii=False)
     if json_mode or '"signal"' in text:
         return json.dumps({"signal": "bullish", "confidence": 72, "reasoning": "（模擬）護城河穩固、ROE 高，估值合理。"})
     if "What is the sentiment of this news" in text:

@@ -89,6 +89,13 @@ async def main(only):
             if want(name):
                 await cmd(pg, c, w)
                 await shot(pg, name)
+        if want("23-five"):
+            await cmd(pg, "2330 走勢", 4000)
+            await pg.locator(".five .btn").click()
+            await pg.wait_for_timeout(2500)
+            await pg.locator(".five").evaluate("e => e.scrollIntoView()")
+            await pg.wait_for_timeout(500)
+            await shot(pg, "23-five")
         if want("13-dca"):
             await cmd(pg, "定期定額 0050, VOO, BTC-USD", 1500)
             btn = pg.locator("text=開始回測")
