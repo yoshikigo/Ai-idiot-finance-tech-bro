@@ -1386,3 +1386,30 @@ body.clean .kc-er button { border: 0; background: var(--fill); }
 .kd-tb { max-width: 680px; } .kd-tb tr.on { background: var(--hl, #1d2a3a); }
 @media (max-width: 820px) { .five.plain[aria-label="K 值說明"] .five-row summary { grid-template-columns: 1fr auto 14px; } .kd-zs div { font-size: 12px; } }
 @media (max-width: 820px) { .kd-tb :is(th, td) { white-space: nowrap; padding: 6px 2px; } .kd-tb td.muted { white-space: normal; } }
+
+/* 產業輪動圖 */
+.sec-view { display: inline-flex; gap: 4px; margin-left: 12px; }
+.five.rot { padding: 16px; background: var(--panel-2); border-radius: 22px; margin: 12px 0; }
+.rot-box svg { display: block; width: 100%; max-height: 62vh; }
+.rq { fill: var(--fill, #1c2127); opacity: .45; } .rq.lead, .rq.lag { opacity: .8; }
+.rax { stroke: var(--line-3, #555); stroke-width: 1; fill: none; }
+.rql { fill: var(--muted); font-size: 15px; font-weight: 600; } .ral { fill: var(--muted); font-size: 12px; }
+.rs { cursor: pointer; color: var(--muted); } .rs.up { color: var(--up); } .rs.down { color: var(--down); } .rs.acc { color: var(--amber); }
+.rs polyline { fill: none; stroke: currentColor; stroke-width: 1.5; opacity: .5; } .rs circle { fill: currentColor; } .rs .tr { opacity: .55; }
+.rs text { fill: var(--text); font-size: 13px; } .rs.dim { opacity: .18; } .rs.sel polyline { opacity: 1; stroke-width: 2.5; } .rs.sel text { font-weight: 700; }
+.rot-q { font-weight: 600; color: var(--muted); } .rot-q.up { color: var(--up); } .rot-q.down { color: var(--down); } .rot-q.acc { color: var(--amber); }
+.rot-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin: 10px 0; }
+.rot-tb { max-width: none; } .rot-tb tr.on { background: var(--hl, #1d2a3a); } .rot-tb .mini { margin-left: 8px; } .rot-tb td { white-space: nowrap; }
+/* 時光機 */
+.tm .chart-box { height: clamp(280px, 46vh, 520px) !important; }
+.tm-facts { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.tm-guess { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; padding: 12px 14px; border-radius: 14px; background: var(--fill, #1c2127); }
+.tm-guess p { margin: 0 6px 0 0; }
+.tm-res { padding: 12px 0; border-top: 1px solid var(--row-line, var(--line)); } .tm-res h5 { margin: 14px 0 4px; font-size: 15px; }
+.tm-tb { max-width: none; } .tm-tb td, .tm-tb th { white-space: nowrap; }
+.tm-it { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; } .tm-it b { min-width: 72px; }
+.tm-news a { color: var(--text); text-decoration-color: var(--line-3, #555); text-underline-offset: 3px; }
+@media (max-width: 820px) { .rot-legend { grid-template-columns: 1fr; } .tm-guess .btn { flex: 1; } .tm-guess p { flex-basis: 100%; } }
+.rs polyline, .rs .tr { opacity: .18; } .rs.sel polyline { opacity: 1; } .rs.sel .tr { opacity: .8; } svg.small .rs:not(.sel) :is(polyline, .tr) { display: none; }
+.rs text { paint-order: stroke; stroke: var(--panel-2); stroke-width: 3px; stroke-linejoin: round; }
+.tm-stops .legend { margin-left: 0; }

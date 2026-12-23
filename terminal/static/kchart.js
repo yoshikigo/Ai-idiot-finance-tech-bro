@@ -268,7 +268,8 @@ function kcCreate(i, box, rows, ctx) {
   kc.setSymbol({ ticker: ctx.sec, pricePrecision: pxd(last.close), volumePrecision: 0 });
   const per = kcPeriod(ctx.interval);
   kc.setPeriod(per);
-  kc.setDataLoader({ getBars: ({ callback }) => callback(data, false) });
+  const live = {};
+  kc.setDataLoader({ getBars: ({ callback }) => callback(data.slice(), false), subscribeBar: ({ callback }) => { live.cb = callback; }, unsubscribeBar: () => {} });
   const st = { kc, box, data, sec: ctx.sec, intraday, interval: ctx.interval, extra: { lo: Infinity, hi: -Infinity, right: 0 }, ind: {},
     periodMs: per.span * { minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5, month: 2592e6 }[per.type] };
   // y range also covers forecasts / peer line drawn as overlays (overlays don't take part in auto-scaling)
@@ -285,8 +286,9 @@ function kcCreate(i, box, rows, ctx) {
   for (const n of cfg.main) kcAddInd(st, n, true);
   for (const n of cfg.sub) kcAddInd(st, n, false);
   // drawings saved for this symbol
-  const onChange = () => kcSaveDraw(kc, ctx.sec, intraday);
-  for (const d of kcLoadDraw(ctx.sec, intraday)) kc.createOverlay({ ...d, groupId: "draw", onPressedMoveEnd: onChange, onRemoved: onChange });
+  const onChange = ctx.noDraw ? () => {} : () => kcSaveDraw(kc, ctx.sec, intraday);   // 時光機：以前畫的線會洩漏後來的走勢
+  st.push = (r) => { const b = { timestamp: kcTs(r.time), open: r.open, high: r.high, low: r.low, close: r.close, volume: r.volume || 0 }; data.push(b); if (live.cb) live.cb(b); };
+  for (const d of ctx.noDraw ? [] : kcLoadDraw(ctx.sec, intraday)) kc.createOverlay({ ...d, groupId: "draw", onPressedMoveEnd: onChange, onRemoved: onChange });
   st.onChange = onChange;
   st.fit = (right = st.extra.right) => {
     const w = box.clientWidth - 70; if (w <= 0) return;

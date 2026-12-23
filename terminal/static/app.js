@@ -59,16 +59,16 @@ const md = (s) => DOMPurify.sanitize(marked.parse(String(s || ""), { breaks: fal
 
 /* ------------------------------------------------------------ symbols / commands */
 const EXCH = { TT: ".TW", TW: ".TW", TWO: ".TWO", US: "", JP: ".T", JT: ".T", HK: ".HK", LN: ".L", GR: ".DE", GY: ".DE", FP: ".PA", KS: ".KS", CN: ".TO", AU: ".AX" };
-const PANE_FNS = ["OV", "GP", "GIP", "DES", "N", "FA", "ETF", "LAYA", "KIT"];
-const STOCK_FNS = ["GP", "GIP", "DES", "N", "FA", "LAYA", "KIT"];
-const ETF_FNS = ["GP", "GIP", "ETF", "N", "LAYA", "KIT"];
-const FN_LABEL = { OV: "總覽", GP: "走勢", GIP: "盤中", DES: "概況", N: "新聞", FA: "財報", ETF: "ETF 資料", LAYA: "⚖ 判斷", KIT: "🧰 工具箱" };
+const PANE_FNS = ["OV", "GP", "GIP", "TIME", "DES", "N", "FA", "ETF", "LAYA", "KIT"];
+const STOCK_FNS = ["GP", "GIP", "DES", "N", "FA", "LAYA", "KIT", "TIME"];
+const ETF_FNS = ["GP", "GIP", "ETF", "N", "LAYA", "KIT", "TIME"];
+const FN_LABEL = { OV: "總覽", GP: "走勢", GIP: "盤中", DES: "概況", N: "新聞", FA: "財報", ETF: "ETF 資料", LAYA: "⚖ 判斷", KIT: "🧰 工具箱", TIME: "⏪ 時光機" };
 const KIT_TABS = [["tech", "技術面"], ["options", "選擇權"], ["research", "評等籌碼"], ["earnings", "財報季"], ["value", "價值檢查"], ["intel", "市場情報"]];
 const KIT_WORD = { "技術": "tech", "技術面": "tech", "技術分析": "tech", "選擇權": "options", "期權": "options", "評等": "research", "籌碼": "research", "目標價": "research", "法人": "research", "財報季": "earnings", "EPS": "earnings", "法說": "earnings", "價值": "value", "價值投資": "value", "情報": "intel", "類股輪動": "intel", "市場情報": "intel", "工具箱": "tech" };
 const MON_FNS = ["WEI", "TW", "TWETF", "FX", "CMDTY", "CRYPTO", "RATES", "MAG7"];
 const MON_TITLE = { TRACK: "策略追蹤", SECTOR: "產業分布", TWFX: "台幣匯率", MACRO: "美國總經（FRED）", TWMACRO: "台灣總經", LEDGER: "分析紀錄與檢討", EVENTS: "重大事件", FOCUS: "今日焦點", SC: "供應鏈地圖", HOLD: "我的持股", WEI: "全球指數", TW: "台股焦點", TWETF: "熱門 ETF", FX: "外匯", CMDTY: "商品", CRYPTO: "加密貨幣", RATES: "利率／債券", MAG7: "美股科技", W: "自選清單", HELP: "說明", ETFM: "台股 ETF 總覽", FUNDS: "基金搜尋", WORLD: "世界事件（God's Eye View）", LAB: "策略研究", DATA: "資料庫目錄" };
 const AI_CMDS = { TA: "tradingagents", HF: "hedgefund", QLIB: "qlib", QL: "qlib", RL: "finrl", FINRL: "finrl", FG: "fingpt", FINGPT: "fingpt", TFM: "timesfm", TIMESFM: "timesfm", KR: "kronos", KRONOS: "kronos", LY: "laya", ASK: "ask", SET: "settings", DCA: "dca" };
-const ZH_CMD = { "追蹤": "TRACK", "策略追蹤": "TRACK", "模擬追蹤": "TRACK", "產業": "SECTOR", "產業分布": "SECTOR", "類股": "SECTOR", "美股產業": "SECTOR", "台股產業": "SECTOR", "台灣總經": "TWMACRO", "台經": "TWMACRO", "國內總經": "TWMACRO", "景氣燈號": "TWMACRO", "燈號": "TWMACRO", "景氣": "TWMACRO", "總經": "MACRO", "經濟": "MACRO", "美國總經": "MACRO", "FRED": "MACRO", "紀錄": "LEDGER", "分析紀錄": "LEDGER", "歷史紀錄": "LEDGER", "檢討": "LEDGER", "準確度": "LEDGER", "大事": "EVENTS", "重大事件": "EVENTS", "大事記": "EVENTS", "焦點": "FOCUS", "今日焦點": "FOCUS", "每日焦點": "FOCUS", "盤後": "FOCUS", "供應鏈": "SC", "產業鏈": "SC", "產業地圖": "SC", "供應鏈地圖": "SC",
+const ZH_CMD = { "時光機": "TIME", "回放": "TIME", "回到過去": "TIME", "輪動": "ROT", "產業輪動": "ROT", "輪動圖": "ROT", "追蹤": "TRACK", "策略追蹤": "TRACK", "模擬追蹤": "TRACK", "產業": "SECTOR", "產業分布": "SECTOR", "類股": "SECTOR", "美股產業": "SECTOR", "台股產業": "SECTOR", "台灣總經": "TWMACRO", "台經": "TWMACRO", "國內總經": "TWMACRO", "景氣燈號": "TWMACRO", "燈號": "TWMACRO", "景氣": "TWMACRO", "總經": "MACRO", "經濟": "MACRO", "美國總經": "MACRO", "FRED": "MACRO", "紀錄": "LEDGER", "分析紀錄": "LEDGER", "歷史紀錄": "LEDGER", "檢討": "LEDGER", "準確度": "LEDGER", "大事": "EVENTS", "重大事件": "EVENTS", "大事記": "EVENTS", "焦點": "FOCUS", "今日焦點": "FOCUS", "每日焦點": "FOCUS", "盤後": "FOCUS", "供應鏈": "SC", "產業鏈": "SC", "產業地圖": "SC", "供應鏈地圖": "SC",
   "持股": "HOLD", "我的持股": "HOLD", "庫存": "HOLD", "登入": "HOLD", "走勢": "GP", "K線": "GP", "線圖": "GP", "盤中": "GIP", "概況": "DES", "資料": "DES", "新聞": "N", "財報": "FA",
   "自選": "W", "台股": "TW", "全球": "WEI", "世界": "WORLD", "事件": "WORLD", "上帝視角": "WORLD", "地緣": "WORLD", "指數": "WEI", "美股": "MAG7", "外匯": "FX", "匯率": "TWFX", "台幣": "TWFX", "台幣匯率": "TWFX", "換匯": "TWFX", "商品": "CMDTY", "原物料": "CMDTY",
   "利率": "RATES", "加密": "CRYPTO", "說明": "HELP", "幫助": "HELP", "研究": "LAB", "策略": "LAB", "回測": "LAB", "選股": "LAB", "策略研究": "LAB", "資料庫": "DATA", "目錄": "DATA", "基金": "FUND", "熱門ETF": "TWETF", "ETF排行": "ETF",
@@ -277,10 +277,11 @@ async function run(raw) {
   if (head === "EVENTS" || head === "EV") return setPane(target, { fn: "EVENTS" });
   if (head === "LEDGER" || head === "LOG") return setPane(target, { fn: "LEDGER", lgQ: tail.join(" ") });
   if (head === "TWFX") return setPane(target, { fn: "TWFX", fxSel: tail.join(" ") || S.panes[target].fxSel || "" });
+  if (head === "ROT") return setPane(target, { fn: "SECTOR", secView: "rot", secMkt: /台|TW/i.test(t.join(" ")) ? "tw" : /美|US/i.test(t.join(" ")) ? "us" : S.panes[target].secMkt || "us" });
   if (head === "SECTOR") {
     const w = t.join(" ");
     const mkt = /台|TW/i.test(w) ? "tw" : /美|US/i.test(w) ? "us" : S.panes[target].secMkt || "us";
-    return setPane(target, { fn: "SECTOR", secMkt: mkt, secSel: "" });
+    return setPane(target, { fn: "SECTOR", secView: "", secMkt: mkt, secSel: "" });
   }
   if (head === "TWMACRO" || head === "TWM") return setPane(target, { fn: "TWMACRO", twmId: (tail[0] || "").toUpperCase() || S.panes[target].twmId || "" });
   if (head === "MACRO") return setPane(target, { fn: "MACRO", fredId: (tail[0] || "").toUpperCase() || S.panes[target].fredId || "" });
@@ -418,7 +419,7 @@ function renderPane(i) {
     const ai = $("#askIn");  // the AI panel follows the page (unless you are typing)
     if (S.sideTab === "ask" && ai && !ai.value && S.askSec !== (usesSec ? p.sec : "")) renderSide();
   }
-  const R = { OV: renderOV, TRACK: renderTrack, SECTOR: renderSector, KIT: renderKit, TWFX: renderTWFX, MACRO: renderMacro, TWMACRO: renderTWMacro, LEDGER: renderLedger, EVENTS: renderEvents, FOCUS: renderFocus, SC: renderSC, HOLD: renderHold, GP: renderGP, GIP: renderGP, DES: renderDES, N: renderN, FA: renderFA, ETF: renderETF, W: renderW, HELP: renderHelp,
+  const R = { OV: renderOV, TRACK: renderTrack, SECTOR: renderSector, KIT: renderKit, TIME: renderTime, TWFX: renderTWFX, MACRO: renderMacro, TWMACRO: renderTWMacro, LEDGER: renderLedger, EVENTS: renderEvents, FOCUS: renderFocus, SC: renderSC, HOLD: renderHold, GP: renderGP, GIP: renderGP, DES: renderDES, N: renderN, FA: renderFA, ETF: renderETF, W: renderW, HELP: renderHelp,
               ETFM: renderETFMon, FUNDS: renderFundSearch, FUNDD: renderFund, WORLD: renderWorld, LAYA: renderLaya, LAB: renderLab, DATA: renderData };
   if (R[p.fn]) R[p.fn](i, body, p);
   else if (MON_FNS.includes(p.fn)) renderMon(i, body, p);
@@ -426,7 +427,7 @@ function renderPane(i) {
   if (usesSec) loadName(i, p.sec);
 }
 
-function fnLabel(f) { return { OV: "總覽", GP: "價格走勢", GIP: "盤中走勢", DES: "公司概況", N: "新聞", FA: "財務報表", ETF: "ETF 資料", LAYA: "Laya 交易判斷", KIT: "分析工具箱" }[f] || f; }
+function fnLabel(f) { return { OV: "總覽", GP: "價格走勢", GIP: "盤中走勢", DES: "公司概況", N: "新聞", FA: "財務報表", ETF: "ETF 資料", LAYA: "Laya 交易判斷", KIT: "分析工具箱", TIME: "時光機" }[f] || f; }
 
 async function loadName(i, sec) {
   try {
@@ -434,7 +435,7 @@ async function loadName(i, sec) {
     const el = paneEl(i); if (!el || S.panes[i].sec !== sec || !PANE_FNS.includes(S.panes[i].fn)) return;
     if (q && q.name) { NAMES[sec] = q.name; $(".pane-sec", el).textContent = showName(sec); }
     if (q && q.kind) KIND[sec] = q.kind;
-    if (q && q.last != null) $(".pane-name", el).innerHTML = S.clean
+    if (q && q.last != null && S.panes[i].fn !== "TIME") $(".pane-name", el).innerHTML = S.clean
       ? `<span class="pn-px">${nf(q.last, pxd(q.last))}</span> <span class="${cls(q.pct)}">${q.chg > 0 ? "+" : ""}${nf(q.chg, pxd(q.last))}（${pct(q.pct)}）</span>`
       : `${fnLabel(S.panes[i].fn)} · <span class="${cls(q.pct)}">${nf(q.last, pxd(q.last))} ${pct(q.pct)}</span>`;
   } catch (e) {}
@@ -890,7 +891,7 @@ const cardRow = (it, note) => h("div", { class: "five-item" }, h("details", { cl
   h("p", {}, h("b", {}, "這是什麼："), it.what), it.pitfall ? h("p", {}, h("b", {}, "容易誤會："), it.pitfall) : null), aiNote(note));
 /* 「請 AI 用白話解釋」按鈕：kind＝five／ema／beta；寫完重新讀一次卡片 */
 function cardAsk(kind, d, card, draw) {
-  const q = d.periods ? { s: d.symbol, n: d.periods.join(",") } : { s: d.symbol };
+  const q = d.q ? d.q : d.periods ? { s: d.symbol, n: d.periods.join(",") } : { s: d.symbol };
   const err = h("span", { class: "five-err", role: "status" });
   const btn = h("button", { class: "btn ghost", type: "button" }, d.ai ? "重新解釋" : "請 AI 用白話解釋");
   btn.addEventListener("click", async () => {
@@ -3966,6 +3967,146 @@ async function macroChart(i, box, id, p) {
   });
 }
 
+/* ---------- 產業輪動圖：四象限＋近四週軌跡 */
+const ROT_CLS = { lead: "up", impr: "acc", weak: "mid", lag: "down" };
+function rotSvg(d, sel) {
+  const small = innerWidth <= 820, W = small ? 400 : 720, H = small ? 430 : 460, m = 34, ax = (f) => Math.max(1, ...d.rows.flatMap((r) => r.trail.map((t) => Math.abs(t[f])))) * 1.18;
+  const mx = ax(0), my = ax(1), X = (v) => m + (v / mx + 1) / 2 * (W - 2 * m), Y = (v) => H - m - (v / my + 1) / 2 * (H - 2 * m);
+  const q = d.quads, o = [];
+  o.push(`<rect x="${X(0)}" y="${m}" width="${W - m - X(0)}" height="${Y(0) - m}" class="rq lead"/><rect x="${m}" y="${m}" width="${X(0) - m}" height="${Y(0) - m}" class="rq impr"/>`,
+    `<rect x="${X(0)}" y="${Y(0)}" width="${W - m - X(0)}" height="${H - m - Y(0)}" class="rq weak"/><rect x="${m}" y="${Y(0)}" width="${X(0) - m}" height="${H - m - Y(0)}" class="rq lag"/>`,
+    `<path class="rax" d="M${m} ${Y(0)}H${W - m}M${X(0)} ${m}V${H - m}"/>`,
+    `<text class="rql" x="${W - m - 10}" y="${m + 22}" text-anchor="end">${esc(q.lead.name)}</text><text class="rql" x="${m + 10}" y="${m + 22}">${esc(q.impr.name)}</text>`,
+    `<text class="rql" x="${W - m - 10}" y="${H - m - 10}" text-anchor="end">${esc(q.weak.name)}</text><text class="rql" x="${m + 10}" y="${H - m - 10}">${esc(q.lag.name)}</text>`,
+    `<text class="ral" x="${W / 2}" y="${H - 10}" text-anchor="middle">← 比大盤弱　　近 3 個月　　比大盤強 →</text><text class="ral" x="14" y="${H / 2}" text-anchor="middle" transform="rotate(-90 14 ${H / 2})">← 慢下來　最近　加速 →</text>`);
+  // 名稱避免重疊：由上往下放，太近就往下挪
+  const lab = d.rows.map((r) => ({ r, x: X(r.x), y: Y(r.y) })).sort((a, b) => a.y - b.y);
+  const put = [];
+  for (const l of lab) { l.ty = l.y + 4; for (const p of put) if (Math.abs(p.x - l.x) < 78 && l.ty - p.ty < 15) l.ty = p.ty + 15; put.push(l); }
+  for (const { r, x, y, ty } of lab) {
+    const end = x > W - (small ? 80 : 120);
+    o.push(`<g class="rs ${ROT_CLS[r.quad]}${sel ? (sel === r.name ? " sel" : " dim") : ""}" data-n="${esc(r.name)}"><polyline points="${r.trail.map((t) => `${X(t[0]).toFixed(1)},${Y(t[1]).toFixed(1)}`).join(" ")}"/>`,
+      ...r.trail.slice(0, -1).map((t, k) => `<circle cx="${X(t[0]).toFixed(1)}" cy="${Y(t[1]).toFixed(1)}" r="${1.5 + k * .4}" class="tr"/>`),
+      `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6"/><text x="${(end ? x - 10 : x + 10).toFixed(1)}" y="${ty.toFixed(1)}"${end ? ' text-anchor="end"' : ""}>${esc(r.name)}</text></g>`);
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" class="${small ? "small" : ""}" role="img" aria-label="產業輪動圖：${esc(d.rows.map((r) => r.name + r.label).join("、"))}">${o.join("")}</svg>`;
+}
+function drawRot(card, d, sel = "") {
+  const n = (d.ai && d.ai.notes) || {}, sg = (v) => (v == null ? "—" : pct(v, 1));
+  const pick = (name) => drawRot(card, d, sel === name ? "" : name);
+  const box = h("div", { class: "rot-box" }); box.innerHTML = rotSvg(d, sel);
+  box.addEventListener("click", (e) => { const g = e.target.closest("g[data-n]"); if (g) pick(g.dataset.n); });
+  const tb = h("tbody", {}, ...d.rows.map((r) => h("tr", { class: "click" + (sel === r.name ? " on" : ""), onclick: () => pick(r.name) },
+    h("td", {}, h("b", {}, r.name), r.symbol ? h("button", { class: "mini", title: `看 ${r.symbol} 走勢`, onclick: (e) => { e.stopPropagation(); quickOpen(r.symbol); } }, r.symbol) : h("span", { class: "muted" }, `　${r.members} 檔`)),
+    h("td", {}, h("span", { class: "rot-q " + ROT_CLS[r.quad] }, r.label), r.from ? h("span", { class: "muted" }, `　原本${r.from}`) : null),
+    h("td", { class: cls(r.x) }, sg(r.x)), h("td", { class: cls(r.m1) }, sg(r.m1)), h("td", {}, r.heat == null ? "—" : pct(r.heat, 0)))));
+  const rec = d.record;
+  card.replaceChildren(...[
+    h("div", { class: "five-hd" }, h("h4", {}, `${d.market === "tw" ? "台股" : "美股"}產業輪動`), h("span", { class: "muted" }, `和${d.bench}比`), h("span", { class: "grow" }), ...cardAsk("rotation", d, card, drawRot)),
+    aiNote(n.summary), box,
+    h("p", { class: "muted" }, "大圓點是現在。點一個產業，看它過去 4 週怎麼走到這裡。"),
+    h("div", { class: "rot-legend" }, ...Object.entries(d.quads).map(([k, q]) => h("div", {}, h("span", { class: "rot-q " + ROT_CLS[k] }, q.name), " ", q.note, aiNote(n[k])))),
+    n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai),
+    h("div", { class: "hold-scroll" }, h("table", { class: "five-tb rot-tb" }, h("thead", {}, h("tr", {}, h("th", {}, "產業"), h("th", {}, "位置"), h("th", { title: "近 3 個月比大盤多漲幾 %" }, "3 個月 vs 大盤"), h("th", {}, "1 個月 vs 大盤"),
+      h("th", { title: "近 5 天占全部產業成交金額的比重，和之前 60 天比" }, "成交熱度"))), tb)),
+    rec ? h("div", { class: "five-bt" }, h("h5", {}, "這張圖以前能預測嗎？"), h("p", { class: "muted" }, `${rec.since} 以來每 20 個交易日看一次（${rec.n} 次），之後 20 個交易日和同一天其他產業的平均比：`),
+      h("table", { class: "five-tb" }, h("thead", {}, h("tr", {}, h("th", {}, "當時位置"), h("th", {}, "平均多漲"), h("th", {}, "結論"))),
+        h("tbody", {}, ...Object.entries(rec.rows).map(([k, r]) => h("tr", {}, h("td", {}, d.quads[k].name), h("td", {}, r.mean == null ? "—" : pct(r.mean, 2)), h("td", { class: "muted" }, r.note))))),
+      h("p", { class: "five-vd" }, rec.text)) : null,
+    h("p", { class: "five-ft" }, `資料到 ${d.as_of}。${d.market === "tw" ? "台股每個產業用目前市值前 5 大個股代表，現在的大公司過去通常漲得好，所以歷史表現會偏樂觀。" : "美股用 11 檔 SPDR 類股 ETF 代表。"}成交熱度變高只代表交易變多，可能是搶買，也可能是急賣。不是買賣建議。`)].filter(Boolean));
+}
+
+/* ---------- 時光機：回到過去某天，猜完再揭曉（未來的走勢由伺服器扣住，按下才拿得到） */
+const tmScore = () => { try { const v = JSON.parse(localStorage.getItem("ft.tm") || "null"); if (v && v.n >= 0) return v; } catch (e) {} return { n: 0, hit: 0, up: 0 }; };
+async function renderTime(i, body, p) {
+  body.classList.add("chart", "with-five", "tm");
+  const st = S.panes[i], hz = p.tmH || 60, sp = p.tmX || 8;
+  const date = h("input", { type: "date", value: p.tmD || "", "aria-label": "回到哪一天" });
+  const go = (d) => setPane(i, { tmD: d, tmDone: null });
+  date.addEventListener("change", () => date.value && go(date.value));
+  const score = h("span", { class: "legend tm-score" });
+  const paintScore = () => {
+    const v = tmScore();
+    score.textContent = v.n ? `猜了 ${v.n} 次，對 ${v.hit} 次；每次都猜漲會對 ${v.up} 次${v.n < 20 ? "（滿 20 次再看比較準）" : ""}` : "";
+  };
+  paintScore();
+  const bar = h("div", { class: "ranges" }, date, h("button", { onclick: () => go("") }, "🎲 換一天"),
+    ...[20, 60, 120].map((n) => h("button", { class: n === hz ? "on" : "", title: `猜之後 ${n} 個交易日`, onclick: () => { if (S.panes[i].tmDone) return setPane(i, { tmH: n }); S.panes[i].tmH = n; renderPane(i); } }, `${n} 天後`)),
+    h("span", { class: "grow" }), score, h("button", { title: "成績歸零", onclick: () => { try { localStorage.removeItem("ft.tm"); } catch (e) {} paintScore(); } }, "歸零"));
+  const box = h("div", { class: "chart-box kc-box" }, h("div", { class: "loading" }, "回到過去…"));
+  const panel = h("section", { class: "five plain", "aria-label": "時光機" });
+  body.append(bar, box, panel);
+  let d;
+  try { d = await api(`/api/time/before?s=${encodeURIComponent(p.sec)}&d=${p.tmD || ""}`); } catch (e) { if (box.isConnected) box.innerHTML = `<div class="errbox">${esc(e.message)}</div>`; return; }
+  if (!box.isConnected) return;
+  S.panes[i].tmD = d.date; date.value = d.date; date.min = d.first; date.max = d.last;
+  const N = d.horizons.includes(hz) ? hz : d.horizons[d.horizons.length - 1];
+  box.innerHTML = "";
+  const kc = kcCreate(i, box, d.bars, { sec: p.sec, interval: "1d", intraday: false, noDraw: true });
+  kcExtend(kc, Infinity, -Infinity, N);
+  const facts = Object.entries(d.chg).filter(([, v]) => v != null);
+  const newsBox = h("div", { class: "tm-news" }, h("p", { class: "muted" }, "找當時的新聞…"));
+  const guess = h("div", { class: "tm-guess" });
+  const out = h("div");
+  panel.append(h("div", { class: "five-hd" }, h("h4", {}, `現在是 ${d.date}`), h("b", { class: "beta-v" }, nf(d.price, pxd(d.price))), h("span", { class: "muted" }, "你只看得到這天以前的事")),
+    h("p", { class: "tm-facts" }, ...facts.map(([k, v]) => h("span", {}, `近 ${k} `, h("b", { class: cls(v) }, pct(v, 1)))), h("span", {}, `離一年高點 ${pct(d.from_high, 1)}`), h("span", {}, `離一年低點 ${pct(d.from_low, 1)}`)),
+    guess, out,
+    h("div", { class: "five-bt" }, h("h5", {}, `當時的五指標：${d.summary.text}`), h("div", { class: "five-list" }, ...d.items.map((it) => h("p", { class: "tm-it" }, h("b", {}, it.name), h("span", { class: "five-d " + fiveCls(it.dir) }, it.label), h("span", {}, it.text))))),
+    h("div", { class: "five-bt" }, h("h5", {}, "那一週的新聞"), newsBox),
+    d.events.length ? h("div", { class: "five-bt" }, h("h5", {}, "前兩個月的市場大事"), ...d.events.map((e) => h("p", {}, h("span", { class: "muted" }, e.date + "　"), e.title))) : null,
+    h("p", { class: "five-ft" }, "價格是當時的實際價格。新聞和大事都只取這天以前的，但新聞搜尋不一定完整。這是練習，不是買賣建議。"));
+  api(`/api/time/news?s=${encodeURIComponent(p.sec)}&d=${d.date}`).then((ns) => newsBox.replaceChildren(...(ns.length ? ns.map((x) => h("p", {}, h("span", { class: "muted" }, x.date + "　"),
+    /^https?:/.test(x.link || "") ? h("a", { href: x.link, target: "_blank", rel: "noopener noreferrer" }, x.title) : x.title)) : [h("p", { class: "muted" }, "找不到當時的新聞。")])))
+    .catch(() => newsBox.replaceChildren(h("p", { class: "muted" }, "新聞讀取失敗。")));
+
+  const result = (r) => {
+    const card = h("div", { class: "tm-res" });
+    const draw = (c, a) => {
+      const m = (a.ai && a.ai.notes) || {};
+      c.replaceChildren(...[
+        h("div", { class: "five-hd" }, h("h4", {}, `${a.h} 個交易日後：`), h("b", { class: "beta-v " + cls(a.move) }, pct(a.move, 1)), h("span", { class: "muted" }, `${a.end}　${nf(a.end_price, pxd(a.end_price))}`), h("span", { class: "grow" }), ...cardAsk("time", a, c, draw)),
+        h("p", {}, `中間最高 ${pct(a.high, 1)}，最低 ${pct(a.low, 1)}。這檔平常任選一天，${a.h} 天後上漲的比例是 ${Math.round(a.up_rate * 100)}%。`),
+        aiNote(m.summary),
+        h("h5", {}, "如果隔天開盤買了，怎麼賣差多少？"),
+        h("div", { class: "ranges tm-stops" }, h("span", { class: "legend" }, "停損設"), ...[5, 8, 10, 15].map((x) => h("button", { class: x === a.pct ? "on" : "", onclick: async () => { S.panes[i].tmX = x; try { draw(c, await load(x)); } catch (e) { flash(e.message); } } }, x + "%"))),
+        h("div", { class: "hold-scroll" }, h("table", { class: "five-tb tm-tb" }, h("thead", {}, h("tr", {}, h("th", {}, "做法"), h("th", {}, "這次"), h("th", {}, "中間最慘"), h("th", {}, "賣出日"), h("th", { title: `把過去 ${a.n_days} 天都當作買進日` }, "所有日子平均"), h("th", { title: "運氣最差的 5% 時候" }, "運氣最差時"))),
+          h("tbody", {}, ...a.rules.map((x) => h("tr", {}, h("td", {}, h("b", {}, x.name)), h("td", { class: cls(x.ret) }, pct(x.ret, 1)), h("td", {}, pct(x.worst, 1)), h("td", { class: "muted" }, x.early ? x.exit : "抱到最後"), h("td", { class: cls(x.all_mean) }, pct(x.all_mean, 1)), h("td", {}, pct(x.all_p5, 1))))))),
+        aiNote(m.rules), h("p", { class: "five-vd" }, a.lesson), aiNote(m.all), m.remind ? aiNote("這次記住：" + m.remind) : null, aiFoot(a.ai),
+        h("p", { class: "five-ft" }, "收盤價碰到條件，隔天開盤賣出；不含手續費和稅。固定停損＝比買進價跌這麼多就賣；移動停損＝從買進後的最高收盤價跌這麼多就賣。「這次」只是一個例子，要看「所有日子平均」。")].filter(Boolean));
+    };
+    draw(card, r);
+    out.replaceChildren(card);
+  };
+  const load = (x) => api(`/api/time?${new URLSearchParams({ s: d.symbol, n: `${d.date},${N},${x}` })}`);
+  const mark = () => kc.kc.createOverlay({ name: "verticalStraightLine", lock: true, groupId: "tm", points: [{ timestamp: kcTs(d.date), value: d.price }] });
+  const reveal = async (g, fast) => {
+    guess.replaceChildren(h("p", { class: "muted" }, "揭曉中…"));
+    let r;
+    try { r = await load(sp); } catch (e) { ask(); return flash(e.message); }
+    if (!box.isConnected) return;
+    const up = r.move > 0;
+    if (g && !fast) { const v = tmScore(); v.n++; v.hit += (g === "up") === up ? 1 : 0; v.up += up ? 1 : 0; try { localStorage.setItem("ft.tm", JSON.stringify(v)); } catch (e) {} }
+    S.panes[i].tmDone = { d: d.date, g };
+    mark();
+    const add = () => { kc.push(r.bars[k++]); kc.extra.right = Math.max(0, N - k); };
+    let k = 0;
+    const done = () => {
+      if (S.paneTimers && S.paneTimers[i]) { clearInterval(S.paneTimers[i]); S.paneTimers[i] = null; }
+      while (k < r.bars.length) add();
+      kc.fit(); paintScore();
+      guess.replaceChildren(h("p", { class: "five-vd" }, !g ? "這次沒有猜。" : (g === "up") === up ? "猜對了！" : "這次沒猜對。", h("span", { class: "muted" }, g ? `　你猜${g === "up" ? "漲" : "跌"}，結果${up ? "漲" : "跌"}。` : "")), h("button", { class: "btn", onclick: () => go("") }, "再來一天"));
+      result(r);
+    };
+    if (fast || matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
+    guess.replaceChildren(h("p", { class: "muted" }, "時間往前走…"), h("button", { class: "btn ghost", onclick: done }, "直接看結果"));
+    bar.scrollIntoView({ block: "start" });   // 猜的按鈕在圖下面，捲回去才看得到走勢
+    S.paneTimers = S.paneTimers || {};
+    S.paneTimers[i] = setInterval(() => { if (k < r.bars.length) { add(); kc.fit(); } else done(); }, Math.max(35, 5000 / N));
+  };
+  const ask = () => guess.replaceChildren(h("p", {}, h("b", {}, `你覺得 ${N} 個交易日後會漲還是跌？`)), h("button", { class: "btn", onclick: () => reveal("up") }, "會漲"), h("button", { class: "btn", onclick: () => reveal("down") }, "會跌"), h("button", { class: "btn ghost", onclick: () => reveal(null) }, "看不出來，直接揭曉"));
+  if (p.tmDone && p.tmDone.d === d.date) reveal(p.tmDone.g, true); else ask();
+}
+
 /* ---------- 產業分布：圓餅圖（市值占比）＋各產業成分股 */
 function donutSvg(items, size = 220, sel = "") {
   const r = size / 2, r0 = r * 0.58, tot = items.reduce((a, x) => a + x.weight, 0) || 1;
@@ -3990,11 +4131,18 @@ async function renderSector(i, body, p) {
   body.innerHTML = "";
   const bar = h("div", { class: "ranges" },
     ...[["us", "🇺🇸 美股"], ["tw", "🇹🇼 台股"]].map(([k, l]) => h("button", { class: mkt === k ? "on" : "", onclick: () => setPane(i, { secMkt: k, secSel: "" }) }, l)),
+    h("span", { class: "sec-view" }, ...[["", "市值占比"], ["rot", "輪動圖"]].map(([k, l]) => h("button", { class: (p.secView || "") === k ? "on" : "", onclick: () => setPane(i, { secView: k }) }, l))),
     h("span", { class: "legend sec-src" }), h("span", { class: "grow" }),
     h("button", { onclick: () => setPane(i, { fn: mkt === "tw" ? "TW" : "MAG7" }) }, mkt === "tw" ? "台股焦點 ▸" : "美股科技 ▸"),
     h("button", { onclick: () => { setFocus(i); askSend(`根據目前${mkt === "tw" ? "台股" : "美股"}各產業的市值占比與今日漲跌，說明市場結構（哪些產業權重最大、集中度如何）、今天資金流向哪些產業，以及對投資組合配置的意涵。`); } }, "問 AI 產業 ▸"));
-  const holder = h("div", {}, h("div", { class: "loading" }, `計算${mkt === "tw" ? "台股" : "美股"}各產業市值`));
+  const holder = h("div", {}, h("div", { class: "loading" }, `計算${mkt === "tw" ? "台股" : "美股"}各產業${p.secView === "rot" ? "輪動" : "市值"}`));
   body.append(bar, holder);
+  if (p.secView === "rot") {
+    $(".pane-sec", paneEl(i)).textContent = "產業輪動";
+    try { const r = await api(`/api/rotation?s=${mkt}`); if (holder.isConnected) { const c = h("section", { class: "five plain rot" }); holder.replaceChildren(c); drawRot(c, r); } }
+    catch (e) { holder.innerHTML = `<div class="errbox">${esc(e.message)}</div>`; }
+    return;
+  }
   let d;
   try { d = await api(`/api/sectors?market=${mkt}&top=40`); } catch (e) { holder.innerHTML = `<div class="errbox">${esc(e.message)}</div>`; return; }
   if (S.panes[i].fn !== "SECTOR" || (S.panes[i].secMkt || "us") !== mkt) return;
@@ -4328,7 +4476,7 @@ function setLayout(v) {
 }
 
 const NAV = [
-  ["市場", [["FOCUS", "今日焦點"], ["W", "自選清單"], ["TW", "台股"], ["MAG7", "美股科技"], ["WEI", "全球指數"], ["ETF", "台股 ETF"], ["FUND", "基金"], ["SECTOR", "產業分布"]]],
+  ["市場", [["FOCUS", "今日焦點"], ["W", "自選清單"], ["TW", "台股"], ["MAG7", "美股科技"], ["WEI", "全球指數"], ["ETF", "台股 ETF"], ["FUND", "基金"], ["SECTOR", "產業分布"], ["ROT", "產業輪動"]]],
   ["總經", [["TWMACRO", "台灣總經"], ["MACRO", "美國總經"], ["TWFX", "台幣匯率"], ["FX", "外匯"], ["RATES", "利率"], ["CMDTY", "商品"], ["CRYPTO", "加密貨幣"]]],
   ["事件", [["EVENTS", "重大事件"], ["SC", "供應鏈"], ["WORLD", "世界事件"]]],
   ["我的", [["HOLD", "持股"], ["DCA", "定期定額"], ["LEDGER", "分析紀錄"]]],
@@ -4397,7 +4545,7 @@ function buildNav() {
 
 function navActive() {
   const p = S.panes[0] || {};
-  const fn = PANE_FNS.includes(p.fn) || p.fn === "FUNDD" ? "" : p.fn;
+  const fn = PANE_FNS.includes(p.fn) || p.fn === "FUNDD" ? "" : p.fn === "SECTOR" && p.secView === "rot" ? "ROT" : p.fn;
   $$("#nav .nav-it[data-fn]").forEach((b) => b.classList.toggle("on", b.dataset.fn === fn));
   $$("#navWatch .nav-it").forEach((b) => b.classList.toggle("on", b.dataset.sym === p.sec && PANE_FNS.includes(p.fn)));
 }

@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import beta, brief, context, dca, edgar, ema, toolkit, events, five, kd, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world
+from ft_common import beta, brief, context, dca, edgar, ema, toolkit, events, five, kd, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -1005,14 +1005,14 @@ CARD_DIR = DATA / "five"
 
 def _card_file(kind: str, r: dict) -> Path:
     import hashlib
-    k = r["symbol"] if kind == "five" else f"{kind}:{r['symbol']}:{r.get('periods') or ''}"
+    k = r["symbol"] if kind == "five" else f"{kind}:{r['symbol']}:{r.get('periods') or (r.get('q') or {}).get('n') or ''}"
     return CARD_DIR / (hashlib.sha256(k.encode()).hexdigest()[:24] + ".json")
 
 
 def _card_read(kind: str, s: str, n: str | None = None) -> dict:
-    sym = context.resolve(s) or s.upper()
+    sym = s if kind == "rotation" else context.resolve(s) or s.upper()
     try:
-        return ema.read(sym, n) if kind == "ema" else {"five": five, "beta": beta, "kd": kd}[kind].read(sym)
+        return ema.read(sym, n) if kind == "ema" else timemachine.read(sym, n) if kind == "time" else {"five": five, "beta": beta, "kd": kd, "rotation": rotation}[kind].read(sym)
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
     except Exception as e:  # noqa: BLE001
@@ -1025,7 +1025,7 @@ def _card(kind: str, s: str, n: str | None = None) -> dict:
     try:
         ai = json.loads(_card_file(kind, r).read_text())
         if ai.get("as_of") == r["as_of"]:
-            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key, "kd": kd.key}[kind](r)
+            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key, "kd": kd.key, "rotation": rotation.key, "time": timemachine.key}[kind](r)
             r["ai"] = {**ai, "stale": ai.get("key") != key}
     except (OSError, ValueError):
         pass
@@ -1040,7 +1040,7 @@ async def _card_ai(kind: str, req: Request) -> dict:
     r = await run_in_threadpool(_card_read, kind, str(b.get("s") or ""), str(b.get("n") or "") or None)
     llm = ollama.resolve(llm_block(load_settings()), "ask")
     try:
-        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta, "kd": kd}[kind].explain, r, llm)
+        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta, "kd": kd, "rotation": rotation, "time": timemachine}[kind].explain, r, llm)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except Exception as e:  # noqa: BLE001
@@ -1079,6 +1079,49 @@ def api_kd(s: str):
 @app.post("/api/kd/ai")
 async def api_kd_ai(req: Request):
     return await _card_ai("kd", req)
+
+
+@app.get("/api/rotation")
+def api_rotation(s: str = "us"):
+    """產業輪動圖：各產業相對大盤的強弱、最近有沒有變強、近四週軌跡，以及各象限以前的表現。"""
+    return _card("rotation", s)
+
+
+@app.post("/api/rotation/ai")
+async def api_rotation_ai(req: Request):
+    return await _card_ai("rotation", req)
+
+
+@app.get("/api/time/before")
+def api_time_before(s: str, d: str = ""):
+    """時光機：那天以前的資料（d 空白＝隨機一天）。絕不回傳之後的走勢。"""
+    try:
+        return timemachine.before(context.resolve(s) or s.upper(), d or None)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    except Exception as e:  # noqa: BLE001
+        _err(e)
+
+
+@app.get("/api/time/news")
+def api_time_news(s: str, d: str):
+    try:
+        return timemachine.news(context.resolve(s) or s.upper(), d)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    except Exception as e:  # noqa: BLE001
+        _err(e)
+
+
+@app.get("/api/time")
+def api_time(s: str, n: str):
+    """時光機揭曉：n＝日期,天數,停損%（例如 2024-05-03,60,8）。"""
+    return _card("time", s, n)
+
+
+@app.post("/api/time/ai")
+async def api_time_ai(req: Request):
+    return await _card_ai("time", req)
 
 
 @app.get("/api/ema")

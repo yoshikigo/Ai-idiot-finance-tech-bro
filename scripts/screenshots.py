@@ -114,6 +114,14 @@ async def main(only):
             await pg.locator(".five[aria-label='K 值說明']").evaluate("e => e.scrollIntoView()")
             await pg.wait_for_timeout(500)
             await shot(pg, "26-kd")
+        if want("27-time"):
+            await pg.evaluate("setPane(0, { fn: 'TIME', sec: '2330.TW', tmD: '2024-08-05', tmDone: { d: '2024-08-05', g: null } })")
+            await pg.wait_for_selector(".tm-res .btn")
+            await pg.wait_for_timeout(1500)
+            await shot(pg, "27-time")
+        if want("28-rotation"):
+            await cmd(pg, "輪動 美股", 5000)
+            await shot(pg, "28-rotation")
         if want("23-five"):
             await cmd(pg, "2330 走勢", 4000)
             await pg.locator(".five[aria-label='五指標判讀'] .btn").click()
