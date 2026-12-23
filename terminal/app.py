@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import beta, brief, context, dca, edgar, ema, toolkit, events, five, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world
+from ft_common import beta, brief, context, dca, edgar, ema, toolkit, events, five, kd, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -999,7 +999,7 @@ def api_kit(kind: str, s: str = "", expiry: str = "", market_: str = Query("all"
         _err(e)
 
 
-# ------------------------------------------------------------------ 新手說明卡：五指標、EMA 現象、Beta（規則計算；AI 只寫註解）
+# ------------------------------------------------------------------ 新手說明卡：五指標、EMA 現象、Beta、K 值（規則計算；AI 只寫註解）
 CARD_DIR = DATA / "five"
 
 
@@ -1012,7 +1012,7 @@ def _card_file(kind: str, r: dict) -> Path:
 def _card_read(kind: str, s: str, n: str | None = None) -> dict:
     sym = context.resolve(s) or s.upper()
     try:
-        return ema.read(sym, n) if kind == "ema" else {"five": five, "beta": beta}[kind].read(sym)
+        return ema.read(sym, n) if kind == "ema" else {"five": five, "beta": beta, "kd": kd}[kind].read(sym)
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
     except Exception as e:  # noqa: BLE001
@@ -1025,7 +1025,7 @@ def _card(kind: str, s: str, n: str | None = None) -> dict:
     try:
         ai = json.loads(_card_file(kind, r).read_text())
         if ai.get("as_of") == r["as_of"]:
-            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key}[kind](r)
+            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key, "kd": kd.key}[kind](r)
             r["ai"] = {**ai, "stale": ai.get("key") != key}
     except (OSError, ValueError):
         pass
@@ -1040,7 +1040,7 @@ async def _card_ai(kind: str, req: Request) -> dict:
     r = await run_in_threadpool(_card_read, kind, str(b.get("s") or ""), str(b.get("n") or "") or None)
     llm = ollama.resolve(llm_block(load_settings()), "ask")
     try:
-        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta}[kind].explain, r, llm)
+        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta, "kd": kd}[kind].explain, r, llm)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except Exception as e:  # noqa: BLE001
@@ -1069,6 +1069,16 @@ def api_beta(s: str):
 @app.post("/api/beta/ai")
 async def api_beta_ai(req: Request):
     return await _card_ai("beta", req)
+
+
+@app.get("/api/kd")
+def api_kd(s: str):
+    return _card("kd", s)
+
+
+@app.post("/api/kd/ai")
+async def api_kd_ai(req: Request):
+    return await _card_ai("kd", req)
 
 
 @app.get("/api/ema")

@@ -109,11 +109,16 @@ async def main(only):
             await pg.wait_for_timeout(2500)
             await shot(pg, "25-ema")
             await pg.evaluate("localStorage.removeItem('ft.kInd'); localStorage.removeItem('ft.kEma')")
+        if want("26-kd"):
+            await cmd(pg, "0050 走勢", 4000)
+            await pg.locator(".five[aria-label='K 值說明']").evaluate("e => e.scrollIntoView()")
+            await pg.wait_for_timeout(500)
+            await shot(pg, "26-kd")
         if want("23-five"):
             await cmd(pg, "2330 走勢", 4000)
-            await pg.locator(".five .btn").click()
+            await pg.locator(".five[aria-label='五指標判讀'] .btn").click()
             await pg.wait_for_timeout(2500)
-            await pg.locator(".five").evaluate("e => e.scrollIntoView()")
+            await pg.locator(".five[aria-label='五指標判讀']").evaluate("e => e.scrollIntoView()")
             await pg.wait_for_timeout(500)
             await shot(pg, "23-five")
         if want("13-dca"):

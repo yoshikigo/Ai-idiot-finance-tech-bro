@@ -1372,3 +1372,17 @@ body.clean .kc-er button { border: 0; background: var(--fill); }
 .beta-tb { max-width: none; } .beta-tb td { vertical-align: top; } .beta-tb td .muted { font-size: 12px; }
 .with-five .ema-slot:empty { display: none; }
 @media (max-width: 820px) { .five.plain .five-row summary { grid-template-columns: 1fr auto 14px; } .kc-er button { min-height: 36px; min-width: 42px; } }
+
+/* K 值分區 */
+.five.plain .five-n { white-space: nowrap; }
+.five.plain[aria-label="K 值說明"] .five-row summary { grid-template-columns: 116px 1fr auto 14px; }
+.kd-bar { position: relative; margin: 8px 0 12px; padding-top: 30px; }
+.kd-pin { position: absolute; top: 0; height: 30px; width: 2px; margin-left: -1px; background: var(--accent, #0a84ff); z-index: 1; }
+.kd-pin b { position: absolute; top: 0; left: 50%; transform: translateX(-50%); padding: 1px 9px; border-radius: 999px; background: var(--accent-fill, #0974df); color: #fff; font-size: 13px; white-space: nowrap; }
+.kd-zs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; border-radius: 10px; overflow: hidden; }
+.kd-zs div { padding: 8px 2px; text-align: center; background: var(--fill, #1c2127); color: var(--muted); font-size: 13px; }
+.kd-zs .on { background: var(--hl, #1d2a3a); color: var(--text); font-weight: 600; }
+.kd-ax { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; line-height: 20px; }
+.kd-tb { max-width: 680px; } .kd-tb tr.on { background: var(--hl, #1d2a3a); }
+@media (max-width: 820px) { .five.plain[aria-label="K 值說明"] .five-row summary { grid-template-columns: 1fr auto 14px; } .kd-zs div { font-size: 12px; } }
+@media (max-width: 820px) { .kd-tb :is(th, td) { white-space: nowrap; padding: 6px 2px; } .kd-tb td.muted { white-space: normal; } }

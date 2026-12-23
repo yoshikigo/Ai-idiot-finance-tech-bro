@@ -952,6 +952,33 @@ function refreshEma(i) {
   if (on) $(".pane-body", el).classList.add("with-five");
 }
 
+/* ---------- K 值說明卡：在哪一區、以前各區之後怎樣、等 K 值掉下來再買有沒有比較好 */
+const kdOn = (p) => (p.kd == null ? !!S.clean : !!p.kd);
+function kdCard(sec) {
+  const card = h("section", { class: "five plain", "aria-label": "K 值說明" }, h("div", { class: "loading" }, "計算 K 值"));
+  api(`/api/kd?s=${encodeURIComponent(sec)}`).then((d) => drawKd(card, d)).catch((e) => { card.innerHTML = `<div class="hint">K 值說明：${esc(e.message)}</div>`; });
+  return card;
+}
+function drawKd(card, d) {
+  const n = (d.ai && d.ai.notes) || {}, sg = (v) => (v > 0 ? "+" : "") + v.toFixed(1) + "%";
+  const bar = h("div", { class: "kd-bar", role: "img", "aria-label": `K 值 ${d.k.toFixed(1)}，在${d.label}` },
+    h("div", { class: "kd-pin", style: `left:${d.k}%` }, h("b", {}, `K ${d.k.toFixed(1)}`)),
+    h("div", { class: "kd-zs" }, ...d.zones.map((z, q) => h("div", { class: q === d.zone ? "on" : "" }, h("span", {}, z.name)))),
+    h("div", { class: "kd-ax" }, ...[0, 20, 40, 60, 80, 100].map((v) => h("span", {}, v))));
+  card.replaceChildren(...[
+    h("div", { class: "five-hd" }, h("h4", {}, "K 值在哪一區"), h("span", { class: "five-d" }, d.label), h("span", { class: "muted" }, `K ${d.k.toFixed(1)}　D ${d.d.toFixed(1)}`), h("span", { class: "grow" }), ...cardAsk("kd", d, card, drawKd)),
+    bar, aiNote(n.summary),
+    h("div", { class: "five-list" }, ...d.items.map((it) => cardRow(it, n[it.key]))),
+    n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai),
+    d.history.length ? h("div", { class: "five-bt" }, h("h5", {}, "以前在每一區，後來怎麼了？"), h("p", { class: "muted" }, `${d.since} 以來，之後 ${d.horizon} 個交易日（約 1 個月）：`),
+      h("table", { class: "five-tb kd-tb" }, h("thead", {}, h("tr", {}, h("th", {}, "K 值"), h("th", {}, "上漲比例"), h("th", {}, "漲跌中位數"), h("th", {}, "和平常比"))),
+        h("tbody", {}, ...d.history.map((r) => h("tr", { class: r.now ? "on" : "" }, h("td", {}, h("b", {}, r.name), ` ${r.lo}～${r.hi}`, r.now ? "　← 現在" : ""),
+          h("td", {}, r.up_rate == null ? "—" : Math.round(r.up_rate * 100) + "%"), h("td", {}, r.median == null ? "—" : sg(r.median)), h("td", { class: "muted" }, r.note || "—"))),
+          h("tr", {}, h("td", {}, "平常（所有日子）"), h("td", {}, Math.round(d.base.up_rate * 100) + "%"), h("td", {}, sg(d.base.median)), h("td", {}, "")))))
+      : h("p", { class: "five-ft" }, "歷史不夠長，還不能統計各區之後的表現。"),
+    h("p", { class: "five-ft" }, `資料到 ${d.as_of}（日線，KD 9,3,3；盤中時今天的數字還會變）。價格已還原配息，配息前後會和券商 App 差一點。「等待」的比較不含手續費，閒置的現金當作沒有利息。不是買賣建議。`)].filter(Boolean));
+}
+
 /* ---------- Beta 估計卡（公式移植自 pybeta） */
 function betaCard(sec) {
   const card = h("section", { class: "five plain", "aria-label": "Beta 估計" }, h("div", { class: "loading" }, "估計 beta"));
@@ -1015,13 +1042,15 @@ async function renderGP(i, body, p) {
   if (!intraday) ranges.append(h("button", { class: fiveOn(p) ? "on" : "", title: "五指標判讀：RSI、EMA、MACD、VWAP、布林通道現在各說什麼（新手說明）",
     onclick: () => { S.panes[i].five = !fiveOn(p); renderPane(i); } }, "五指標"),
     h("button", { class: emaOn(p) ? "on ema-btn" : "ema-btn", title: "EMA 現象：排列、方向、乖離、交叉（天數在「指標 ▾」選）", onclick: () => { S.panes[i].ema = !emaOn(p); refreshEma(i); } }, "EMA"),
+    h("button", { class: kdOn(p) ? "on" : "", title: "K 值說明：在哪一區、以前各區之後怎樣、等 K 值掉下來再買有沒有比較好", onclick: () => { S.panes[i].kd = !kdOn(p); renderPane(i); } }, "K 值"),
     h("button", { class: p.beta ? "on" : "", title: "Beta 估計：這檔跟著大盤動多少", onclick: () => { S.panes[i].beta = !p.beta; renderPane(i); } }, "Beta"));
   const tools = kcToolbar(i, () => (S.charts.get(i) || {}).kc);
   const box = h("div", { class: "chart-box kc-box" });
   body.append(head, ranges, tools, box);
   if (!intraday) {
-    if (emaOn(p) || p.beta || fiveOn(p)) body.classList.add("with-five");
+    if (emaOn(p) || kdOn(p) || p.beta || fiveOn(p)) body.classList.add("with-five");
     body.append(h("div", { class: "ema-slot" }, emaOn(p) ? emaCard(p.sec) : null));
+    if (kdOn(p)) body.append(kdCard(p.sec));
     if (p.beta) body.append(betaCard(p.sec));
     if (fiveOn(p)) body.append(fiveCard(p.sec));
   }
