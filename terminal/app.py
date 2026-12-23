@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import beta, brief, context, dca, edgar, ema, toolkit, events, five, kd, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world
+from ft_common import beta, brief, compound, context, dca, edgar, ema, toolkit, events, five, kd, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -1249,6 +1249,34 @@ async def api_dca_ai(req: Request):
     except Exception as e:  # noqa: BLE001
         raise HTTPException(502, f"Ollama：{e}") from e
     return {"text": out}
+
+
+def _compound(b: dict) -> dict:
+    try:
+        return compound.run(b, lambda s: s if s.upper().startswith("FUND:") else context.resolve(s) or s.upper())
+    except (ValueError, KeyError) as e:
+        raise HTTPException(400, str(e).strip("'")) from e
+
+
+@app.post("/api/compound")
+async def api_compound(req: Request):
+    """定期定額複利預測。金額只在這次計算用，不存檔、不寫紀錄（用 POST，網址裡也沒有）。"""
+    _ev_body_check(req)
+    return await run_in_threadpool(_compound, await req.json())
+
+
+@app.post("/api/compound/ai")
+async def api_compound_ai(req: Request):
+    """本機 AI 白話解釋：只送年數、假設報酬率和「本金的幾倍」，不送金額、標的；結果不存檔。"""
+    _ev_body_check(req)
+    r = await run_in_threadpool(_compound, await req.json())
+    llm = ollama.resolve(llm_block(load_settings()), "ask")
+    try:
+        return await run_in_threadpool(compound.explain, r, llm)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(502, f"本機 AI 沒有回應：{type(e).__name__}") from e
 
 
 @app.get("/api/macro")

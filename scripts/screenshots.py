@@ -122,6 +122,12 @@ async def main(only):
         if want("28-rotation"):
             await cmd(pg, "輪動 美股", 5000)
             await shot(pg, "28-rotation")
+        if want("29-compound"):
+            await cmd(pg, "複利預測", 1500)
+            await pg.locator(".cp-f input").nth(6).fill("3000000")
+            await pg.wait_for_selector("text=達成機率")
+            await pg.wait_for_timeout(800)
+            await shot(pg, "29-compound")
         if want("23-five"):
             await cmd(pg, "2330 走勢", 4000)
             await pg.locator(".five[aria-label='五指標判讀'] .btn").click()

@@ -66,9 +66,9 @@ const FN_LABEL = { OV: "總覽", GP: "走勢", GIP: "盤中", DES: "概況", N: 
 const KIT_TABS = [["tech", "技術面"], ["options", "選擇權"], ["research", "評等籌碼"], ["earnings", "財報季"], ["value", "價值檢查"], ["intel", "市場情報"]];
 const KIT_WORD = { "技術": "tech", "技術面": "tech", "技術分析": "tech", "選擇權": "options", "期權": "options", "評等": "research", "籌碼": "research", "目標價": "research", "法人": "research", "財報季": "earnings", "EPS": "earnings", "法說": "earnings", "價值": "value", "價值投資": "value", "情報": "intel", "類股輪動": "intel", "市場情報": "intel", "工具箱": "tech" };
 const MON_FNS = ["WEI", "TW", "TWETF", "FX", "CMDTY", "CRYPTO", "RATES", "MAG7"];
-const MON_TITLE = { TRACK: "策略追蹤", SECTOR: "產業分布", TWFX: "台幣匯率", MACRO: "美國總經（FRED）", TWMACRO: "台灣總經", LEDGER: "分析紀錄與檢討", EVENTS: "重大事件", FOCUS: "今日焦點", SC: "供應鏈地圖", HOLD: "我的持股", WEI: "全球指數", TW: "台股焦點", TWETF: "熱門 ETF", FX: "外匯", CMDTY: "商品", CRYPTO: "加密貨幣", RATES: "利率／債券", MAG7: "美股科技", W: "自選清單", HELP: "說明", ETFM: "台股 ETF 總覽", FUNDS: "基金搜尋", WORLD: "世界事件（God's Eye View）", LAB: "策略研究", DATA: "資料庫目錄" };
+const MON_TITLE = { TRACK: "策略追蹤", SECTOR: "產業分布", TWFX: "台幣匯率", MACRO: "美國總經（FRED）", TWMACRO: "台灣總經", LEDGER: "分析紀錄與檢討", EVENTS: "重大事件", FOCUS: "今日焦點", SC: "供應鏈地圖", HOLD: "我的持股", WEI: "全球指數", TW: "台股焦點", TWETF: "熱門 ETF", FX: "外匯", CMDTY: "商品", CRYPTO: "加密貨幣", RATES: "利率／債券", MAG7: "美股科技", W: "自選清單", HELP: "說明", ETFM: "台股 ETF 總覽", FUNDS: "基金搜尋", WORLD: "世界事件（God's Eye View）", LAB: "策略研究", DATA: "資料庫目錄", COMPOUND: "定期定額複利預測" };
 const AI_CMDS = { TA: "tradingagents", HF: "hedgefund", QLIB: "qlib", QL: "qlib", RL: "finrl", FINRL: "finrl", FG: "fingpt", FINGPT: "fingpt", TFM: "timesfm", TIMESFM: "timesfm", KR: "kronos", KRONOS: "kronos", LY: "laya", ASK: "ask", SET: "settings", DCA: "dca" };
-const ZH_CMD = { "時光機": "TIME", "回放": "TIME", "回到過去": "TIME", "輪動": "ROT", "產業輪動": "ROT", "輪動圖": "ROT", "追蹤": "TRACK", "策略追蹤": "TRACK", "模擬追蹤": "TRACK", "產業": "SECTOR", "產業分布": "SECTOR", "類股": "SECTOR", "美股產業": "SECTOR", "台股產業": "SECTOR", "台灣總經": "TWMACRO", "台經": "TWMACRO", "國內總經": "TWMACRO", "景氣燈號": "TWMACRO", "燈號": "TWMACRO", "景氣": "TWMACRO", "總經": "MACRO", "經濟": "MACRO", "美國總經": "MACRO", "FRED": "MACRO", "紀錄": "LEDGER", "分析紀錄": "LEDGER", "歷史紀錄": "LEDGER", "檢討": "LEDGER", "準確度": "LEDGER", "大事": "EVENTS", "重大事件": "EVENTS", "大事記": "EVENTS", "焦點": "FOCUS", "今日焦點": "FOCUS", "每日焦點": "FOCUS", "盤後": "FOCUS", "供應鏈": "SC", "產業鏈": "SC", "產業地圖": "SC", "供應鏈地圖": "SC",
+const ZH_CMD = { "複利": "COMPOUND", "複利預測": "COMPOUND", "複利試算": "COMPOUND", "定期定額預測": "COMPOUND", "時光機": "TIME", "回放": "TIME", "回到過去": "TIME", "輪動": "ROT", "產業輪動": "ROT", "輪動圖": "ROT", "追蹤": "TRACK", "策略追蹤": "TRACK", "模擬追蹤": "TRACK", "產業": "SECTOR", "產業分布": "SECTOR", "類股": "SECTOR", "美股產業": "SECTOR", "台股產業": "SECTOR", "台灣總經": "TWMACRO", "台經": "TWMACRO", "國內總經": "TWMACRO", "景氣燈號": "TWMACRO", "燈號": "TWMACRO", "景氣": "TWMACRO", "總經": "MACRO", "經濟": "MACRO", "美國總經": "MACRO", "FRED": "MACRO", "紀錄": "LEDGER", "分析紀錄": "LEDGER", "歷史紀錄": "LEDGER", "檢討": "LEDGER", "準確度": "LEDGER", "大事": "EVENTS", "重大事件": "EVENTS", "大事記": "EVENTS", "焦點": "FOCUS", "今日焦點": "FOCUS", "每日焦點": "FOCUS", "盤後": "FOCUS", "供應鏈": "SC", "產業鏈": "SC", "產業地圖": "SC", "供應鏈地圖": "SC",
   "持股": "HOLD", "我的持股": "HOLD", "庫存": "HOLD", "登入": "HOLD", "走勢": "GP", "K線": "GP", "線圖": "GP", "盤中": "GIP", "概況": "DES", "資料": "DES", "新聞": "N", "財報": "FA",
   "自選": "W", "台股": "TW", "全球": "WEI", "世界": "WORLD", "事件": "WORLD", "上帝視角": "WORLD", "地緣": "WORLD", "指數": "WEI", "美股": "MAG7", "外匯": "FX", "匯率": "TWFX", "台幣": "TWFX", "台幣匯率": "TWFX", "換匯": "TWFX", "商品": "CMDTY", "原物料": "CMDTY",
   "利率": "RATES", "加密": "CRYPTO", "說明": "HELP", "幫助": "HELP", "研究": "LAB", "策略": "LAB", "回測": "LAB", "選股": "LAB", "策略研究": "LAB", "資料庫": "DATA", "目錄": "DATA", "基金": "FUND", "熱門ETF": "TWETF", "ETF排行": "ETF",
@@ -296,6 +296,7 @@ async function run(raw) {
     return setPane(target, { fn: "SC", net, node: hit.node, hl: hit.symbol || "" });
   }
   if (head === "DATA") return setPane(target, { fn: "DATA" });
+  if (head === "COMPOUND") return setPane(target, { fn: "COMPOUND" });
   if (head === "TRACK") return setPane(target, { fn: "TRACK", trk: "" });
   if (head === "LAB") { if (LAB[target]) LAB[target].aiRan = false; return setPane(target, { fn: "LAB", q: tail.join(" ") }); }
   if (head === "FUND") {  // 「基金」alone reopens the last search instead of a blank box
@@ -420,7 +421,7 @@ function renderPane(i) {
     if (S.sideTab === "ask" && ai && !ai.value && S.askSec !== (usesSec ? p.sec : "")) renderSide();
   }
   const R = { OV: renderOV, TRACK: renderTrack, SECTOR: renderSector, KIT: renderKit, TIME: renderTime, TWFX: renderTWFX, MACRO: renderMacro, TWMACRO: renderTWMacro, LEDGER: renderLedger, EVENTS: renderEvents, FOCUS: renderFocus, SC: renderSC, HOLD: renderHold, GP: renderGP, GIP: renderGP, DES: renderDES, N: renderN, FA: renderFA, ETF: renderETF, W: renderW, HELP: renderHelp,
-              ETFM: renderETFMon, FUNDS: renderFundSearch, FUNDD: renderFund, WORLD: renderWorld, LAYA: renderLaya, LAB: renderLab, DATA: renderData };
+              ETFM: renderETFMon, FUNDS: renderFundSearch, FUNDD: renderFund, WORLD: renderWorld, LAYA: renderLaya, LAB: renderLab, DATA: renderData, COMPOUND: renderCompound };
   if (R[p.fn]) R[p.fn](i, body, p);
   else if (MON_FNS.includes(p.fn)) renderMon(i, body, p);
   else body.innerHTML = `<div class="empty">未知功能 ${esc(p.fn)}</div>`;
@@ -3328,6 +3329,7 @@ function dcaSection(i, dd) {
   const t = dd.total || {};
   sec.append(h("h4", {}, "定期定額",
     h("span", { class: "muted", style: "font-weight:400" }, dd.plans.length ? `　${dd.plans.length} 個計畫・每月約 ${nf(t.monthly || 0, 0)} 元` : "　每期自動買進台股、美股、ETF、基金、比特幣，用歷史收盤價算出累積單位")));
+  sec.append(h("div", { class: "cp-link" }, h("button", { class: "btn ghost", type: "button", onclick: () => setPane(i, { fn: "COMPOUND", cp: { ...CP_DEF, ...cpFromPlans(dd) } }) }, dd.plans.length ? "用這些計畫做複利預測" : "複利預測")));
   if (dd.error) sec.append(h("div", { class: "errbox" }, dd.error));
   if (dd.plans.length && t.invested) {
     sec.append(h("div", { class: "fx-kpis hold-kpis" },
@@ -4479,7 +4481,7 @@ const NAV = [
   ["市場", [["FOCUS", "今日焦點"], ["W", "自選清單"], ["TW", "台股"], ["MAG7", "美股科技"], ["WEI", "全球指數"], ["ETF", "台股 ETF"], ["FUND", "基金"], ["SECTOR", "產業分布"], ["ROT", "產業輪動"]]],
   ["總經", [["TWMACRO", "台灣總經"], ["MACRO", "美國總經"], ["TWFX", "台幣匯率"], ["FX", "外匯"], ["RATES", "利率"], ["CMDTY", "商品"], ["CRYPTO", "加密貨幣"]]],
   ["事件", [["EVENTS", "重大事件"], ["SC", "供應鏈"], ["WORLD", "世界事件"]]],
-  ["我的", [["HOLD", "持股"], ["DCA", "定期定額"], ["LEDGER", "分析紀錄"]]],
+  ["我的", [["HOLD", "持股"], ["DCA", "定期定額"], ["COMPOUND", "複利預測"], ["LEDGER", "分析紀錄"]]],
   ["研究", [["LAB", "策略研究"], ["TRACK", "策略追蹤"], ["DATA", "資料庫"]]],
 ];
 const NAV_FN = { ETF: "ETFM", FUND: "FUNDS" };
@@ -5055,6 +5057,126 @@ function drawHealth(out, d) {
   out.append(h("ul", { class: "lab-notes" }, h("li", {}, d.method_note), h("li", {}, `${d.from} ～ ${d.to}，${d.days} 個交易日。`),
     Object.keys(d.skipped || {}).length ? h("li", {}, "略過：" + Object.entries(d.skipped).map(([k, v]) => `${k}（${v}）`).join("、")) : null,
     h("li", {}, "風險平價＝每檔貢獻一樣多的波動；HRP＝先依相關性分群再分配；最小 CVaR＝讓最差 5% 日子的平均損失最小。都不需要預測報酬，所以比「最大夏普」穩定。")));
+}
+
+/* ---------- 定期定額複利預測：輸入只留在這個分頁的記憶體，不寫進瀏覽器儲存空間 */
+const CP_DEF = { monthly: 5000, lump: 0, years: 20, rate: 6, step: 0, infl: 2, goal: "", mix: "0050" };
+const cpWan = (v) => (v == null ? "—" : Math.abs(v) >= 1e8 ? nf(v / 1e8, 2) + " 億" : Math.abs(v) >= 1e4 ? nf(v / 1e4, Math.abs(v) >= 1e6 ? 0 : 1) + " 萬" : nf(v, 0) + " 元");
+/* 進行中的計畫 → 每月總額、依金額的比重、目前市值 */
+function cpFromPlans(dd) {
+  const today = new Date().toLocaleDateString("sv-SE"), w = {};
+  for (const r of dd.plans || []) {
+    if (r.end && r.end < today) continue;
+    const n = String(r.days || "").split(",").length;
+    w[r.symbol] = (w[r.symbol] || 0) + r.amount * (r.freq === "monthly" ? n : r.freq === "weekly" ? 4.33 * n : 21);
+  }
+  const ks = Object.keys(w), sum = ks.reduce((a, k) => a + w[k], 0);
+  if (!sum) return {};
+  return { monthly: Math.round(sum), lump: Math.round((dd.total || {}).value || 0), mix: ks.map((k) => (ks.length > 1 ? `${k} ${+(w[k] / sum * 100).toFixed(1)}` : k)).join(", ") };
+}
+const cpMix = (t) => {
+  const L = String(t || "").split(/[,，、;]+/).map((x) => x.trim()).filter(Boolean).map((x) => { const m = x.match(/^(.+?)\s+([\d.]+)\s*%?$/); return m ? { symbol: m[1], weight: +m[2] } : { symbol: x, weight: null }; });
+  return L.map((x) => ({ symbol: x.symbol, weight: L.some((y) => y.weight == null) ? 1 : x.weight }));
+};
+const cpBody = (v) => ({ ...v, mix: cpMix(v.mix) });
+
+function renderCompound(i, body, p) {
+  p.cp = { ...CP_DEF, ...(p.cp || {}) };
+  body.innerHTML = "";
+  const out = h("div", { class: "cp-out", "aria-live": "polite" }), msg = h("span", { class: "five-err", role: "status" }), inputs = {};
+  let tid = 0, seq = 0;
+  const run = async () => {
+    const my = ++seq, v = { ...p.cp };
+    out.classList.add("busy");
+    try { const d = await api("/api/compound", { method: "POST", json: cpBody(v) }); if (my === seq && out.isConnected) cpDraw(out, d, v); }
+    catch (e) { if (my === seq) out.replaceChildren(h("div", { class: "errbox" }, e.message)); }
+    if (my === seq) out.classList.remove("busy");
+  };
+  const field = (k, label, unit, attrs = {}) => {
+    inputs[k] = h("input", { value: p.cp[k], ...(k === "mix" ? { type: "text", spellcheck: "false" } : { type: "number", inputmode: "decimal", min: "0", step: "any" }), ...attrs });
+    inputs[k].addEventListener("input", () => { p.cp[k] = inputs[k].value; clearTimeout(tid); tid = setTimeout(run, 600); });
+    return h("label", { class: "cp-f" + (k === "mix" ? " wide" : "") }, h("span", {}, label), h("span", { class: "cp-i" }, inputs[k], unit ? h("i", {}, unit) : null));
+  };
+  const mine = h("button", { class: "btn ghost", type: "button", onclick: async () => {
+    msg.textContent = "";
+    try {
+      const v = cpFromPlans(await api("/api/me/dca"));
+      if (!v.monthly) { msg.textContent = "目前沒有進行中的定期定額計畫"; return; }
+      for (const k in v) { p.cp[k] = v[k]; inputs[k].value = v[k]; }
+      run();
+    } catch (e) { msg.textContent = S.user ? e.message : "請先登入，才讀得到你的計畫"; }
+  } }, "帶入我的計畫");
+  body.append(h("div", { class: "cp" },
+    h("section", { class: "five plain cp-form", "aria-label": "試算條件" },
+      h("div", { class: "five-hd" }, h("h4", {}, "試算條件"), h("span", { class: "grow" }), msg, mine),
+      h("div", { class: "cp-g" }, field("monthly", "每月投入", "元"), field("lump", "目前已有", "元"), field("years", "投資幾年", "年", { max: "50", step: "1" }), field("rate", "假設年報酬", "%", { max: "15" }),
+        field("step", "每年加碼", "%", { max: "20" }), field("infl", "通膨", "%", { max: "10" }), field("goal", "目標金額（可不填）", "元"), field("mix", "用誰的歷史估波動", "", { placeholder: "0050，或 0050 60, VOO 40" })),
+      h("p", { class: "muted" }, "年報酬是你的假設，不是預測。預設 6% 是保守值；標的只用來估漲跌有多劇烈。金額只在你的主機計算，不存檔，也不會給 AI。")), out));
+  out.append(h("div", { class: "loading" }, "計算中"));
+  run();
+}
+
+function cpSvg(d, W) {
+  const H = Math.min(340, Math.max(230, W * .42)), L = 52, R = 10, T = 12, B = 26, rows = d.rows, n = rows.length - 1;
+  const top = Math.max(...rows.map((r) => Math.max(r.p90, r.fixed)), (d.in.goal && d.in.goal < rows[n].p90 * 1.3 ? d.in.goal : 0)) * 1.04 || 1;
+  const x = (y) => L + (W - L - R) * y / n, y = (v) => H - B - (H - T - B) * v / top;
+  const path = (k) => rows.map((r, j) => `${j ? "L" : "M"}${x(r.y).toFixed(1)},${y(r[k]).toFixed(1)}`).join("");
+  const raw = top / 4, mag = 10 ** Math.floor(Math.log10(raw)), st = [1, 2, 2.5, 5, 10].find((m) => m * mag >= raw) * mag;
+  let g = "";
+  for (let v = 0; v <= top; v += st) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="cp-grid"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v ? cpWan(v).replace(/ /g, "") : "0"}</text>`;
+  const ys = Math.max(1, Math.ceil(n / (W < 500 ? 5 : 10)));
+  for (let k = 0; k <= n; k += ys) g += `<text x="${x(k)}" y="${H - 8}" text-anchor="${k === n ? "end" : "middle"}">${k ? k + " 年" : "現在"}</text>`;
+  const band = path("p90") + rows.slice().reverse().map((r) => `L${x(r.y).toFixed(1)},${y(r.p10).toFixed(1)}`).join("") + "Z";
+  const goal = d.in.goal && d.in.goal <= top ? `<line x1="${L}" x2="${W - R}" y1="${y(d.in.goal)}" y2="${y(d.in.goal)}" class="cp-goal"/><text x="${L + 6}" y="${y(d.in.goal) - 5}">目標</text>` : "";
+  return { x, svg: `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="每年的資產範圍">${g}<path d="${band}" class="cp-band"/><path d="${path("put")}" class="cp-put"/><path d="${path("p50")}" class="cp-mid"/>${goal}<line class="cp-cur" y1="${T}" y2="${H - B}" x1="-9" x2="-9"/></svg>` };
+}
+
+function cpDraw(out, d, v) {
+  const I = d.in, e = d.end, m = e.mult, H = d.hist, W = cpWan, x1 = (k) => nf(k, 1) + " 倍", P = (p) => (p > 0 && p < .01 ? "不到 1%" : Math.round(p * 100) + "%");
+  const kpi = (l, val, sub, c = "") => h("div", {}, h("span", { class: "muted" }, l), h("b", { class: c }, val), h("span", { class: "muted" }, sub));
+  const read = h("div", { class: "cp-read" }), box = h("div", { class: "cp-chart" });
+  const show = (r) => { read.replaceChildren(h("b", {}, r.y ? `第 ${r.y} 年` : "現在"), ...[["mid", "一般", r.p50], ["band", "範圍", `${W(r.p10)}～${W(r.p90)}`], ["put", "投入", r.put]].map(([c, l, val]) => h("span", {}, h("i", { class: "k-" + c }), `${l} ${typeof val === "string" ? val : W(val)}`))); };
+  let g, wide = 0;
+  const paint = () => { const w = Math.floor(box.clientWidth); if (w < 120 || w === wide) return; wide = w; g = cpSvg(d, w); box.innerHTML = g.svg; };
+  const move = (ev) => {
+    if (!g) return;
+    const px = ev.clientX - box.getBoundingClientRect().left, r = d.rows.reduce((a, b) => (Math.abs(g.x(b.y) - px) < Math.abs(g.x(a.y) - px) ? b : a));
+    const c = $(".cp-cur", box); c.setAttribute("x1", g.x(r.y)); c.setAttribute("x2", g.x(r.y)); show(r);
+  };
+  box.addEventListener("pointermove", move); box.addEventListener("pointerdown", move);
+  show(e);
+  const notes = h("div", { class: "cp-ai" }), err = h("span", { class: "five-err", role: "status" });
+  const ask = h("button", { class: "btn ghost", type: "button", onclick: async () => {
+    ask.disabled = true; ask.textContent = "本機 AI 解釋中…"; err.textContent = "";
+    try { const a = await api("/api/compound/ai", { method: "POST", json: cpBody(v) }); notes.replaceChildren(...["summary", "compound", "range", "drop", "late", "remind"].map((k) => aiNote(a.notes[k])).filter(Boolean), aiFoot({ ...a, at: new Date().toLocaleString("sv-SE") })); ask.textContent = "重新解釋"; }
+    catch (x) { err.textContent = x.message; ask.textContent = "再試一次"; }
+    ask.disabled = false;
+  } }, "請 AI 用白話解釋");
+  const G = d.goal, card = (t, ...c) => h("section", { class: "five plain cp-c" }, h("h5", {}, t), ...c);
+  const main = h("section", { class: "five plain", "aria-label": "複利預測結果" },
+    h("div", { class: "five-hd" }, h("h4", {}, `${I.years} 年後大約 ${W(e.p50)}`), h("span", { class: "grow" }), err, ask),
+    h("p", {}, `你自己總共投入 ${W(e.put)}。如果平均每年賺 ${I.rate}%，運氣普通時會變成本金的 ${x1(m.p50)}。真實市場每年漲跌不一樣，十次裡有八次會落在 ${W(e.p10)}～${W(e.p90)}。`),
+    h("div", { class: "fx-kpis cp-k" }, kpi("投入本金", W(e.put), "你自己放進去的"), kpi("一般情況", W(e.p50), `本金的 ${x1(m.p50)}`), kpi("運氣差", W(e.p10), `${x1(m.p10)}，十次有一次更少`), kpi("運氣好", W(e.p90), `${x1(m.p90)}，十次有一次更多`),
+      kpi("換成今天的購買力", W(e.real), `一般情況扣掉每年 ${I.infl}% 通膨`), kpi("最後還是賠錢", P(e.loss), "模擬結果低於本金的比例")),
+    read, box, notes);
+  const tb = (head, rows) => h("table", { class: "five-tb" }, h("thead", {}, h("tr", {}, ...head.map((t) => h("th", {}, t)))), h("tbody", {}, ...rows.map((r) => h("tr", {}, ...r.map((t) => h("td", {}, t))))));
+  const cards = [
+    G ? card(`${W(I.goal)} 的目標`, h("p", {}, h("b", {}, `達成機率約 ${P(G.prob)}`), "。", G.year ? `用固定報酬率算，${G.year <= 0 ? "現在就到了" : `第 ${G.year} 年會到`}。` : `用固定報酬率算，${I.years} 年內到不了。`),
+      tb(["想要的把握", "每月要投"], [["一半機率", nf(Math.ceil(G.need50), 0) + " 元"], ["八成機率", nf(Math.ceil(G.need80), 0) + " 元"]])) : null,
+    card("如果報酬率猜錯", h("p", {}, "這是影響最大的假設，用固定報酬率比一比："), tb(["每年平均賺", "最後金額", "本金的幾倍"], d.sens.map((s) => [`${nf(s.rate, 1)}%`, W(s.value), x1(s.value / e.put)]))),
+    d.late ? card("如果每月投入晚 5 年才開始", h("p", {}, `少投入 ${W(d.late.put)}，但最後少了 ${W(d.late.value)}（${nf(d.late.pct, 0)}%）。`), h("p", { class: "muted" }, "少掉的是複利最快的最後幾年，不是最慢的前幾年。")) : null,
+    card("複利什麼時候開始有感", h("p", {}, d.cross ? `第 ${d.cross} 年起，賺來的錢會超過你自己投入的錢。在那之前，資產大多是你存進去的。` : `這 ${I.years} 年裡，資產主要還是靠你自己存的錢。時間拉長或報酬率更高，複利才會變成主角。`)),
+    card("途中會遇到的下跌", h("p", {}, `一般情況下，途中至少會有一次從高點跌掉約 ${nf(-d.dd.typical, 0)}%；運氣差時約 ${nf(-d.dd.bad, 0)}%。`), h("p", { class: "muted" }, "上面的結果都假設你在大跌時沒有停扣、沒有賣掉。用月底價格算，盤中會更深。")),
+    card("歷史資料", h("p", {}, `波動取自 ${H.since} 以來 ${H.months} 個月（換算成台幣）：過去年化 ${pct(H.cagr, 1)}，最慘的 12 個月 ${pct(H.worst12, 0)}。`),
+      H.cagr > I.rate + 2 ? h("p", {}, `過去比你假設的 ${I.rate}% 好，但好的年份不一定會重來，所以沒有直接拿來推算。`) : null,
+      H.months < 120 ? h("p", { class: "five-vd" }, "歷史不到 10 年，可能沒遇過大空頭，實際的下跌和範圍可能更大。") : null,
+      d.skipped.length ? h("p", { class: "five-vd" }, `${d.skipped.join("、")} 上市不到 3 年，沒有算進波動。`) : null)];
+  const step = Math.max(1, Math.round(I.years / 10)), yr = d.rows.filter((r) => r.y && (r.y % step === 0 || r.y === I.years));
+  out.replaceChildren(main, h("div", { class: "cp-cs" }, ...cards.filter(Boolean)),
+    h("details", { class: "five plain cp-yr" }, h("summary", {}, "逐年數字"), h("div", { class: "cp-sc" }, tb(["", "投入", "固定報酬率", "一般", "運氣差", "運氣好"], yr.map((r) => [`第 ${r.y} 年`, W(r.put), W(r.fixed), W(r.p50), W(r.p10), W(r.p90)])))),
+    h("p", { class: "five-ft" }, "每月月初投入，沒有扣手續費、稅和匯差。範圍來自 4,000 次模擬，不是保證。這不是投資建議。"));
+  paint();
+  new ResizeObserver(paint).observe(box);
 }
 
 /* ---------- 定期定額金額分配（skfolio 風險預算） */
