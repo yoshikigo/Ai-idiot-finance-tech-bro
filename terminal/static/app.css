@@ -1462,3 +1462,10 @@ body.clean .kc-er button { border: 0; background: var(--fill); }
 .cl-rv { display: flex; width: 100%; align-items: center; gap: 8px; min-height: 40px; padding: 4px 0; background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; } .cl-rv > span:first-child { flex: 1; min-width: 0; }
 .cl-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 8px 0; } .cl code { overflow-wrap: anywhere; } .jobview .cl-card, #jobView .cl-card { margin: 10px 0; }
 .cl .lg-fb { font-size: 14px; line-height: 1.5; color: var(--text); }
+
+/* 每日摘要 */
+.dg-hd { font-size: 19px; font-weight: 600; line-height: 1.5; margin: 6px 0 12px; } .dg-pts { padding-left: 22px; margin: 0 0 14px; } .dg-pts > li { padding: 8px 0; border-top: 1px solid var(--row-line, var(--line)); } .dg-pts > li > p { margin: 2px 0; line-height: 1.6; }
+.dg-why { color: var(--muted); } .dg-refs, .dg-list { list-style: none; padding: 0; margin: 4px 0; font-size: 13px; line-height: 1.6; } .dg-refs li { padding: 3px 0; } .dg-list li { padding: 7px 0; border-top: 1px solid var(--row-line, var(--line)); }
+.dg-lv { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 12px; line-height: 19px; font-weight: 600; background: var(--fill, #1c2127); color: var(--text); } .dg-lv.of { background: var(--accent-fill, #0974df); color: #fff; } .dg-lv.so { background: none; box-shadow: inset 0 0 0 1px var(--yellow); }
+.dg a { color: var(--text); text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; overflow-wrap: anywhere; } .dg-warn { color: var(--yellow); }
+.dg-src { border-top: 1px solid var(--row-line, var(--line)); } .dg-src summary { cursor: pointer; min-height: 40px; line-height: 40px; } .dg select { min-height: 32px; font-size: 14px; background: var(--fill, #1c2127); color: var(--text); border: 0; border-radius: 8px; padding: 2px 8px; }

@@ -122,6 +122,12 @@ async def main(only):
         if want("28-rotation"):
             await cmd(pg, "輪動 美股", 5000)
             await shot(pg, "28-rotation")
+        if want("32-digest"):
+            await cmd(pg, "每日摘要", 1500)
+            await pg.get_by_role("button", name="現在整理今天的摘要").click()
+            await pg.wait_for_selector(".dg-pts", timeout=60000)
+            await pg.wait_for_timeout(500)
+            await shot(pg, "32-digest")
         # 這兩張要先啟動 research 引擎（示範資料）
         if want("30-breadth"):
             await cmd(pg, "市場健康度", 6000)

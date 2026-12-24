@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import beta, brief, claude_review, compound, context, dca, edgar, ema, toolkit, events, five, kd, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world, zhtw
+from ft_common import beta, brief, claude_review, compound, context, dca, digest, edgar, ema, toolkit, events, five, kd, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world, zhtw
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -882,6 +882,34 @@ def api_focus_ai_cached():
     return zhtw.walk(json.loads(f.read_text())) if f.exists() else {}
 
 
+@app.get("/api/digest")
+def api_digest(day: str = ""):
+    """每日摘要（官方公告＋新聞）。沒有就回 null；days 是有摘要的日期。"""
+    try:
+        d = digest.read(day)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    return {"digest": d, "days": digest.days()[:60], "running": digest.state["running"], "error": digest.state["error"], "at": os.environ.get("FT_DIGEST_AT", "") or "18:30"}
+
+
+@app.post("/api/digest")
+async def api_digest_run(req: Request):
+    """現在產生今天的摘要（放背景，約 1～3 分鐘）。"""
+    import threading
+    _ev_body_check(req)
+    if not digest.state["running"]:
+        llm = ollama.resolve(llm_block(load_settings()), "ask")
+        digest.state.update(running=True, error=None)
+
+        def go():
+            try:
+                digest.build(llm)
+            except Exception as e:  # noqa: BLE001
+                print("digest failed:", e)
+        threading.Thread(target=go, daemon=True).start()
+    return {"started": True}
+
+
 @app.post("/api/focus/ai")
 async def api_focus_ai(req: Request):
     """Ollama 寫今日重點（每天快取一份；refresh=true 重寫）。不含任何人的持股。"""
@@ -1661,6 +1689,8 @@ def _warm():
                     print("nav loop failed:", e)
                 _t.sleep(3 * 3600)
         threading.Thread(target=_nav_loop, daemon=True).start()
+    if os.environ.get("FT_DIGEST", "1") != "0":
+        threading.Thread(target=digest.loop_forever, args=(lambda: ollama.resolve(llm_block(load_settings()), "ask"),), daemon=True).start()
     threading.Thread(target=claude_review.loop_forever, args=(lambda: ollama.resolve(llm_block(load_settings()), "ask"), _claude_auto), daemon=True).start()
     if os.environ.get("FT_EVENTS", "1") != "0":
         threading.Thread(target=events.loop_forever, args=(lambda: ollama.resolve(llm_block(load_settings()), "ask"),),
