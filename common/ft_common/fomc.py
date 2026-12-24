@@ -253,7 +253,7 @@ def previous(day: str, kind: str = "statement") -> str | None:
 def note(day: str, kind: str) -> dict | None:
     with _conn() as c:
         r = c.execute("SELECT model, text, at FROM notes WHERE date=? AND kind=?", (day, kind)).fetchone()
-    return {"model": r[0], "text": r[1], "at": r[2]} if r else None
+    return {"model": r[0], "text": zhtw.tw(r[1]), "at": r[2]} if r else None
 
 
 def bundle(day: str) -> dict:

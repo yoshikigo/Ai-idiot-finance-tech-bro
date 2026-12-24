@@ -105,3 +105,4 @@ xxhash==4.0.1
 yarl==1.25.1
 yfinance==1.7.0
 zstandard==0.25.0
+opencc-python-reimplemented==0.1.7

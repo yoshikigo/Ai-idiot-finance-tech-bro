@@ -13,6 +13,8 @@ from typing import Iterator
 
 import httpx
 
+from . import zhtw
+
 DEFAULT_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 DEFAULT_MODEL = os.environ.get("FT_MODEL", "qwen3:32b")
 
@@ -87,10 +89,21 @@ def chat(llm: dict, messages: list[dict], *, json_mode: bool = False, timeout: f
             body.pop("think", None)
             r = c.post(f"{llm['url']}/api/chat", json=body)
         r.raise_for_status()
-        return strip_think(r.json().get("message", {}).get("content", ""))
+        return zhtw.tw(strip_think(r.json().get("message", {}).get("content", "")))
 
 
 def chat_stream(llm: dict, messages: list[dict], timeout: float = 1800) -> Iterator[str]:
+    s = zhtw.Stream()
+    for piece in _chat_stream(llm, messages, timeout):
+        out = s.feed(piece)
+        if out:
+            yield out
+    tail = s.flush()
+    if tail:
+        yield tail
+
+
+def _chat_stream(llm: dict, messages: list[dict], timeout: float) -> Iterator[str]:
     llm = resolve(llm)
     body = _payload(llm, messages, True, False)
     filt = _ThinkFilter()

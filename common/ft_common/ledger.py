@@ -28,7 +28,7 @@ import sqlite3
 import threading
 from pathlib import Path
 
-from . import market, notes
+from . import market, notes, zhtw
 
 log = logging.getLogger("ft.ledger")
 _lock = threading.Lock()
@@ -421,6 +421,7 @@ def reviews(engine: str = "", limit: int = 20) -> list[dict]:
             d = dict(zip(cols, r))
             for k in ("stats", "patterns", "lessons"):
                 d[k] = json.loads(d[k]) if d.get(k) else ([] if k != "stats" else {})
+            d |= {k: zhtw.walk(d[k]) for k in ("summary", "patterns", "lessons")}      # 簡體的舊檢討也會帶進提示詞，讓模型更容易寫簡體
             d["engine_name"] = LABEL.get(d["engine"], d["engine"])
             out.append(d)
     return out

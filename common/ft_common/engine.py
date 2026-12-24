@@ -26,6 +26,8 @@ from typing import Any, Callable
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
+from . import zhtw
+
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 MAX_LOG = 4000
 
@@ -240,7 +242,7 @@ class Engine:
             ctx = Ctx(j, self)
             try:
                 ctx.log(f"開始 {self.title} · model={j.llm.get('model', '(default)')}")
-                j.result = jsonable(self.run_fn(ctx) or {})
+                j.result = zhtw.walk(jsonable(self.run_fn(ctx) or {}))   # TradingAgents 不經過 ollama.py，在這裡統一轉繁體
                 j.status, j.progress, j.stage = "done", 100.0, "完成"
             except Cancelled:
                 j.status, j.error = "cancelled", "已取消"

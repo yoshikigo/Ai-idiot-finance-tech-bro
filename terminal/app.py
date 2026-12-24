@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import beta, brief, claude_review, compound, context, dca, edgar, ema, toolkit, events, five, kd, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world
+from ft_common import beta, brief, claude_review, compound, context, dca, edgar, ema, toolkit, events, five, kd, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world, zhtw
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -443,7 +443,7 @@ async def _lab_read(kind: str, code: str = "") -> dict:
     try:
         ai = json.loads(_card_file(kind, {"symbol": "TW"}).read_text())
         if ai.get("as_of") == r["as_of"]:
-            r["ai"] = {**ai, "stale": ai.get("key") != _lab_mod(kind).key(r)}
+            r["ai"] = {**zhtw.walk(ai), "stale": ai.get("key") != _lab_mod(kind).key(r)}
     except (OSError, ValueError):
         pass
     return r
@@ -793,7 +793,10 @@ async def eng_job(name: str, jid: str, req: Request):
     url = _eng(name)
     async with httpx.AsyncClient(timeout=30) as c:
         r = await (c.get(f"{url}/jobs/{jid}") if req.method == "GET" else c.delete(f"{url}/jobs/{jid}"))
-    return JSONResponse(r.json(), status_code=r.status_code)
+    j = r.json()
+    if isinstance(j, dict) and j.get("result"):                    # 以前存的報告（或還沒更新的引擎）也顯示繁體
+        j["result"] = await run_in_threadpool(zhtw.walk, j["result"])
+    return JSONResponse(j, status_code=r.status_code)
 
 
 @app.get("/api/engines/{name}/jobs/{jid}/events")
@@ -876,7 +879,7 @@ def api_focus():
 def api_focus_ai_cached():
     import datetime as _dt
     f = FOCUS_DIR / f"ai-{_dt.date.today().isoformat()}.json"
-    return json.loads(f.read_text()) if f.exists() else {}
+    return zhtw.walk(json.loads(f.read_text())) if f.exists() else {}
 
 
 @app.post("/api/focus/ai")
@@ -888,7 +891,7 @@ async def api_focus_ai(req: Request):
     FOCUS_DIR.mkdir(parents=True, exist_ok=True)
     f = FOCUS_DIR / f"ai-{_dt.date.today().isoformat()}.json"
     if f.exists() and not body.get("refresh"):
-        return json.loads(f.read_text())
+        return zhtw.walk(json.loads(f.read_text()))
     d = await run_in_threadpool(focus.build)
     s = load_settings()
     llm = ollama.resolve(llm_block(s), "ask")
@@ -1112,7 +1115,7 @@ def _card(kind: str, s: str, n: str | None = None) -> dict:
         ai = json.loads(_card_file(kind, r).read_text())
         if ai.get("as_of") == r["as_of"]:
             key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key, "kd": kd.key, "rotation": rotation.key, "time": timemachine.key}[kind](r)
-            r["ai"] = {**ai, "stale": ai.get("key") != key}
+            r["ai"] = {**zhtw.walk(ai), "stale": ai.get("key") != key}
     except (OSError, ValueError):
         pass
     return r

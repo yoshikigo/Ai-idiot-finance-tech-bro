@@ -20,6 +20,8 @@ import os
 import re
 from pathlib import Path
 
+from . import zhtw
+
 log = logging.getLogger("ft.notes")
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 OUTBOX = DATA / "obsidian-outbox"
@@ -192,7 +194,7 @@ def _write_outbox(rel: str, text: str) -> Path:
     dest = OUTBOX / rel
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(dest.name + ".part")
-    tmp.write_text(text, encoding="utf-8")
+    tmp.write_text(zhtw.tw(text), encoding="utf-8")
     tmp.replace(dest)
     # the host applier's .path unit watches this file (inotify is not recursive)
     (OUTBOX / ".ft-stamp").write_text(dt.datetime.now().isoformat(timespec="seconds"))

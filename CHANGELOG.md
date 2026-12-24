@@ -2,6 +2,13 @@
 
 各版本新增功能的詳細說明（新的在上面）。使用方式請看 [README](README.md)。
 
+## 🔤 地端模型的簡體自動轉繁體（2026.12.24-70）
+
+- 地端模型寫的內容在三個出口統一轉成台灣繁體：直接呼叫 Ollama（含聊天串流）、各引擎的完成結果、寫進 Obsidian 的筆記。
+- 以前存下來的 AI 註解、報告、檢討，在網頁上也會顯示成繁體；已經在 Obsidian 裡的舊筆記不會改。
+- 只處理出現簡體專用字的那一行，原本的繁體、英文、日文不動。另外補常見用詞（信息→資訊、芯片→晶片、通脹→通膨、4 周→4 週）。
+- 字詞對照用 OpenCC（`opencc-python-reimplemented`，Apache-2.0）。TradingAgents 等引擎的筆記要重建該引擎才會轉。
+
 ## 💰 Claude 審查記進 Langfuse（2026.12.24-69）
 
 - 每次呼叫 Claude（審查、整理技能、測試評分）記一筆到自架 Langfuse：模型、token、費用、耗時；失敗記成 ERROR。tag：`fin-terminal`、`review`／`distill`／`judge`、`api`。
