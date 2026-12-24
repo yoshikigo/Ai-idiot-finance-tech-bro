@@ -1844,7 +1844,8 @@ async function renderWorld(i, body, p) {
       e.detail ? h("span", { class: "sum" }, e.detail) : null, h("span", { class: "src" }, e.region_name)));
   }
   body.append(h("div", { class: "hint", style: "padding:8px 10px" },
-    "資料：God's Eye View（USGS、adsb.lol、AISStream、NOAA NHC、WFIGS、Launch Library 2）。這些是感測資料，不是新聞；TradingAgents 與 TimesFM 分析時會自動帶入相關區域。西太平洋颱風不在 NHC 資料內；船舶需要 AISStream 金鑰。"));
+    "資料：God's Eye View（USGS、adsb.lol、adsb.fi、AISStream、NOAA NHC、WFIGS、Launch Library 2）。這些是感測資料，不是新聞；TradingAgents 與 TimesFM 分析時會自動帶入相關區域。西太平洋颱風不在 NHC 資料內；船舶需要 AISStream 金鑰。",
+    " 備援軍機資料：", h("a", { href: "https://adsb.fi", target: "_blank", rel: "noopener" }, "adsb.fi"), "。"));
 }
 
 function renderHelp(i, body) {
@@ -2915,7 +2916,7 @@ async function refreshHold(i, first) {
   }
   if (S.panes[i].fn !== "HOLD") return;
   const ae2 = document.activeElement;
-  if (!first && (S.panes[i].editing || S.panes[i].dcaEditing || S.panes[i].rbDirty || S.panes[i].jrOpen || (ae2 && body.contains(ae2) && /INPUT|SELECT|TEXTAREA/.test(ae2.tagName)))) return;
+  if (!first && (S.panes[i].editing || S.panes[i].dcaEditing || S.panes[i].rbDirty || S.panes[i].jrOpen || S.panes[i].dvOpen || (ae2 && body.contains(ae2) && /INPUT|SELECT|TEXTAREA/.test(ae2.tagName)))) return;
   const scroll = body.scrollTop;
   body.innerHTML = "";
   holdView(i, body, d, dd);
@@ -3345,7 +3346,8 @@ function dcaSection(i, dd) {
       h("div", {}, h("span", { class: "muted" }, "損益"), h("b", { class: cls(t.pnl) }, signed0(t.pnl)), h("span", { class: cls(t.ret) }, pct(t.ret)))));
   }
   sec.append(dcaForm(i));
-  if (!dd.plans.length) return sec;
+  const dv = dividendBox(i, dd);
+  if (!dd.plans.length) { sec.append(dv); return sec; }
   const tbl = h("table", { class: "grid hold-tbl dca-tbl" });
   tbl.innerHTML = `<thead><tr><th>標的</th><th style="text-align:left">設定</th><th>期數</th><th>投入</th><th>累積單位</th><th>平均成本</th><th>市值</th><th>損益</th><th>報酬</th><th title="考慮每筆投入時間的年化報酬（XIRR）">年化</th><th>下次扣款</th><th></th></tr></thead>`;
   const tb = h("tbody");
@@ -3375,8 +3377,77 @@ function dcaSection(i, dd) {
   tbl.append(tb);
   if (dd.plans.filter((r) => !r.error).length >= 2) sec.append(dcaSplitBox(i, dd));
   sec.append(h("div", { class: "hold-scroll" }, tbl),
-    h("div", { class: "muted dca-note" }, "依每期扣款日（遇假日順延到下一個交易日）的收盤價計算；台股與 ETF 用還原權息價（股利再投入），基金用淨值（配息型不含配息），美元資產以當天匯率換算台幣。不含稅，實際成交以券商為準。"));
+    h("div", { class: "muted dca-note" }, "依每期扣款日（遇假日順延到下一個交易日）的收盤價計算；台股與 ETF 用還原權息價（股利再投入），基金用淨值（配息型不含配息），美元資產以當天匯率換算台幣。不含稅，實際成交以券商為準。"), dv);
   return sec;
+}
+
+/* ---------- 配息紀錄：券商通知書上實際入帳的現金（只存在本機） */
+function dividendBox(i, dd) {
+  const box = h("div", { class: "dv-box" });
+  const load = () => api("/api/me/dividends").then((d) => drawDividends(i, box, dd, d, load)).catch((e) => { box.innerHTML = `<div class="errbox">${esc(e.message)}</div>`; });
+  load();
+  return box;
+}
+
+function drawDividends(i, box, dd, d, load) {
+  const p = S.panes[i];
+  const kids = [h("h4", {}, "配息紀錄", h("span", { class: "muted", style: "font-weight:400" }, "　券商通知書上實際入帳的配息")),
+    h("div", { class: "cp-link" }, h("button", { class: "btn ghost", type: "button", onclick: () => { p.dvOpen = !p.dvOpen; drawDividends(i, box, dd, d, load); } }, p.dvOpen ? "收起" : "新增配息"))];
+  if (d.rows.length) {
+    const tax = Object.entries(d.tax).map(([c, v]) => `${nf(v, 2)} ${c}`).join("、");
+    kids.push(h("div", { class: "fx-kpis hold-kpis" },
+      h("div", {}, h("span", { class: "muted" }, "累計入帳（台幣）"), h("b", {}, nf(d.total_twd, 0))),
+      h("div", {}, h("span", { class: "muted" }, "今年入帳（台幣）"), h("b", {}, nf(d.year_twd, 0))),
+      tax ? h("div", {}, h("span", { class: "muted" }, "累計扣稅"), h("b", {}, tax)) : null));
+  }
+  if (p.dvOpen) kids.push(dividendForm(i, dd, load));
+  if (d.rows.length) {
+    const tb = h("tbody");
+    for (const r of d.rows) {
+      const del = h("button", { class: "mini danger", onclick: async () => {
+        if (!del.dataset.armed) { del.dataset.armed = "1"; del.textContent = "確定？"; setTimeout(() => { delete del.dataset.armed; del.textContent = "刪除"; }, 3000); return; }
+        try { await api(`/api/me/dividends/${r.id}`, { method: "DELETE" }); } catch (err) { flash(err.message); }
+        load();
+      } }, "刪除");
+      tb.append(h("tr", {}, h("td", { style: "text-align:left" }, r.date),
+        h("td", { class: "nm" }, h("b", {}, r.symbol.replace(/\.TWO?$/, "")), " ", r.name || "", r.note ? h("span", { class: "muted" }, ` · ${r.note}`) : null),
+        h("td", {}, r.shares != null ? nf(r.shares, r.shares % 1 ? 4 : 0) : "—"),
+        h("td", {}, `${nf(r.gross, 2)} ${r.currency}`), h("td", {}, r.tax ? `${nf(r.tax, 2)}（${nf((r.tax / r.gross) * 100, 0)}%）` : "—"),
+        h("td", {}, h("b", {}, nf(r.net_twd, 0))), h("td", {}, del)));
+    }
+    kids.push(h("div", { class: "hold-scroll" }, h("table", { class: "grid hold-tbl" },
+      h("thead", {}, h("tr", {}, h("th", { style: "text-align:left" }, "入帳日"), h("th", { style: "text-align:left" }, "標的"), ...["參與股數", "配息", "扣稅", "入帳（台幣）", ""].map((x) => h("th", {}, x)))), tb)));
+  }
+  kids.push(h("div", { class: "muted dca-note" }, "配息不會再加進上面的損益：上面用還原權息價，已經假設配息全部再投入，再加一次會重複計算。美股配息通常先扣 30% 稅，所以你實際拿到的會比上面估的少一點。"));
+  box.replaceChildren(...kids);
+}
+
+function dividendForm(i, dd, load) {
+  const p = S.panes[i];
+  const syms = [...new Set((dd.plans || []).map((x) => x.symbol))];
+  const sym = h("input", { placeholder: "標的：VT、0056", list: `dvSyms${i}`, spellcheck: "false", "aria-label": "標的" });
+  const num = (ph) => h("input", { type: "number", step: "any", min: "0", placeholder: ph, "aria-label": ph });
+  const date = h("input", { type: "date", value: new Date().toLocaleDateString("sv-SE"), title: "入帳日（款項收付日）", "aria-label": "入帳日" });
+  const shares = num("參與股數（選填）"), gross = num("配息（原幣）"), tax = num("扣稅（原幣）"), net = num("入帳（台幣）");
+  const note = h("input", { placeholder: "備註", class: "dca-note-in" });
+  const msg = h("span", { class: "hold-msg", role: "status" });
+  const save = h("button", { class: "btn", type: "submit" }, "記下配息");
+  const form = h("form", { class: "hold-form dv-form" }, sym, h("datalist", { id: `dvSyms${i}` }, ...syms.map((x) => h("option", { value: x }))), date, shares, gross, tax, net, note, save, msg);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault(); msg.textContent = "";
+    let s2 = sym.value.trim();
+    if (!s2) { msg.textContent = "請輸入標的"; return; }
+    save.disabled = true;
+    try {
+      if (!syms.includes(s2)) {
+        s2 = syms.find((x) => x.replace(/\.TWO?$/, "") === s2.toUpperCase()) || await resolveSec(s2);
+        if (!s2) throw new Error(`找不到「${sym.value.trim()}」`);
+      }
+      await api("/api/me/dividends", { method: "POST", json: { symbol: s2, date: date.value, shares: shares.value, gross: gross.value, tax: tax.value, net_twd: net.value, note: note.value } });
+      p.dvOpen = false; load();
+    } catch (err) { msg.textContent = err.message; save.disabled = false; }
+  });
+  return form;
 }
 
 function dcaForm(i) {

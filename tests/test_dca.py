@@ -93,3 +93,34 @@ def test_api_backtest_and_plans(tmp_path, monkeypatch):
                  headers=H).status_code == 200
     assert c.get("/api/me/dca").json()["plans"][0]["plan"] == "每週一 5,000 元"
     assert c.delete(f"/api/me/dca/{pid}", headers=H).status_code == 200 and c.get("/api/me/dca").json()["plans"] == []
+
+
+def test_dividends_private_and_not_in_pnl(tmp_path, monkeypatch):
+    monkeypatch.setenv("FT_DATA", str(tmp_path))
+    from ft_common import market, twmarket
+    monkeypatch.setattr(market, "FAKE", True)
+    monkeypatch.setattr(twmarket, "FAKE", True)
+    sys.path.insert(0, str(ROOT / "terminal"))
+    import auth
+    importlib.reload(auth)
+    import app as appmod
+    importlib.reload(appmod)
+    from fastapi.testclient import TestClient
+    a, b = TestClient(appmod.app), TestClient(appmod.app)
+    assert a.get("/api/me/dividends").status_code == 401
+    for c, n in ((a, "alice"), (b, "bobby")):
+        auth.create_user(n, "correct-horse-1")
+        c.post("/api/auth/login", json={"username": n, "password": "correct-horse-1"}, headers=H)
+    row = {"symbol": "VOO", "date": "2026-03-31", "shares": 10, "gross": 20, "tax": 6, "net_twd": 420}
+    assert a.post("/api/me/dividends", json=row).status_code == 403  # no CSRF header
+    a.post("/api/me/dca", json={"symbol": "VOO", "amount": 3000, "freq": "monthly", "days": "6", "start": "2024-01-01"}, headers=H)
+    before = a.get("/api/me/dca").json()["total"]["value"]
+    did = a.post("/api/me/dividends", json=row, headers=H).json()["id"]
+    assert a.post("/api/me/dividends", json=row, headers=H).status_code == 409
+    for bad in ({"tax": 21}, {"gross": 0}, {"date": "x"}, {"date": "2999-01-01"}, {"symbol": ""}, {"gross": "nan"}):
+        assert a.post("/api/me/dividends", json={**row, **bad}, headers=H).status_code == 400, bad
+    d = a.get("/api/me/dividends").json()
+    assert d["total_twd"] == 420 and d["tax"] == {"USD": 6} and d["rows"][0]["currency"] == "USD"
+    assert a.get("/api/me/dca").json()["total"]["value"] == before
+    assert b.get("/api/me/dividends").json()["rows"] == [] and b.delete(f"/api/me/dividends/{did}", headers=H).status_code == 404
+    assert a.delete(f"/api/me/dividends/{did}", headers=H).status_code == 200

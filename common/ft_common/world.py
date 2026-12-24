@@ -190,7 +190,45 @@ def _conn() -> sqlite3.Connection:
     CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, ts TEXT, date TEXT, region TEXT, kind TEXT,
         severity REAL, title TEXT, detail TEXT, UNIQUE(date, region, kind));
     """)
+    if c.execute("PRAGMA user_version").fetchone()[0] < 1:
+        _retire_replayed(c)
     return c
+
+
+STALE_MAX_MIN = 60  # a feed may replay its last answer when its source is down; older than this is not "now"
+
+
+def _age_min(stamp, ts: str) -> float | None:
+    try:
+        t = dt.datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+        t = t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
+        return (dt.datetime.fromisoformat(ts) - t).total_seconds() / 60
+    except (TypeError, ValueError):
+        return None
+
+
+def _replayed(data: dict, ts: str) -> str | None:
+    """Reason text when the tool answered with old data, else None."""
+    if data.get("freshness") != "stale":
+        return None
+    age = _age_min(data.get("observed_at"), ts)
+    if age is not None and age <= STALE_MAX_MIN:
+        return None
+    when = str(data.get("observed_at") or "")[:16].replace("T", " ")
+    return "來源沒有回應，只剩" + (f" {when} UTC 的舊資料" if when else "時間不明的舊資料")
+
+
+def _retire_replayed(c):
+    """Once: military counts saved as ok although the feed said "may be stale". Kept only if an aircraft in the
+    snapshot was really heard within the hour before it."""
+    old = c.execute("SELECT id, ts, rows, summary FROM snapshots WHERE chk='mil_air' AND ok=1 "
+                    "AND summary LIKE '%data may be stale%'").fetchall()
+    for sid, ts, rows, summary in old:
+        ages = [_age_min(r.get("last_contact"), ts) for r in json.loads(rows or "[]") if isinstance(r, dict)]
+        if not any(a is not None and a <= STALE_MAX_MIN for a in ages):
+            c.execute("UPDATE snapshots SET ok=0, summary=? WHERE id=?", (f"來源沒有回應，當時存到的是舊資料（{summary}）"[:1000], sid))
+    c.execute("PRAGMA user_version=1")
+    c.commit()
 
 
 def _metric(kind: str, data: dict):
@@ -220,6 +258,9 @@ def collect_once(regions: list[str] | None = None) -> dict:
                 if "連不到" in str(e):
                     return {"error": str(e), "partial": out}
                 continue
+            old = _replayed(r["data"], now) if r["ok"] else None
+            if old:
+                r = {"ok": False, "summary": old, "data": {}}
             total, metric = _metric(kind, r["data"]) if r["ok"] else (None, None)
             view = (r["data"].get("view") or {}).get("url") if r["ok"] else None
             rows = (r["data"].get("rows") or r["data"].get("storms") or [])[:5] if r["ok"] else []
@@ -385,7 +426,7 @@ def digest(regions: list[str], as_of: str | None = None, days: int = 7, max_char
         return ("（God's Eye View 世界事件：尚無資料——收集器還沒跑過或服務未啟動。"
                 "這次分析沒有即時世界事件可用，不要假設有或沒有發生任何事件。）")
     lines = [f"【現實世界即時訊號｜God's Eye View 公開資料{'，截至 ' + as_of[:10] if as_of else ''}】",
-             "來源：USGS 地震、ADS-B 軍機（adsb.lol）、AIS 船舶（AISStream）、NOAA NHC 氣旋、WFIGS 野火、Launch Library 2。"
+             "來源：USGS 地震、ADS-B 軍機（adsb.lol／adsb.fi）、AIS 船舶（AISStream）、NOAA NHC 氣旋、WFIGS 野火、Launch Library 2。"
              "只代表這些感測資料當下的狀態，不是新聞；數量偏離平常才有意義。"]
     for rid in regions:
         if not snap.get(rid):

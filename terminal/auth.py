@@ -107,6 +107,10 @@ def _conn() -> sqlite3.Connection:
         symbol TEXT NOT NULL, side TEXT NOT NULL, date TEXT NOT NULL, shares REAL NOT NULL, price REAL NOT NULL,
         fee REAL NOT NULL DEFAULT 0, note TEXT, created TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS trades_user ON trades(user_id);
+    CREATE TABLE IF NOT EXISTS dividends(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        symbol TEXT NOT NULL, date TEXT NOT NULL, shares REAL, gross REAL NOT NULL, tax REAL NOT NULL DEFAULT 0,
+        net_twd REAL NOT NULL, note TEXT, created TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS dividends_user ON dividends(user_id);
     """)
     return c
 
@@ -894,6 +898,77 @@ def delete_dca(pid: int, req: Request):
         cur = c.execute("DELETE FROM dca_plans WHERE id=? AND user_id=?", (pid, u["id"]))
     if not cur.rowcount:
         raise HTTPException(404, "找不到這個定期定額")
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ 配息紀錄（實際入帳的現金；不進 AI、agent API、Obsidian）
+MAX_DIVIDENDS = 2000
+
+
+def _dividend_clean(b: dict) -> tuple:
+    sym = str(b.get("symbol") or "").strip()
+    if not sym or len(sym) > 40:
+        raise HTTPException(400, "請輸入標的")
+    try:
+        date = dt.date.fromisoformat(str(b.get("date") or "").strip()[:10]).isoformat()
+    except ValueError as e:
+        raise HTTPException(400, "入帳日格式 YYYY-MM-DD") from e
+    if date > (dt.date.today() + dt.timedelta(days=1)).isoformat():
+        raise HTTPException(400, "入帳日不能是未來")
+    try:
+        shares = float(b["shares"]) if b.get("shares") not in (None, "") else None
+        gross, tax, net = float(b.get("gross")), float(b.get("tax") or 0), float(b.get("net_twd"))
+    except (TypeError, ValueError) as e:
+        raise HTTPException(400, "配息、扣稅、台幣入帳要是數字") from e
+    if not (0 < gross <= 1e9 and 0 <= tax <= gross and 0 <= net <= 1e9 and (shares is None or 0 < shares <= 1e9)):
+        raise HTTPException(400, "配息要大於 0，扣稅不能超過配息")
+    return sym, date, shares, gross, tax, net, str(b.get("note") or "").strip()[:200]
+
+
+@router.get("/api/me/dividends")
+def list_dividends(req: Request, resp: Response):
+    from ft_common import dca
+    _no_store(resp)
+    u = require_user(req)
+    with _conn() as c:
+        rows = c.execute("SELECT id, symbol, date, shares, gross, tax, net_twd, note FROM dividends WHERE user_id=? "
+                         "ORDER BY date DESC, id DESC", (u["id"],)).fetchall()
+    out = [dict(zip(("id", "symbol", "date", "shares", "gross", "tax", "net_twd", "note"), r)) for r in rows]
+    tax: dict[str, float] = {}
+    for r in out:
+        r["name"] = name_fn(r["symbol"]) if name_fn else None
+        r["currency"] = dca.currency_of(r["symbol"])
+        if r["tax"]:
+            tax[r["currency"]] = tax.get(r["currency"], 0) + r["tax"]
+    year = str(dt.date.today().year)
+    return {"rows": out, "total_twd": sum(r["net_twd"] for r in out),
+            "year_twd": sum(r["net_twd"] for r in out if r["date"][:4] == year), "tax": tax}
+
+
+@router.post("/api/me/dividends")
+async def add_dividend(req: Request):
+    _csrf(req)
+    u = require_user(req)
+    v = _dividend_clean(await req.json())
+    with _lock, _conn() as c:
+        if c.execute("SELECT 1 FROM dividends WHERE user_id=? AND symbol=? AND date=? AND gross=? AND net_twd=?",
+                     (u["id"], v[0], v[1], v[3], v[5])).fetchone():
+            raise HTTPException(409, "這筆配息已經記過了")
+        if c.execute("SELECT COUNT(*) FROM dividends WHERE user_id=?", (u["id"],)).fetchone()[0] >= MAX_DIVIDENDS:
+            raise HTTPException(400, f"最多 {MAX_DIVIDENDS} 筆配息")
+        cur = c.execute("INSERT INTO dividends(user_id,symbol,date,shares,gross,tax,net_twd,note,created) VALUES(?,?,?,?,?,?,?,?,?)",
+                        (u["id"], *v, _now()))
+    return {"id": cur.lastrowid}
+
+
+@router.delete("/api/me/dividends/{did}")
+def delete_dividend(did: int, req: Request):
+    _csrf(req)
+    u = require_user(req)
+    with _lock, _conn() as c:
+        cur = c.execute("DELETE FROM dividends WHERE id=? AND user_id=?", (did, u["id"]))
+    if not cur.rowcount:
+        raise HTTPException(404, "找不到這筆配息")
     return {"ok": True}
 
 

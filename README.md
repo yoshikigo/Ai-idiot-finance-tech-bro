@@ -248,6 +248,7 @@
 
 - 持股：即時市值、損益、報酬、今日損益、權重（外幣自動換台幣）、**供應鏈曝險**；匯出 CSV；「問 AI 我的持股」（只在當次對話，不存檔）。
 - 定期定額計畫：台股、美股、ETF、基金、比特幣，每月幾號／每週／每日扣款，自動補算已扣過的期數，算平均成本、報酬、**年化（XIRR）**、下次扣款日。
+- **配息紀錄**：照券商通知書記下每筆入帳（標的、參與股數、配息、扣稅、台幣入帳），列出累計與今年入帳、累計扣稅。不加進損益，因為損益用還原權息價，已假設配息再投入。
 - **組合體檢**（[skfolio](https://github.com/skfolio/skfolio)，只在本機計算）：每檔持股的資金比重 vs 風險貢獻（例如只佔 20% 資金卻貢獻 50% 波動）、日報酬相關係數，以及等權重、反波動率、風險平價、階層風險平價（HRP）、最小 CVaR 的建議權重；每種方法都用「每季用前一年資料重算、持有一季」的樣本外方式比較年化報酬、波動、最大回撤與最差 5% 日。可設單檔上限。
 - **交易日誌：我的買賣 vs 定期定額**：記下每次買賣（逐筆輸入，或匯入券商 CSV，支援民國年與 Big5），把結果拆成兩塊：
   - 挑買點：同樣的錢改成每月固定一天買會差多少；再和同期間「隨便挑日子買」4000 次比，看是眼光還是運氣。
@@ -559,6 +560,7 @@ git pull && ./install.sh terminal     # 多數版本只需重建 terminal；CHAN
 | Laya／TimesFM 一直在下載 | 第一次要從 Hugging Face 下載權重：`journalctl --user -u ft-laya -n 50` |
 | TradingAgents 卡很久 | 本機模型寫不停：調低 `FT_TA_MAX_TOKENS_*`；側欄流程儀表板會顯示卡在哪個代理人 |
 | TradingAgents `OpenAITimeoutError` | 單次呼叫超過 `FT_TA_TIMEOUT`（預設 600 秒），多半是 Ollama 在排隊或模型有一部分跑在 CPU（`ollama ps`）。可調成 `FT_TA_TIMEOUT=1200`；按「用相同參數」重跑時，上次已完成的分析師報告會沿用（↺），只重跑失敗的 |
+| 世界頁「軍機：無法取得」 | 來源沒回應。先試 adsb.lol，失敗自動改用 [adsb.fi](https://adsb.fi)（限個人非商業使用）；兩個都沒回應才顯示這行。看 `podman logs gods-eye-view 2>&1 \| grep adsb`。更新這部分要跑 `./install.sh gev` |
 | 世界頁「God's Eye View 未連線」 | `systemctl --user status gods-eye-view`；第一次啟動約需 1 分鐘編譯 |
 | Obsidian 沒出現筆記 | `ls ~/fin-terminal-data/data/obsidian-outbox`，再看 `journalctl --user -u ft-obsidian-apply`（多半是 vault 路徑或沒掛上） |
 

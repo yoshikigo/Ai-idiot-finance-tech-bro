@@ -133,6 +133,38 @@ def test_military_spike_needs_history_then_fires(mods):
     assert ev and "14 架" in ev[0]["title"] and "平常約 3" in ev[0]["title"]
 
 
+def test_replayed_feed_is_not_stored_as_ok(mods, monkeypatch):
+    world, *_ = mods
+    now = dt.datetime.now(dt.timezone.utc)
+    def tool(age_h, fresh="stale"):
+        return lambda *a, **k: {"ok": True, "summary": "2 military aircraft (data may be stale).",
+                                "data": {"total": 2, "rows": [], "freshness": fresh,
+                                         "observed_at": (now - dt.timedelta(hours=age_h)).isoformat().replace("+00:00", "Z")}}
+    for age, fresh, ok in ((30, "stale", False), (0.1, "stale", True), (0, "current", True)):
+        monkeypatch.setattr(world, "call_tool", tool(age, fresh))
+        with world._conn() as c:
+            c.execute("DELETE FROM snapshots")
+        world.collect_once(["hormuz"])
+        got = world.latest(["hormuz"])["hormuz"]["mil_air"]
+        assert got["ok"] is ok
+        assert ok or "舊資料" in got["summary"]
+
+
+def test_old_replayed_rows_are_retired_once(mods):
+    world, *_ = mods
+    ts = "2026-12-20T10:00:00+00:00"
+    s = "2 military aircraft in the requested box (data may be stale)."
+    with world._conn() as c:
+        c.execute("PRAGMA user_version=0")
+        for rid, rows, txt in (("hormuz", [{"last_contact": "2026-12-18T09:00:00Z"}], s), ("red_sea", [{"last_contact": "2026-12-20T09:50:00Z"}], s),
+                               ("taiwan", [], "0 military aircraft in the requested box.")):
+            c.execute("INSERT INTO snapshots(ts,region,chk,ok,summary,total,metric,rows,view_url) VALUES(?,?,?,?,?,?,?,?,?)",
+                      (ts, rid, "mil_air", 1, txt, 2, 2, json.dumps(rows), None))
+    got = {r: world.latest([r])[r]["mil_air"]["ok"] for r in ("hormuz", "red_sea", "taiwan")}
+    assert got == {"hormuz": False, "red_sea": True, "taiwan": True}
+    assert world.series("hormuz", "mil_air") == {}
+
+
 def test_as_of_hides_future_snapshots(mods):
     world, *_ = mods
     world.collect_once(["taiwan"])
