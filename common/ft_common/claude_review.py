@@ -93,7 +93,7 @@ _S = {"type": "string"}
 _arr = lambda x: {"type": "array", "items": x}  # noqa: E731
 
 
-def ask_claude(kind: str, system: str, user: str, schema: dict, max_tokens: int = 12000) -> dict:
+def ask_claude(kind: str, system: str, user: str, schema: dict, max_tokens: int = 20000) -> dict:
     """一次 Messages API 呼叫，回傳符合 schema 的 JSON。思考的 token 也算在 max_tokens 裡，所以留寬一點。"""
     key = os.environ.get("FT_CLAUDE_API_KEY", "").strip()
     if not key:
