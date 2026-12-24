@@ -23,6 +23,8 @@ import sqlite3
 import threading
 from pathlib import Path
 
+from . import zhtw
+
 log = logging.getLogger("ft.fomc")
 BASE = "https://www.federalreserve.gov"
 SEP_MONTHS = (3, 6, 9, 12)
