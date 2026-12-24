@@ -124,6 +124,10 @@ else
   # new keys from this version
   grep -q '^#\?GEV_URL=' "$CFG/fin-terminal.env" || sed -n '/^# ---- God.s Eye View/,$p' config/fin-terminal.env.example >>"$CFG/fin-terminal.env"
 fi
+if [[ ! -f "$CFG/claude.env" ]]; then   # the unit needs the file to exist; empty key = feature off
+  ( umask 077; printf '# Claude 審查（./scripts/claude-review-setup.sh 會填）。金鑰只給 fin-terminal 這個容器。\nFT_CLAUDE_API_KEY=\n' >"$CFG/claude.env" )
+  c_ok "已建立 $CFG/claude.env（要用 Claude 審查：./scripts/claude-review-setup.sh）"
+fi
 if [[ ! -f "$CFG/gods-eye-view.env" ]]; then
   cp config/gods-eye-view.env.example "$CFG/gods-eye-view.env"; chmod 600 "$CFG/gods-eye-view.env"
   c_ok "已建立 $CFG/gods-eye-view.env（API 金鑰放這裡）"

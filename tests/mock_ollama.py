@@ -10,9 +10,39 @@ app = FastAPI()
 CALLS = []
 
 
+@app.post("/v1/messages")
+async def claude(req: Request):
+    """假的 Claude Messages API：照 schema 的欄位回答。"""
+    b = await req.json()
+    if req.headers.get("x-api-key") != "sk-test" or "tool_choice" in b or "temperature" in b:
+        return JSONResponse({"error": {"message": "bad request"}}, 401)
+    props, user = b["output_config"]["format"]["schema"]["properties"], b["messages"][0]["content"]
+    if "scores" in props:
+        rep = user.split("<報告>")[1]
+        line = next((x.strip() for x in rep.splitlines() if len(x.strip()) > 14 and not x.startswith(("#", ">", "|"))), rep.strip()[:30])
+        out = {"summary": "（模擬）結論有方向，但有一個數字找不到出處，先當參考就好。", "scores": {"claim": 4, "evidence": 2, "context": 3, "counter": 2, "logic": 4, "useful": 3},
+               "good": "（模擬）一開始就講清楚看法。", "issues": [{"quote": line[:30], "kind": "無法查證", "problem": "（模擬）這句的依據在資料裡找不到。", "fix": "（模擬）寫出數字來自哪一份資料。"},
+                                                    {"quote": "報告裡沒有這句話喔", "kind": "其他", "problem": "x", "fix": "x"}],
+               "lessons": [{"text": "每個數字後面都寫出它來自哪一段資料", "same_as": 0}, {"text": "結論前先寫出一個代表自己看錯的價位或指標", "same_as": 0}]}
+        for x in user.split("<已有的通則>")[1].split("</已有的通則>")[0].splitlines():
+            for le in out["lessons"]:
+                if le["text"] in x:
+                    le["same_as"] = int(x.split(".")[0])
+    elif "rules" in props:
+        out = {"rules": [{"do": "每個數字後面寫出來自哪一段資料", "check": "有沒有找不到出處的數字"}, {"do": "寫出一個代表自己看錯的指標", "check": "有沒有反方"}],
+               "bad": "某公司營收很好。", "good": "某公司營收年增 X%（月營收資料），高於前一期的 Y%。"}
+    else:
+        jia = user.split("<甲>")[1].split("</甲>")[0]
+        out = {"reason": "（模擬）甲有寫出數字的來源，乙沒有。" if "出處" in jia else "（模擬）乙有寫出數字的來源，甲沒有。", "winner": "甲" if "出處" in jia else "乙"}
+    return {"content": [{"type": "thinking", "thinking": ""}, {"type": "text", "text": json.dumps(out, ensure_ascii=False)}], "stop_reason": "end_turn",
+            "usage": {"input_tokens": len(user), "output_tokens": 900}}
+
+
 def answer(messages, json_mode=False):
     full = " ".join(str(m.get("content", "")) for m in messages)
     text = full[-4000:]
+    if "寫出這次分析的最後結論" in full:
+        return "（模擬）結論：先觀察。" + ("營收年增 12%（出處：月營收資料）。" if "寫作技能，請照做" in full else "營收很好。")
     if "台股量化研究助理" in full:
         bad = "這個 JSON 有錯" not in full and "測試重試" in full
         return json.dumps({"name": "營收成長＋投信買超（模擬）", "description": "（模擬）",

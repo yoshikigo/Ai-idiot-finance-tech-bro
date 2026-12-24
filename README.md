@@ -171,6 +171,25 @@
 
 兩頁都有「請 AI 用白話解釋」，由本機 Ollama 寫。點子參考 [OpenAlice](https://github.com/TraderAlice/OpenAlice)，程式全部自己寫，沒有使用它的程式碼。
 
+### Claude 審查 → 寫作技能 → 地端模型
+
+地端 AI 寫完、**而且已存進 Obsidian** 的分析（TradingAgents、投資大師、FinGPT 預測），由 Claude 審查，再把學到的東西教回地端模型。預設關閉，要自己設定金鑰才會開始：
+
+```bash
+./scripts/claude-review-setup.sh          # 貼上 Claude API 金鑰（不顯示）；--off 移除
+```
+
+1. **審查**：六個項目評分、列出有問題的句子。Claude 引用的原文如果在報告裡找不到，那一條直接丟掉。結果另存一篇 Obsidian 筆記，不動原本的分析（TradingAgents 放在該次資料夾的 `Claude 審查.md`，其他在 `finance/AI 審查/`）。
+2. **整理技能**：審滿 6 篇（之後每 5 篇）把通則濃縮成一份短的寫作技能，存成 `data/skills/<引擎>/SKILL.md` 和 `finance/AI 技能/`。
+3. **測試**：最新 3 篇不拿來整理，留作考題。地端模型用同一份資料各寫一次（舊寫法、新寫法），Claude 不知道哪篇是哪篇，選比較好的。贏的比輸的多才套用。
+4. **套用**：下次分析時放進提示詞。套用後 5 篇以上平均低 5 分以上會自動停用。
+
+- 進度、技能內容、測試結果、通則開關、每月費用估算都在 `分析紀錄` 頁；報告頁會顯示那篇的審查。
+- 技能只教寫法和證據，不教看多看空。看法對不對由「事後核對」用實際股價判斷。
+- 會送到 Anthropic：報告本文和當時的市場資料。不會送：持股、定期定額、淨值、交易日誌、執行紀錄。
+- 金鑰在 `~/.config/fin-terminal/claude.env`（權限 600），只有 `fin-terminal` 容器讀得到。可加 `FT_CLAUDE_MODEL`、`FT_CLAUDE_DAILY`（每天最多自動審幾篇，預設 8）。
+- 「讓學生重做、和原本比」的想法來自 [sybil-solutions/skill-distill](https://github.com/sybil-solutions/skill-distill)（MIT），程式自己寫。
+
 ### 市場健康度
 
 ![市場健康度](docs/screenshots/30-breadth.png)

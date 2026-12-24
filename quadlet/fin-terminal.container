@@ -9,6 +9,8 @@ Image=localhost/fin-terminal:latest
 ContainerName=fin-terminal
 Network=host
 EnvironmentFile=%h/.config/fin-terminal/fin-terminal.env
+# Claude API key: only this container gets it, not the engines
+EnvironmentFile=%h/.config/fin-terminal/claude.env
 Environment=FT_PORT=8130 FT_BIND=127.0.0.1 FT_DATA=/data
 Volume=@DATA_ROOT@/data:/data
 Volume=/etc/localtime:/etc/localtime:ro

@@ -2149,7 +2149,8 @@ async function showJob(name, id) {
   const res = h("div", { class: "result" });
   const actions = h("div", { style: "display:flex;gap:6px;margin-top:4px" });
   const pipeBox = h("div", { class: "pipe-wrap" });
-  view.append(stage, bar, pipeBox, actions, log, res);
+  const clBox = h("div");
+  view.append(stage, bar, pipeBox, actions, clBox, log, res);
 
   const setStatus = (b) => {
     if (b.pipeline) renderPipe(pipeBox, b.pipeline, b.status);
@@ -2179,6 +2180,7 @@ async function showJob(name, id) {
   setStatus(j);
   appendLog(j.log);
   if (j.result) renderResult(res, j.result);
+  if (j.status === "done" && LG_LLM.includes(name)) claudeBox(clBox, name, id);
 
   if (j.status === "running" || j.status === "queued") {
     logPre.textContent = "";
@@ -2192,7 +2194,7 @@ async function showJob(name, id) {
         es.close(); S.es = null;
         const full = await api(`/api/engines/${name}/jobs/${id}`);
         j = full; setStatus(full);
-        if (full.result) { res.innerHTML = ""; renderResult(res, full.result); log.open = false; }
+        if (full.result) { res.innerHTML = ""; renderResult(res, full.result); log.open = false; if (LG_LLM.includes(name)) claudeBox(clBox, name, id); }
         refreshJobs(name);
       }
     };
@@ -3757,6 +3759,61 @@ function evAddForm(i) {
 }
 
 
+/* ---------- Claude 審查與技能（只有 AI 寫的、已存進 Obsidian 的分析） */
+const clScore = (v) => h("span", { class: "cl-score" + (v >= 70 ? " ok" : v < 50 ? " bad" : "") }, `${Math.round(v)} 分`);
+async function claudeBox(box, engine, id) {
+  let d;
+  try { d = await api(`/api/claude/review/${engine}/${id}`); } catch (_) { return; }
+  if (!box.isConnected || (!d.review && (d.why || !d.ready))) return;
+  const err = h("span", { class: "five-err", role: "status" }), r = d.review;
+  const go = h("button", { class: "btn ghost", type: "button", onclick: async () => {
+    go.disabled = true; go.textContent = "Claude 審查中，約 1 分鐘…"; err.textContent = "";
+    try { await api(`/api/claude/review/${engine}/${id}`, { method: "POST" }); claudeBox(box, engine, id); }
+    catch (e) { err.textContent = e.message; go.disabled = false; go.textContent = "再試一次"; }
+  } }, "請 Claude 審查這篇");
+  if (!r) return box.replaceChildren(h("div", { class: "cl-ask" }, go, err, h("span", { class: "muted" }, "會把這篇報告和當時的市場資料送到 Anthropic。")));
+  box.replaceChildren(h("section", { class: "cl-card", "aria-label": "Claude 審查" },
+    h("div", { class: "cl-hd" }, h("b", {}, "Claude 審查"), clScore(r.score), h("span", { class: "muted" }, r.created.slice(0, 16).replace("T", " "))),
+    h("p", {}, r.summary),
+    h("div", { class: "cl-dims" }, ...Object.entries(d.rubric).map(([k, nm]) => h("div", {}, h("span", {}, nm), h("i", {}, h("b", { style: `width:${r.scores[k] * 20}%` })), h("span", {}, `${r.scores[k]}/5`)))),
+    r.issues.length ? h("div", {}, h("h5", {}, "要小心的地方"), ...r.issues.map((x) => h("div", { class: "cl-is" }, h("b", {}, x.kind), h("span", {}, x.problem), h("q", {}, x.quote), h("small", {}, "應該：" + x.fix)))) : h("p", {}, "沒有找到明顯問題。"),
+    r.good ? h("p", {}, h("b", {}, "做得好："), r.good) : null,
+    r.lessons.length ? h("div", {}, h("h5", {}, "教給地端模型的通則"), h("ul", {}, ...r.lessons.map((x) => h("li", {}, x)))) : null,
+    h("p", { class: "muted" }, "只審查寫法和證據，沒有判斷股價會漲或跌。分數高不代表會賺錢。")));
+}
+const CL_ST = { active: "使用中", rejected: "沒通過測試，未使用", retired: "已被新版取代", stopped: "已停用" };
+async function claudePanel(box, i) {
+  let d;
+  try { d = await api("/api/claude"); } catch (e) { box.replaceChildren(h("div", { class: "errbox" }, e.message)); return; }
+  if (!box.isConnected) return;
+  const put = async (json) => { try { await api("/api/claude", { method: "PUT", json }); } catch (e) { flash(e.message); } claudePanel(box, i); };
+  const sw = (on, label, fn) => { const c = h("input", { type: "checkbox" }); c.checked = on; c.addEventListener("change", () => fn(c.checked)); return h("label", { class: "lg-fb" }, c, " " + label); };
+  const eng = ([e, x]) => {
+    const act = x.skills.find((k) => k.status === "active"), b = x.build, avg = x.reviews.length ? x.reviews.slice(0, 10).reduce((a, k) => a + k.score, 0) / Math.min(10, x.reviews.length) : null, w = x.watch;
+    if (!b.n && !act) return null;
+    const last = x.skills[0], need = Math.max(0, b.need - b.n);
+    return h("section", { class: "cl-card" },
+      h("div", { class: "cl-hd" }, h("b", {}, x.name), avg == null ? null : clScore(avg), h("span", { class: "muted" }, `最近 ${Math.min(10, b.n)} 篇平均，共審 ${b.n} 篇`)),
+      h("p", {}, act ? `正在使用技能 v${act.ver}（${act.why}）。` : "還沒有使用中的技能。", b.step ? "" : need ? `再審 ${need} 篇會自動整理${last ? "新版" : "第一版"}。` : ""),
+      w && w.n && w.before != null ? h("p", { class: "muted" }, `套用後 ${w.n} 篇平均 ${Math.round(w.avg)} 分，套用前 ${w.n_before} 篇平均 ${Math.round(w.before)} 分${w.n < 5 ? "（篇數還少，先參考）" : ""}。`) : null,
+      b.step ? h("p", { class: "cl-step", role: "status" }, `⏳ ${b.step}`) : null, b.error ? h("p", { class: "five-err" }, `上次整理失敗：${b.error}`) : null,
+      h("div", { class: "lg-acts" }, d.ready && b.can && !b.step ? h("button", { class: "mini", title: "Claude 整理通則，再用地端模型實際寫幾篇比較，約 5～15 分鐘", onclick: async () => { try { await api(`/api/claude/skill/${e}`, { method: "POST" }); } catch (y) { flash(y.message); } claudePanel(box, i); } }, "現在整理技能") : null,
+        act ? sw(d.use[e], "下次分析使用技能", (v) => put({ use: { [e]: v } })) : null),
+      act ? h("details", {}, h("summary", {}, `技能內容 v${act.ver}`), h("pre", { class: "cl-body" }, act.body)) : null,
+      x.skills.length ? h("details", {}, h("summary", {}, "版本與測試"), ...x.skills.map((k) => h("div", { class: "cl-ver" }, h("b", {}, `v${k.ver} · ${CL_ST[k.status] || k.status}`), h("span", { class: "muted" }, ` ${k.created.slice(0, 10)}`), h("div", {}, k.why), h("ul", {}, ...k.trial.map((t) => h("li", {}, `${t.result}：${t.reason}`)))))) : null,
+      x.lessons.length ? h("details", {}, h("summary", {}, `學到的通則（${x.lessons.filter((k) => k.active).length} 條）`), h("p", { class: "muted" }, "覺得不對可以取消勾選，下次整理就不會用。"), ...x.lessons.map((k) => h("div", { class: "cl-le" }, sw(!!k.active, k.text, (v) => put({ lesson: { id: k.id, on: v } })), h("span", { class: "muted" }, `${k.n} 次`)))) : null,
+      x.reviews.length ? h("details", {}, h("summary", {}, "審過的分析"), ...x.reviews.map((k) => h("button", { class: "cl-rv", type: "button", onclick: () => { openSide(e); setTimeout(() => showJob(e, k.job_id), 300); } }, h("span", {}, `${(k.job_created || k.created).slice(5, 10)} ${k.ticker} ${k.name}`), k.skill_ver ? h("span", { class: "tag" }, `技能 v${k.skill_ver}`) : null, clScore(k.score)))) : null);
+  };
+  const cards = Object.entries(d.engines).map(eng).filter(Boolean), m = d.month;
+  box.replaceChildren(h("div", { class: "cl-top" }, h("h4", {}, "Claude 審查與技能"), h("span", { class: "grow" }), d.ready ? sw(d.auto, "自動審查新的分析", (v) => put({ auto: v })) : null),
+    h("p", { class: "muted" }, "地端 AI 寫完並存進 Obsidian 的分析，由 Claude 審查寫法和證據，再整理成技能教地端模型。技能要用沒看過的分析測試過，比原本寫得好才會使用。"),
+    d.ready ? h("p", { class: "muted" }, `今天審了 ${d.today}/${d.daily} 篇；這個月 ${m.calls} 次呼叫，約 US$${m.usd.toFixed(2)}（用公開價格估算）。`)
+      : h("p", {}, "還沒開啟。在主機執行 ", h("code", {}, "cd ~/fin-terminal && ./scripts/claude-review-setup.sh"), "，貼上 Claude API 金鑰就會開始。"),
+    d.fails.length ? h("p", { class: "five-err" }, `最近一次失敗（${d.fails[0].at.slice(5, 16).replace("T", " ")}）：${d.fails[0].error}`) : null,
+    cards.length ? h("div", { class: "cl-cards" }, ...cards) : d.ready ? h("p", { class: "muted" }, "還沒有審過的分析。跑一次 TradingAgents、投資大師或 FinGPT 預測，存進 Obsidian 後約 10 分鐘內會自動審查。") : null);
+  if (Object.values(d.engines).some((x) => x.build.step)) setTimeout(() => box.isConnected && claudePanel(box, i), 8000);
+}
+
 /* ---------- 分析紀錄與檢討 */
 const LG_ENG = ["tradingagents", "hedgefund", "fingpt", "timesfm", "kronos", "laya", "qlib", "finrl", "research"];
 const LG_LLM = ["tradingagents", "hedgefund", "fingpt"];
@@ -3822,6 +3879,10 @@ async function renderLedger(i, body, p) {
   if (!cards.childElementCount) cards.append(h("div", { class: "empty" }, "還沒有完成的 AI 分析。到右側跑一次 TradingAgents、投資大師、FinGPT、TimesFM 或 Laya，完成後約 30 分鐘內會出現在這裡（或按「↻ 收集＋核對」）。"));
   holder.append(cards);
 
+  const cl = h("section", { class: "cl" });
+  holder.append(cl);
+  claudePanel(cl, i);
+
   // 檢討內容
   if (p.lgOpen && d.latest[p.lgOpen]) {
     const rv = d.latest[p.lgOpen];
@@ -3861,7 +3922,7 @@ async function renderLedger(i, body, p) {
   for (const r of d.records) {
     const t = String(r.created || "").replace("T", " ").slice(0, 16);
     tb.append(h("tr", {},
-      h("td", {}, t), h("td", { class: "nm" }, r.engine_name, h("small", { class: "muted" }, ` ${r.model || ""}`), r.lessons_used ? h("span", { class: "tag", title: "這次分析有帶入過去檢討" }, "檢討") : null),
+      h("td", {}, t), h("td", { class: "nm" }, r.engine_name, h("small", { class: "muted" }, ` ${r.model || ""}`), r.lessons_used ? h("span", { class: "tag", title: "這次分析有帶入過去檢討或寫作技能" }, "檢討") : null),
       h("td", { class: "nm click", onclick: () => r.ticker && quickOpen(r.ticker, "GP") }, r.ticker ? `${r.ticker.replace(/\.TWO?$/, "")} ${r.name || ""}` : h("span", { class: "muted" }, "（選股／回測）")),
       h("td", { class: "nm", title: r.summary || "" }, clip(String(r.signal || "—"), 18)),
       h("td", {}, r.price_at != null ? nf(r.price_at, pxd(r.price_at)) : "—"),

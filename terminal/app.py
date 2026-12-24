@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import beta, brief, compound, context, dca, edgar, ema, toolkit, events, five, kd, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world
+from ft_common import beta, brief, claude_review, compound, context, dca, edgar, ema, toolkit, events, five, kd, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -742,6 +742,14 @@ def enrich_job(name: str, body: dict) -> dict:
                 body["llm"]["lessons"] = les
         except Exception:  # noqa: BLE001
             pass
+    if name in claude_review.ENGINES and (s.get("claude_skill") or {}).get(name, True):
+        try:  # Claude 審查後整理、測試過的寫作技能，走同一條路進提示詞
+            sk = claude_review.skill_text(name)
+            if sk:
+                body["llm"]["lessons"] = "\n\n".join(x for x in (body["llm"].get("lessons"), sk[0]) if x)
+                body["llm"]["skill_ver"] = sk[1]
+        except Exception:  # noqa: BLE001
+            pass
     p = body.get("params") or {}
     if name in CTX_ENGINES and str(p.get("ft_context", True)).lower() not in ("false", "0", "no", "off"):
         date = p.get("date") if p.get("date") not in (None, "", "today") else None
@@ -1449,6 +1457,87 @@ async def api_ledger_review(engine: str, req: Request):
         raise HTTPException(400, str(e)) from e
 
 
+# ---- Claude 審查與技能（只有地端 AI 寫的、已存進 Obsidian 的分析）
+def _claude_auto() -> bool:
+    return bool(load_settings().get("claude_auto", True))
+
+
+@app.get("/api/claude")
+def api_claude():
+    s = load_settings()
+    return {**claude_review.status(), "auto": _claude_auto(), "use": {e: (s.get("claude_skill") or {}).get(e, True) for e in claude_review.ENGINES}}
+
+
+@app.put("/api/claude")
+async def api_claude_set(req: Request):
+    """{auto: bool, use: {engine: bool}, lesson: {id, on}, stop: engine}"""
+    _ev_body_check(req)
+    b = await req.json()
+    s = load_settings()
+    if "auto" in b:
+        s["claude_auto"] = bool(b["auto"])
+    if isinstance(b.get("use"), dict):
+        s["claude_skill"] = {**(s.get("claude_skill") or {}), **{k: bool(v) for k, v in b["use"].items() if k in claude_review.ENGINES}}
+    SETTINGS.write_text(json.dumps(s, ensure_ascii=False, indent=2))
+    try:
+        if isinstance(b.get("lesson"), dict):
+            claude_review.set_lesson(int(b["lesson"]["id"]), bool(b["lesson"]["on"]))
+        if b.get("stop") in claude_review.ENGINES:
+            claude_review.stop_skill(b["stop"])
+    except (ValueError, KeyError, TypeError) as e:
+        raise HTTPException(400, str(e)) from e
+    return {"ok": True}
+
+
+@app.get("/api/claude/review/{engine}/{jid}")
+def api_claude_get(engine: str, jid: str):
+    """這次分析的審查；沒有審過時說明能不能審。"""
+    try:
+        job = claude_review._load(engine, jid)  # noqa: SLF001
+    except ValueError as e:
+        raise HTTPException(404, str(e)) from e
+    return {"ready": claude_review.ready(), "review": claude_review.get_review(jid), "why": claude_review.eligible(job), "rubric": {k: v[0] for k, v in claude_review.RUBRIC.items()}}
+
+
+@app.post("/api/claude/review/{engine}/{jid}")
+async def api_claude_review(engine: str, jid: str, req: Request, force: bool = False):
+    _ev_body_check(req)
+    try:
+        return await run_in_threadpool(claude_review.review_job, engine, jid, force)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    except claude_review.ReviewError as e:
+        raise HTTPException(502, str(e)) from e
+
+
+@app.post("/api/claude/skill/{engine}")
+async def api_claude_skill(engine: str, req: Request):
+    """整理技能要跑地端模型好幾次（幾分鐘），放背景做；進度看 GET /api/claude。"""
+    import threading
+    _ev_body_check(req)
+    if engine not in claude_review.ENGINES:
+        raise HTTPException(404, "unknown engine")
+    if not claude_review.ready():
+        raise HTTPException(400, "還沒設定 Claude API 金鑰")
+    if engine in claude_review.building:
+        return {"started": False}
+    if not claude_review.build_state(engine)["can"]:
+        raise HTTPException(400, "審查還不夠")
+    claude_review.building[engine] = "排隊中"
+    llm = ollama.resolve(llm_block(load_settings()), "ask")
+
+    def go():
+        try:
+            claude_review.build_errors.pop(engine, None)
+            claude_review.build_skill(engine, llm)
+        except Exception as e:  # noqa: BLE001
+            claude_review.build_errors[engine] = str(e)[:300]
+        finally:
+            claude_review.building.pop(engine, None)
+    threading.Thread(target=go, daemon=True).start()
+    return {"started": True}
+
+
 @app.put("/api/ledger/feedback")
 async def api_ledger_feedback(req: Request):
     _ev_body_check(req)
@@ -1569,6 +1658,7 @@ def _warm():
                     print("nav loop failed:", e)
                 _t.sleep(3 * 3600)
         threading.Thread(target=_nav_loop, daemon=True).start()
+    threading.Thread(target=claude_review.loop_forever, args=(lambda: ollama.resolve(llm_block(load_settings()), "ask"), _claude_auto), daemon=True).start()
     if os.environ.get("FT_EVENTS", "1") != "0":
         threading.Thread(target=events.loop_forever, args=(lambda: ollama.resolve(llm_block(load_settings()), "ask"),),
                          daemon=True).start()
