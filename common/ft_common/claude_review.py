@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import base64
 import hashlib
 import json
 import logging
@@ -21,6 +22,7 @@ import os
 import re
 import sqlite3
 import threading
+import time
 from pathlib import Path
 
 import httpx
@@ -93,7 +95,54 @@ _S = {"type": "string"}
 _arr = lambda x: {"type": "array", "items": x}  # noqa: E731
 
 
-def ask_claude(kind: str, system: str, user: str, schema: dict, max_tokens: int = 20000) -> dict:
+def langfuse(kind: str, engine: str, job: str, model: str, t0: int, usage: dict, out, error: str | None):
+    """每次呼叫記一筆 generation 到自架 Langfuse（OTLP/JSON）。沒設定就跳過；送不出去不影響審查。
+    只送模型、token、費用和 Claude 的回答；報告和市場資料本文不送。"""
+    host, pk, sk = (os.environ.get(f"FT_LANGFUSE_{k}", "").strip() for k in ("HOST", "PUBLIC_KEY", "SECRET_KEY"))
+    if not (host and pk and sk):
+        return
+    names = {"input": "input_tokens", "output": "output_tokens", "cache_read_input_tokens": "cache_read_input_tokens", "cache_creation_input_tokens": "cache_creation_input_tokens"}
+    tok = {k: int(usage.get(v) or 0) for k, v in names.items()}
+    tok = {k: v for k, v in tok.items() if v or k in ("input", "output")}
+    rate = {"input": PRICE[0], "output": PRICE[1], "cache_read_input_tokens": PRICE[0] * .1, "cache_creation_input_tokens": PRICE[0] * 1.25}
+    cost = {k: v * rate[k] / 1e6 for k, v in tok.items()}
+    a = {"langfuse.observation.type": "generation", "langfuse.observation.model.name": model, "gen_ai.system": "anthropic", "langfuse.trace.name": f"fin-terminal {kind}",
+         "langfuse.user.id": os.environ.get("FT_LANGFUSE_USER", "") or "arch", "langfuse.session.id": f"ft-{job or engine}",
+         "langfuse.observation.usage_details": json.dumps(tok), "langfuse.observation.cost_details": json.dumps({**cost, "total": sum(cost.values())}),
+         "langfuse.observation.metadata.engine": engine, "langfuse.observation.metadata.kind": kind,
+         "langfuse.observation.output": json.dumps(out, ensure_ascii=False)[:20000]}
+    if error:
+        a |= {"langfuse.observation.level": "ERROR", "langfuse.observation.status_message": error[:500]}
+    attrs = [{"key": k, "value": {"stringValue": str(v)}} for k, v in a.items()]
+    attrs.append({"key": "langfuse.trace.tags", "value": {"arrayValue": {"values": [{"stringValue": t} for t in ("fin-terminal", kind, "api")]}}})
+    span = {"traceId": os.urandom(16).hex(), "spanId": os.urandom(8).hex(), "name": f"claude-{kind}", "kind": 3, "startTimeUnixNano": str(t0),
+            "endTimeUnixNano": str(time.time_ns()), "attributes": attrs, "status": {"code": 2 if error else 1}}
+    body = {"resourceSpans": [{"resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "fin-terminal"}}]},
+                               "scopeSpans": [{"scope": {"name": "fin-terminal"}, "spans": [span]}]}]}
+    try:
+        with httpx.Client(timeout=8) as c:
+            r = c.post(f"{host.rstrip('/')}/api/public/otel/v1/traces", json=body,
+                       headers={"Authorization": "Basic " + base64.b64encode(f"{pk}:{sk}".encode()).decode(), "x-langfuse-ingestion-version": "4"})
+        if r.status_code >= 300:
+            log.warning("langfuse: HTTP %s", r.status_code)
+    except Exception as e:  # noqa: BLE001
+        log.warning("langfuse: %s", type(e).__name__)
+
+
+def ask_claude(kind: str, system: str, user: str, schema: dict, max_tokens: int = 20000, engine: str = "", job: str = "") -> dict:
+    """呼叫 Claude，成功或失敗都記一筆到 Langfuse（有設定的話）。"""
+    t0, info = time.time_ns(), {}
+    try:
+        out = _ask(kind, system, user, schema, max_tokens, info)
+    except ReviewError as e:
+        if ready():
+            langfuse(kind, engine, job, info.get("model") or MODEL, t0, info.get("usage") or {}, None, str(e))
+        raise
+    langfuse(kind, engine, job, info.get("model") or MODEL, t0, info.get("usage") or {}, out, None)
+    return out
+
+
+def _ask(kind: str, system: str, user: str, schema: dict, max_tokens: int, info: dict) -> dict:
     """一次 Messages API 呼叫，回傳符合 schema 的 JSON。思考的 token 也算在 max_tokens 裡，所以留寬一點。"""
     key = os.environ.get("FT_CLAUDE_API_KEY", "").strip()
     if not key:
@@ -115,6 +164,7 @@ def ask_claude(kind: str, system: str, user: str, schema: dict, max_tokens: int 
         raise ReviewError(f"Claude API {r.status_code} {why}：{msg}".replace(key, "***"))
     j = r.json()
     u = j.get("usage") or {}
+    info.update(model=j.get("model"), usage=u)
     tin = sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
     tout = int(u.get("output_tokens") or 0)
     with _conn() as c:                                                # 失敗的回答也要錢，先記帳
@@ -265,7 +315,7 @@ def review_job(engine: str, jid: str, force: bool = False) -> dict:
         user = (f"分析代理：{LABEL.get(engine, engine)}\n\n<已有的通則>\n" + ("\n".join(f"{x['id']}. {x['text']}" for x in have) or "（還沒有）")
                 + f"\n</已有的通則>\n\n<資料>\n{src or '（這次沒有保存分析時的原始資料，報告以外的數字都屬於無法查證）'}\n</資料>\n\n<報告>\n{report}\n</報告>")
         try:
-            j = ask_claude("review", REVIEW_SYSTEM, user, REVIEW_SCHEMA)
+            j = ask_claude("review", REVIEW_SYSTEM, user, REVIEW_SCHEMA, engine=engine, job=jid)
         except ReviewError as e:
             with _conn() as c:
                 c.execute("INSERT INTO fails VALUES(?,?,1,?,?) ON CONFLICT(job_id) DO UPDATE SET tries=tries+1, error=excluded.error, at=excluded.at", (jid, engine, str(e), _now()))
@@ -430,7 +480,7 @@ def _build(engine: str, llm: dict) -> dict:
     cur = active_skill(engine)
     j = ask_claude("distill", DISTILL_SYSTEM, f"分析代理：{LABEL.get(engine)}\n\n目前的技能：\n{cur['body'] if cur else '（還沒有）'}\n\n通則（出現次數）：\n"
                    + "\n".join(f"- {t}（{n} 次）" for t, n in top)
-                   + ("\n\n使用者停用的通則（不可以收進來，目前的技能裡有的也要刪掉）：\n" + "\n".join(f"- {t}" for t in off[:40]) if off else ""), DISTILL_SCHEMA)
+                   + ("\n\n使用者停用的通則（不可以收進來，目前的技能裡有的也要刪掉）：\n" + "\n".join(f"- {t}" for t in off[:40]) if off else ""), DISTILL_SCHEMA, engine=engine)
     body = render_skill(j)
     trial = []
     for k, (jid, m) in enumerate(tests):
@@ -440,7 +490,7 @@ def _build(engine: str, llm: dict) -> dict:
         b = ollama.ask(llm, sysm(body), m)
         flip = int(hashlib.sha256(f"{jid}{body}".encode()).hexdigest(), 16) % 2 == 1          # 新技能放甲或乙是隨機的
         x, y = (b, a) if flip else (a, b)
-        v = ask_claude("judge", JUDGE_SYSTEM, f"<資料>\n{m}\n</資料>\n\n<甲>\n{x[:4000]}\n</甲>\n\n<乙>\n{y[:4000]}\n</乙>", JUDGE_SCHEMA)
+        v = ask_claude("judge", JUDGE_SYSTEM, f"<資料>\n{m}\n</資料>\n\n<甲>\n{x[:4000]}\n</甲>\n\n<乙>\n{y[:4000]}\n</乙>", JUDGE_SCHEMA, engine=engine, job=jid)
         res = "平手" if v["winner"] == "平手" else "贏" if (v["winner"] == "甲") == flip else "輸"
         # 理由裡的甲乙換回新舊，不然看不懂
         why = re.sub("[甲乙]", lambda g: "新寫法" if (g[0] == "甲") == flip else "舊寫法", v["reason"])

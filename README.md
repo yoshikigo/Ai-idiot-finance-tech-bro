@@ -188,6 +188,7 @@
 - 技能只教寫法和證據，不教看多看空。看法對不對由「事後核對」用實際股價判斷。
 - 會送到 Anthropic：報告本文和當時的市場資料。不會送：持股、定期定額、淨值、交易日誌、執行紀錄。
 - 金鑰在 `~/.config/fin-terminal/claude.env`（權限 600），只有 `fin-terminal` 容器讀得到。可加 `FT_CLAUDE_MODEL`、`FT_CLAUDE_DAILY`（每天最多自動審幾篇，預設 8）。
+- 想在自架 Langfuse 看每次呼叫的 token 和費用：`./scripts/claude-review-setup.sh --langfuse`。tag 是 `fin-terminal`，另外有 `review`／`distill`／`judge`。只送 token、費用和 Claude 的回答，不送報告本文。換模型時記得一起改 `FT_CLAUDE_PRICE_IN`／`FT_CLAUDE_PRICE_OUT`。
 - 「讓學生重做、和原本比」的想法來自 [sybil-solutions/skill-distill](https://github.com/sybil-solutions/skill-distill)（MIT），程式自己寫。
 
 ### 市場健康度

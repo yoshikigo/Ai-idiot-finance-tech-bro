@@ -36,13 +36,18 @@ def C(tmp_path, monkeypatch):
     monkeypatch.setattr(notes, "SETTINGS", tmp_path / "settings.json")
     monkeypatch.setattr(notes, "_name", lambda t: "台積電")
     mock = TestClient(mock_ollama.app)
-    c.sent = []
+    c.sent, c.traces, c.lf_down = [], [], False
 
     class Client:
         def __init__(self, **k): ...
         def __enter__(self): return self
         def __exit__(self, *a): ...
         def post(self, url, json=None, headers=None):
+            if "/otel/" in url:
+                c.traces.append((url, json, headers))
+                if c.lf_down:
+                    raise c.httpx.ConnectError("down")
+                return type("R", (), {"status_code": 200})()
             c.sent.append(json)
             return mock.post(url.replace("http://claude.test", ""), json=json, headers=headers)
     monkeypatch.setattr(c.httpx, "Client", Client)
@@ -177,6 +182,28 @@ def test_errors_are_safe_and_stop_the_batch(C, monkeypatch):
     monkeypatch.setenv("FT_CLAUDE_API_KEY", "sk-test")
     monkeypatch.setattr(C, "DAILY", 1)
     assert C.tick(dict) == 1 and C.today_count() == 1
+
+
+def test_langfuse_gets_tokens_and_cost_but_no_report(C, monkeypatch):
+    C.put(job("a1"), job("a2"))
+    C.review_job("tradingagents", "a1")
+    assert not C.traces                                                                 # 沒設定就不送
+    for k, v in {"HOST": "http://lf.test/", "PUBLIC_KEY": "pk-lf-x", "SECRET_KEY": "sk-lf-y"}.items():
+        monkeypatch.setenv(f"FT_LANGFUSE_{k}", v)
+    C.lf_down = True                                                                    # Langfuse 掛掉也照樣審完
+    assert C.review_job("tradingagents", "a2")["score"] == 60
+    url, body, head = C.traces[0]
+    span = body["resourceSpans"][0]["scopeSpans"][0]["spans"][0]
+    a = {x["key"]: x["value"].get("stringValue") for x in span["attributes"]}
+    tok, cost = (json.loads(a[f"langfuse.observation.{k}_details"]) for k in ("usage", "cost"))
+    assert url == "http://lf.test/api/public/otel/v1/traces" and head["Authorization"].startswith("Basic ") and a["langfuse.session.id"] == "ft-a2"
+    assert tok["output"] == 900 and cost["total"] == pytest.approx((tok["input"] * 2 + 900 * 10) / 1e6)
+    flat = json.dumps(body, ensure_ascii=False)
+    assert "月營收年增 12%" not in flat and "sk-test" not in flat and "股價站上月線" not in flat
+    monkeypatch.setenv("FT_CLAUDE_API_KEY", "sk-wrong")
+    with pytest.raises(C.ReviewError):
+        C.review_job("tradingagents", "a1", force=True)
+    assert C.traces[-1][1]["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["status"]["code"] == 2
 
 
 def test_skill_length_is_capped(C):

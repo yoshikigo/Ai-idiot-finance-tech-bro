@@ -2,6 +2,13 @@
 
 各版本新增功能的詳細說明（新的在上面）。使用方式請看 [README](README.md)。
 
+## 💰 Claude 審查記進 Langfuse（2026.12.24-69）
+
+- 每次呼叫 Claude（審查、整理技能、測試評分）記一筆到自架 Langfuse：模型、token、費用、耗時；失敗記成 ERROR。tag：`fin-terminal`、`review`／`distill`／`judge`、`api`。
+- 選用：`./scripts/claude-review-setup.sh --langfuse`，可沿用 food-photo 的 key。沒設定就不送，Langfuse 掛掉不影響審查。
+- 不送報告本文和市場資料，只送 token、費用和 Claude 的回答。
+- 設定腳本：Hermes 設定檔屬於容器使用者時也讀得到。
+
 ## 🔧 Claude 審查輸出上限（2026.12.24-68）
 
 - 從 12,000 調到 20,000 token：Sonnet 5.6 的思考也算在內，長報告比較不會被截斷。只收實際用掉的費用。
