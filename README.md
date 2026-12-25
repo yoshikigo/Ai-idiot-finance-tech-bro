@@ -433,10 +433,23 @@ TradingAgents 每個代理人都看得到；投資大師每位大師；FinGPT �
 | 「台積電該買還是賣」「0050 未來一個月預測」 | `ft.py decide 台積電`／`ft.py forecast 0050 --days 20` |
 | 「用 Kronos 看 0050 K 線預測」 | `ft.py kronos 0050 --days 20` |
 | 「找營收連續成長、投信在買的股票」 | `ft.py strategy "營收連續成長、投信在買"` |
+| 「幫我測試：營收連續成長、投信在買的股票」→「測試 S1」→「追蹤 S1」 | `ft.py lab draft "…"` → `ft.py lab test S1` → `ft.py lab track S1` |
+| 「我的策略表現怎樣」 | `ft.py lab status` |
+| 「外資期貨多還是空」「台灣經濟好不好」「0050 和 0056 比」 | `ft.py chips 台股`／`ft.py econ 台灣`／`ft.py compare 0050 0056` |
 | 「台海最近有什麼動靜」 | `ft.py world 台灣` |
 | 「用 TradingAgents 分析 2330」 | `ft.py analyze tradingagents 2330`（沒跑完回 PENDING，再用 `ft.py job` 接著等） |
 
 `ft.py` 只用 Python 標準函式庫，輸出純文字並截在 4500 字內（適合 LINE）。完整指令：`hermes/fin-terminal/scripts/ft.py --help`。
+
+#### 一句話測試策略
+
+在 LINE 或 Open WebUI 說一句選股想法，分三步，每一步都等你回覆：
+
+1. **條件**：本機 AI 把想法變成選股條件，給你看對不對。
+2. **測試**：回測（扣成本）、每筆期望值、和隨機選股比、前後半段比、蒙地卡羅。過不過由程式判斷，五關全過才算通過：至少 30 筆交易、贏過 0050、扣成本後平均每筆有賺、隨機選股做得一樣好的機率在 5% 以下、後半段沒有失效。90 天內測到第 5 個想法起，5% 改嚴成 1%，因為試越多越容易碰巧過關。
+3. **追蹤**：通過的才能用假錢追蹤，每天收盤後更新，之後和回測、0050 核對。
+
+AI 只負責把中文變成條件和傳話；數字、順序、過關與否都在 `common/ft_common/stratlab.py`。沒有真實下單，也讀不到持股。限台股。
 
 ### Open WebUI
 

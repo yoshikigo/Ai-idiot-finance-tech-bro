@@ -7,13 +7,14 @@ codes ("2330", "00679B"), Yahoo symbols ("AAPL", "^TWII") and fund ids ("FUND:D:
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 
-from ft_common import context, dca, edgar, fomc, toolkit, events, focus, fred, funds, fx, ledger, notes, sectors, supplychain, twmacro, twmarket, world
+from ft_common import chips, context, dca, econtemp, edgar, etfcmp, fomc, stratlab, toolkit, events, focus, fred, funds, fx, ledger, notes, sectors, supplychain, twmacro, twmarket, world
 
 router = APIRouter(prefix="/api/agent")
 _hooks: dict = {}  # set by app.py: settings loader, llm block, engines map
@@ -497,6 +498,156 @@ async def strategy(q: str = "", backtest: bool = True, top: int = 15, plain: boo
     return _out("\n".join(lines), plain, {k: d.get(k) for k in ("spec", "metrics", "picks", "yearly")}, format)
 
 
+# ---------------------------------------------------------------- 一句話測試策略：草稿 → 測試 → 模擬追蹤（順序和過關與否由程式把關）
+_testing: dict[str, asyncio.Task] = {}
+_track_lock = asyncio.Lock()
+
+
+def _x_ft(req: Request):
+    if req.headers.get("x-ft") != "1":
+        raise HTTPException(403, "缺少 X-FT 標頭")
+
+
+async def _lab(method: str, path: str, body: dict | None = None, timeout: float = 900):
+    url = _hooks["engines"].get("research")
+    if not url:
+        raise HTTPException(404, "沒有設定 research 引擎")
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as c:
+            r = await c.request(method, f"{url}/{path}", json=body)
+    except httpx.HTTPError as e:
+        raise HTTPException(503, "策略研究引擎沒有回應（systemctl --user status ft-research）") from e
+    if r.status_code >= 400:
+        try:
+            msg = str(r.json().get("detail"))
+        except ValueError:
+            msg = "策略研究引擎計算失敗"
+        raise HTTPException(r.status_code, msg)
+    return r.json()
+
+
+def _pick(sid: str) -> dict:
+    try:
+        return stratlab.get(sid)
+    except ValueError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@router.post("/lab/draft")
+async def lab_draft(req: Request, q: str = "", plain: bool = False, format: str = "text"):  # noqa: A002
+    """中文選股想法 → 條件。只給使用者看，不會開始測試。"""
+    _x_ft(req)
+    q = q.strip()
+    if not 2 <= len(q) <= 500:
+        raise HTTPException(400, "請用一兩句話描述選股想法，例如：營收連續成長、投信在買的股票")
+    cat = await _lab("GET", "catalog")
+    pre = next((p for p in cat["presets"] if q in (p["id"], p["name"])), None)
+    if pre:
+        spec, expl = {**cat["defaults"], **pre}, pre.get("description", "")
+    else:
+        d = await _lab("POST", "ai", {"prompt": q, "llm": _hooks["llm_block"](_hooks["load_settings"]())})
+        spec, expl = d["spec"], d.get("explanation", "")
+    spec = spec | {k: cat["defaults"][k] for k in stratlab.FIXED if k in cat["defaults"]}
+    x = await asyncio.to_thread(stratlab.add, q, spec, expl)
+    return _out(stratlab.draft_text(x, cat["rebalance"]), plain, x, format)
+
+
+async def _lab_run(x: dict):
+    bt = await _lab("POST", "backtest", {"spec": x["spec"]})
+    va = await _lab("POST", "validate", {"spec": x["spec"], "params": None}, 1800)
+    j = stratlab.judge(bt["metrics"], va, await asyncio.to_thread(stratlab.tested_recently, bt["spec"]))
+    r = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "metrics": bt["metrics"], "mc": {k: v for k, v in (va.get("mc") or {}).items() if k != "curve"}, "judge": j}
+    return await asyncio.to_thread(lambda: stratlab.patch(x["id"], result=r, spec=bt["spec"], stage="tracking" if x["stage"] == "tracking" else "tested"))
+
+
+@router.post("/lab/test")
+async def lab_test(req: Request, id: str = "", wait: int = 480, plain: bool = False, format: str = "text"):  # noqa: A002
+    """回測、期望值、隨機選股、蒙地卡羅，由程式判斷過不過。太久就先回 PENDING，再呼叫一次接著等。"""
+    _x_ft(req)
+    x = _pick(id)
+    t = _testing.get(x["id"])
+    if t is None:
+        t = _testing[x["id"]] = asyncio.create_task(_lab_run(x))
+    try:
+        x = await asyncio.wait_for(asyncio.shield(t), max(1, min(wait, 540)))
+    except asyncio.TimeoutError:
+        return _out(f"PENDING {x['id']}\n還在測試，再執行一次同樣的指令會接著等。", plain, None, format)
+    finally:
+        if t.done():
+            _testing.pop(x["id"], None)
+    return _out(stratlab.result_text(x), plain, x, format)
+
+
+@router.post("/lab/track")
+async def lab_track(req: Request, id: str = "", plain: bool = False, format: str = "text"):  # noqa: A002
+    """開始用假錢追蹤。沒測試過或沒通過就拒絕。"""
+    _x_ft(req)
+    async with _track_lock:            # 連按兩次不會開兩個
+        return await _lab_track(id, plain, format)
+
+
+async def _lab_track(sid: str, plain: bool, fmt: str):
+    x = _pick(sid)
+    if x["stage"] == "draft":
+        raise HTTPException(409, f"{x['id']} 還沒測試。先測試，五關全過才能追蹤。")
+    if x["stage"] == "tracking":
+        return _out(f"{x['id']} 已經在追蹤了，問「我的策略表現怎樣」就能看結果。", plain, None, fmt)
+    if not x["result"]["judge"]["ok"]:
+        bad = "、".join(g["name"] for g in x["result"]["judge"]["gates"] if not g["ok"])
+        raise HTTPException(409, f"{x['id']} 沒有通過（{bad}），所以不能開始追蹤。")
+    t = await _lab("POST", "tracks", {"spec": x["spec"], "name": f"{x['spec']['name']}（{x['id']}）"})
+    await asyncio.to_thread(lambda: stratlab.patch(x["id"], stage="tracking", track=t["id"]))
+    return _out(f"✅ 開始用假錢追蹤「{t['name']}」。\n每天收盤後自動更新，滿 20、60、120、250 個交易日會和回測、0050 核對。\n隨時可以問「我的策略表現怎樣」。", plain, {"track": t["id"]}, fmt)
+
+
+@router.get("/lab/status")
+async def lab_status(id: str = "", plain: bool = False, format: str = "text"):  # noqa: A002
+    """沒有 id＝全部模擬追蹤的表現；有 id＝那個策略的條件或測試結果。"""
+    if id:
+        x = _pick(id)
+        return _out(stratlab.result_text(x) if x.get("result") else stratlab.draft_text(x, (await _lab("GET", "catalog"))["rebalance"]), plain, x, format)
+    ts = await _lab("GET", "tracks")
+    return _out(stratlab.tracks_text(ts), plain, ts, format)
+
+
+# ---------------------------------------------------------------- 籌碼溫度、經濟溫度、ETF 比較（文字和網頁上給 AI 的一樣）
+def _market_of(q: str, table) -> str:
+    q = q.strip().lower()
+    return next((k for k, words in table if any(w in q for w in words)), table[0][0])
+
+
+@router.get("/chips")
+def chips_(q: str = "", plain: bool = False, format: str = "text"):  # noqa: A002
+    m = _market_of(q, (("tw", ("台", "tw")), ("us", ("美", "us", "s&p")), ("crypto", ("幣", "加密", "crypto", "btc"))))
+    try:
+        r = chips.read(m)
+    except ValueError as e:
+        raise HTTPException(503, str(e)) from e
+    return _out(chips.facts(r) + "\n\n期貨大戶淨空常是替現股避險或套利，不等於看壞。", plain, r, format)
+
+
+@router.get("/econ")
+def econ_(q: str = "", plain: bool = False, format: str = "text"):  # noqa: A002
+    m = _market_of(q, (("tw", ("台", "tw")), ("us", ("美", "us"))))
+    try:
+        r = econtemp.read(m)
+    except ValueError as e:
+        raise HTTPException(503, str(e)) from e
+    return _out(re.sub(r"（[a-z]+）", "", econtemp.facts(r)), plain, r, format)
+
+
+@router.get("/compare")
+def compare_(q: str, range: str = "ytd", plain: bool = False, format: str = "text"):  # noqa: A002
+    syms, bad = _resolve_all(q)
+    if bad:
+        raise HTTPException(404, "找不到：" + "、".join(bad))
+    try:
+        r = etfcmp.read([s for s in syms if not s.startswith(context.FUND_PREFIX)], range)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    return _out(etfcmp.facts(r) + "\n\n總報酬假設配息再投入，沒扣稅和手續費；殖利率高不等於賺得多。", plain, r, format)
+
+
 # ---------------------------------------------------------------- AI engines
 ENGINE_ALIASES = {"tradingagents": "tradingagents", "ta": "tradingagents", "交易": "tradingagents",
                   "hedgefund": "hedgefund", "hf": "hedgefund", "大師": "hedgefund",
@@ -645,6 +796,13 @@ HELP = """FT Terminal agent API（全部 GET，除了 analyze）
 /api/agent/forecast?q=0050&h=30                   TimesFM 趨勢預測（中位數、80% 區間、回測）
 /api/agent/decide?q=2330&h=20                     Laya 交易判斷（買進／持有／觀望／賣出／放空 %）
 /api/agent/strategy?q=營收成長動能  或 ?q=中文選股想法   FinLab 式選股＋回測（q 空白＝列出內建策略）
+POST /api/agent/lab/draft?q=中文選股想法            一句話測試策略①：AI 轉成條件（POST 都要帶標頭 X-FT: 1）
+POST /api/agent/lab/test?id=S3                    ②回測＋可信度＋蒙地卡羅，程式判斷過不過（PENDING 就再呼叫一次）
+POST /api/agent/lab/track?id=S3                   ③通過的才能用假錢追蹤
+/api/agent/lab/status  或 ?id=S3                  模擬追蹤的表現／某個策略的結果
+/api/agent/chips?q=台股|美股|加密                  籌碼溫度
+/api/agent/econ?q=台灣|美國                        經濟溫度
+/api/agent/compare?q=0050,0056&range=1y           ETF 比較（ytd|1y|3y|5y）
 /api/agent/watchlist   /api/agent/brief           自選清單 / 盤後簡報
 /api/agent/focus                                  今日焦點（供應鏈題材漲跌、強弱勢股、三大法人、新聞、AI 今日重點）
 /api/agent/macro                                  美國總經（FRED）

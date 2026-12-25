@@ -32,6 +32,13 @@
   ft.py kronos 0050 [--days 30]             Kronos K 線預測（抽樣路徑的中位數、80% 區間、收高比例、回測）
   ft.py decide 2330 [--days 20]             Laya 交易判斷：買進／持有／觀望／賣出／放空 各幾 %（5/20/60 日）
   ft.py strategy [內建策略名稱 | "中文選股想法"] [--no-backtest]   選股名單＋回測（空白＝列出內建策略）
+  ft.py lab draft "營收連續成長、投信在買"    一句話測試策略①：AI 把想法變成條件（要先給使用者看）
+  ft.py lab test S3                         ②回測＋可信度＋蒙地卡羅，程式判斷過不過（PENDING 就再執行一次）
+  ft.py lab track S3                        ③通過後才能用假錢追蹤
+  ft.py lab status [S3]                     模擬追蹤的表現（或某個策略的結果）
+  ft.py chips [台股|美股|加密]               籌碼溫度：期貨大戶押哪邊、Put/Call 比、以前準不準
+  ft.py econ [台灣|美國]                     經濟溫度：景氣燈號／芝加哥聯準銀行指數＋成長、通膨、就業、利率
+  ft.py compare 0050 0056 00878 [--range ytd|1y|3y|5y]   ETF／股票比較：總報酬、殖利率、最大跌幅
   ft.py world [2603 | --region 台灣,紅海]    現實世界訊號（God's Eye View：地震、軍機、航運、氣旋）
   ft.py review                              AI 預測回顧：過去的預測準不準
   ft.py analyze tradingagents 2330 [--param debate_rounds=2] [--wait 540]
@@ -49,12 +56,12 @@ import urllib.request
 BASE = os.environ.get("FT_URL", "http://127.0.0.1:8130").rstrip("/")
 
 
-def call(path, params=None, body=None, timeout=60):
+def call(path, params=None, body=None, timeout=60, post=False):
     q = dict(params or {})
     q.setdefault("plain", "1")
     url = f"{BASE}/api/agent/{path}?{urllib.parse.urlencode(q)}"
-    data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"} if data else {})
+    data = json.dumps(body).encode() if body is not None else b"" if post else None
+    req = urllib.request.Request(url, data=data, headers={"X-FT": "1", **({"Content-Type": "application/json"} if data else {})})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.read().decode("utf-8")
@@ -86,6 +93,7 @@ def main():
     ap.add_argument("--amount", type=float, default=5000, help="dca: TWD per debit")
     ap.add_argument("--expiry", default="", help="options: expiry YYYY-MM-DD")
     ap.add_argument("--market", default="all", help="intel: tw | us | all")
+    ap.add_argument("--range", default="ytd", choices=["ytd", "1y", "3y", "5y"], help="compare: period")
     ap.add_argument("--years", type=float, default=5, help="dca: years to backtest")
     ap.add_argument("--dca-days", default="6", help="dca: debit days of the month, e.g. 6,16,26")
     a = ap.parse_args()
@@ -153,6 +161,24 @@ def main():
         out = call("decide", {"q": words, "h": a.days if a.days in (5, 20, 60) else 20}, timeout=600)
     elif c == "world":
         out = call("world", {"q": words, "region": a.region}, timeout=60)
+    elif c == "lab":
+        step, rest = (a.args[0] if a.args else "status"), " ".join(a.args[1:]).strip()
+        if step == "draft":
+            out = call("lab/draft", {"q": rest}, timeout=590, post=True)
+        elif step == "test":
+            out = call("lab/test", {"id": rest, "wait": min(a.wait, 540)}, timeout=590, post=True)
+        elif step == "track":
+            out = call("lab/track", {"id": rest}, timeout=300, post=True)
+        elif step == "status":
+            out = call("lab/status", {"id": rest}, timeout=120)
+        else:
+            sys.exit("用法：ft.py lab draft <想法> ｜ test <編號> ｜ track <編號> ｜ status [編號]")
+    elif c == "chips":
+        out = call("chips", {"q": words}, timeout=180)
+    elif c == "econ":
+        out = call("econ", {"q": words}, timeout=180)
+    elif c == "compare":
+        out = call("compare", {"q": ",".join(a.args), "range": a.range}, timeout=180)
     elif c == "review":
         out = call("review", timeout=180)
     elif c == "news":

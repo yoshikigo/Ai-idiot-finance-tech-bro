@@ -1,7 +1,7 @@
 """
 title: FT Terminal 金融終端
 author: fin-terminal
-version: 0.18.0
+version: 0.19.0
 description: 台股／美股即時報價、台股 ETF（淨值、折溢價、配息、成分股、排行）、境內外基金淨值、市場總覽、今日焦點、供應鏈地圖（含美國同類對照）、市場重大事件、中文新聞、世界事件、TimesFM 預測、Laya 判斷、策略選股，以及本機 AI 投資分析（TradingAgents、FinGPT、投資大師、Qlib、FinRL）。資料來自自架的 FT Terminal（不含任何人的持股）。
 required_open_webui_version: 0.5.0
 """
@@ -27,11 +27,11 @@ class Tools:
         self.valves = self.Valves()
 
     # ------------------------------------------------------------------ helpers
-    async def _get(self, path: str, params: dict, timeout: Optional[int] = None) -> str:
+    async def _get(self, path: str, params: dict, timeout: Optional[int] = None, post: bool = False) -> str:
         url = f"{self.valves.FT_URL.rstrip('/')}/api/agent/{path}"
         try:
             async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=timeout or self.valves.TIMEOUT)) as s:
-                async with s.get(url, params={k: str(v) for k, v in params.items()}) as r:
+                async with s.request("POST" if post else "GET", url, params={k: str(v) for k, v in params.items()}, headers={"X-FT": "1"}) as r:
                     text = await r.text()
                     if r.status >= 400:
                         return f"FT Terminal 錯誤 {r.status}：{text[:500]}"
@@ -404,6 +404,79 @@ class Tools:
         """
         await self._status(__event_emitter__, "策略選股中（AI 轉條件＋回測）")
         out = await self._get("strategy", {"q": idea, "backtest": "1" if backtest else "0"}, timeout=900)
+        await self._status(__event_emitter__, "完成", True)
+        return out
+
+    async def strategy_draft(self, idea: str, __event_emitter__: Emitter = None) -> str:
+        """
+        一句話測試策略，第 1 步：把使用者的台股選股想法變成條件，給一個編號（例如 S3）。把結果原樣給使用者看，然後停下來等使用者回覆，不可以自己接著呼叫 strategy_test。使用者說條件不對時，把原本的想法加上要改的地方再呼叫一次。
+        :param idea: 使用者的原話，例如 "營收連續成長、投信在買的股票"
+        :return: 條件清單與編號
+        """
+        await self._status(__event_emitter__, "把想法變成條件")
+        out = await self._get("lab/draft", {"q": idea}, timeout=900, post=True)
+        await self._status(__event_emitter__, "請確認條件", True)
+        return out
+
+    async def strategy_test(self, strategy_id: str, __event_emitter__: Emitter = None) -> str:
+        """
+        一句話測試策略，第 2 步：使用者看過條件並同意後才呼叫。回測、期望值、隨機選股、蒙地卡羅，由程式判斷過不過。把結果原樣給使用者看，不要改數字，沒通過時不要說「其實還不錯」。
+        :param strategy_id: 編號，例如 "S3"
+        :return: 五個關卡的結果；開頭是 PENDING 就告訴使用者還在測，稍後再呼叫一次
+        """
+        await self._status(__event_emitter__, f"測試 {strategy_id}（可能要幾分鐘）")
+        out = await self._get("lab/test", {"id": strategy_id, "wait": 480}, timeout=600, post=True)
+        await self._status(__event_emitter__, "完成", True)
+        return out
+
+    async def strategy_track(self, strategy_id: str, __event_emitter__: Emitter = None) -> str:
+        """
+        一句話測試策略，第 3 步：通過測試、而且使用者明確說要追蹤時才呼叫。用假錢從今天開始模擬，不會真的下單（這個系統沒有下單功能）。沒通過的會被拒絕。
+        :param strategy_id: 編號，例如 "S3"
+        :return: 是否開始追蹤
+        """
+        out = await self._get("lab/track", {"id": strategy_id}, timeout=300, post=True)
+        await self._status(__event_emitter__, "完成", True)
+        return out
+
+    async def strategy_status(self, strategy_id: str = "", __event_emitter__: Emitter = None) -> str:
+        """
+        模擬追蹤中的策略表現怎樣（和 0050、和回測比）。使用者問「我的策略表現怎樣」時用。
+        :param strategy_id: 留空＝全部追蹤中的策略；填編號＝那個策略的條件或測試結果
+        :return: 每個策略的報酬、同期 0050、是否符合預期、下次換股日
+        """
+        out = await self._get("lab/status", {"id": strategy_id}, timeout=120)
+        await self._status(__event_emitter__, "完成", True)
+        return out
+
+    async def get_chips(self, market: str = "台股", __event_emitter__: Emitter = None) -> str:
+        """
+        籌碼溫度：期貨大戶押多還是押空、Put/Call 比、融資或資金費率，以及以前這種時候之後的漲跌。期貨大戶淨空常是避險，不等於看壞。
+        :param market: 台股、美股 或 加密
+        :return: 文字摘要
+        """
+        out = await self._get("chips", {"q": market}, timeout=180)
+        await self._status(__event_emitter__, "完成", True)
+        return out
+
+    async def get_economy(self, country: str = "台灣", __event_emitter__: Emitter = None) -> str:
+        """
+        經濟溫度：台灣（景氣燈號）或美國（芝加哥聯準銀行全國活動指數）現在偏冷還是偏熱，加上成長、通膨、就業、利率。
+        :param country: 台灣 或 美國
+        :return: 文字摘要
+        """
+        out = await self._get("econ", {"q": country}, timeout=180)
+        await self._status(__event_emitter__, "完成", True)
+        return out
+
+    async def compare_etfs(self, symbols: str, period: str = "ytd", __event_emitter__: Emitter = None) -> str:
+        """
+        比較幾檔 ETF 或股票：含息總報酬、殖利率、最大跌幅。殖利率高不等於賺得多。
+        :param symbols: 逗號分隔，例如 "0050,0056,00878"
+        :param period: ytd（今年）、1y、3y 或 5y
+        :return: 文字摘要
+        """
+        out = await self._get("compare", {"q": symbols, "range": period}, timeout=180)
         await self._status(__event_emitter__, "完成", True)
         return out
 
