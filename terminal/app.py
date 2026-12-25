@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, Res
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import alerts, beta, brief, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, possize, sectors, supplychain, twmacro, twmarket, world, zhtw
+from ft_common import alerts, beta, brief, chips, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, possize, sectors, supplychain, twmacro, twmarket, world, zhtw
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -1141,7 +1141,7 @@ def _card_read(kind: str, s: str, n: str | None = None) -> dict:
         if bad:
             raise HTTPException(400, f"找不到「{'、'.join(bad)[:80]}」（基金不能放進來比）")
         s = ",".join(got.values())
-    sym = s if kind in ("rotation", "etfcmp", "cryptomood", "econtemp") else context.resolve(s) or s.upper()
+    sym = s if kind in ("rotation", "etfcmp", "cryptomood", "econtemp", "chips") else context.resolve(s) or s.upper()
     try:
         if kind == "etfcmp":
             return etfcmp.read(sym.split(","), n or "ytd")
@@ -1149,6 +1149,8 @@ def _card_read(kind: str, s: str, n: str | None = None) -> dict:
             return cryptomood.read()
         if kind == "econtemp":
             return econtemp.read(s)
+        if kind == "chips":
+            return chips.read(s)
         return ema.read(sym, n) if kind == "ema" else timemachine.read(sym, n) if kind == "time" else {"five": five, "beta": beta, "kd": kd, "rotation": rotation}[kind].read(sym)
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
@@ -1162,7 +1164,7 @@ def _card(kind: str, s: str, n: str | None = None) -> dict:
     try:
         ai = json.loads(_card_file(kind, r).read_text())
         if ai.get("as_of") == r["as_of"]:
-            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key, "kd": kd.key, "rotation": rotation.key, "time": timemachine.key, "etfcmp": etfcmp.key, "cryptomood": cryptomood.key, "econtemp": econtemp.key}[kind](r)
+            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key, "kd": kd.key, "rotation": rotation.key, "time": timemachine.key, "etfcmp": etfcmp.key, "cryptomood": cryptomood.key, "econtemp": econtemp.key, "chips": chips.key}[kind](r)
             r["ai"] = {**zhtw.walk(ai), "stale": ai.get("key") != key}
     except (OSError, ValueError):
         pass
@@ -1177,7 +1179,7 @@ async def _card_ai(kind: str, req: Request) -> dict:
     r = await run_in_threadpool(_card_read, kind, str(b.get("s") or ""), str(b.get("n") or "") or None)
     llm = ollama.resolve(llm_block(load_settings()), "ask")
     try:
-        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta, "kd": kd, "rotation": rotation, "time": timemachine, "etfcmp": etfcmp, "cryptomood": cryptomood, "econtemp": econtemp}[kind].explain, r, llm)
+        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta, "kd": kd, "rotation": rotation, "time": timemachine, "etfcmp": etfcmp, "cryptomood": cryptomood, "econtemp": econtemp, "chips": chips}[kind].explain, r, llm)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except Exception as e:  # noqa: BLE001
@@ -1302,6 +1304,17 @@ def api_possize(s: str, pct: float = 10):
         raise HTTPException(400, str(e)) from e
     except Exception as e:  # noqa: BLE001
         _err(e)
+
+
+@app.get("/api/chips")
+def api_chips(s: str = "tw"):
+    """籌碼溫度：s＝tw／us／crypto。期貨大戶的淨部位、選擇權 Put/Call 比，附歷史檢查。"""
+    return _card("chips", s)
+
+
+@app.post("/api/chips/ai")
+async def api_chips_ai(req: Request):
+    return await _card_ai("chips", req)
 
 
 @app.get("/api/time/before")
@@ -1786,6 +1799,8 @@ def _warm():
         threading.Thread(target=_nav_loop, daemon=True).start()
     if os.environ.get("FT_DIGEST", "1") != "0":
         threading.Thread(target=digest.loop_forever, args=(lambda: ollama.resolve(llm_block(load_settings()), "ask"),), daemon=True).start()
+    if os.environ.get("FT_CHIPS", "1") != "0" and not market.FAKE:
+        threading.Thread(target=chips.loop_forever, daemon=True).start()
     threading.Thread(target=claude_review.loop_forever, args=(lambda: ollama.resolve(llm_block(load_settings()), "ask"), _claude_auto), daemon=True).start()
     if os.environ.get("FT_EVENTS", "1") != "0":
         threading.Thread(target=events.loop_forever, args=(lambda: ollama.resolve(llm_block(load_settings()), "ask"),),

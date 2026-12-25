@@ -1501,3 +1501,7 @@ body.clean .ec-chip { background: var(--fill); border: 0; }
 
 /* 部位大小 */
 .ps-big { font-size: 20px; margin: 2px 0 8px; } .ps-big b { font-size: 28px; font-variant-numeric: tabular-nums; } .ps-big .muted { font-size: 15px; }
+
+/* 籌碼溫度 */
+@media (min-width: 821px) { .five.plain.chips-card .five-row summary { grid-template-columns: 150px 1fr auto 14px; } }
+.chips-card .five-row .five-t { white-space: normal; }

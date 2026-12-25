@@ -186,6 +186,20 @@
 
 「加密貨幣」頁報價下面：恐懼與貪婪指數（[Alternative.me](https://alternative.me/crypto/fear-and-greed-index/)）、BTC／ETH 的資金費率與未平倉金額（OKX），都不用金鑰。附「恐懼的時候買，真的比較好嗎」的歷史檢查。一個來源連不上不影響其他的。
 
+### 籌碼溫度（台股、美股、加密貨幣）
+
+![籌碼溫度](docs/screenshots/38-chips.png)
+
+`籌碼溫度`、`籌碼溫度 美股`、`籌碼溫度 加密`：期貨大戶押哪一邊、選擇權 Put/Call 比，和自己平常比；附「跟著做真的比較好嗎」歷史檢查，只用當時已經公布的資料。
+
+| 市場 | 期貨大戶 | Put/Call 比 |
+|---|---|---|
+| 台股 | [期交所](https://www.taifex.com.tw/cht/3/futContractsDate)：外資、投信、自營商的臺股期貨淨部位（每日） | 期交所臺指選擇權（每日） |
+| 美股 | [CFTC](https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm)：資產管理公司、避險基金的 E-mini S&P 500 淨部位（每週） | SPY 兩個月內到期（Yahoo，從安裝日開始記） |
+| 加密貨幣 | CFTC：CME 比特幣期貨（每週） | Deribit 比特幣、以太幣（從安裝日開始記） |
+
+第一次開台股會在背景補三年資料（期交所只留三年，之後由終端自己累積）。資料存在 `data/chips.json`；`FT_CHIPS=0` 關閉背景收集。
+
 ### 部位大小計算機
 
 ![部位大小](docs/screenshots/37-possize.png)
