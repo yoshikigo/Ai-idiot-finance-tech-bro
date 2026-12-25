@@ -115,7 +115,9 @@ def _fng() -> dict:
         rec = _record(rows, s)
     except Exception:  # noqa: BLE001 — 沒有 BTC 價格就只少這張表
         rec = None
-    return {"date": d, "value": v, "zone": ZONES[c], "ago": ago, "series": [{"t": x[0], "v": x[1]} for x in rows[-365:]], "record": rec,
+    yr = rows[-365:]
+    lo, hi = min(yr, key=lambda x: x[1]), max(yr, key=lambda x: x[1])
+    return {"date": d, "value": v, "zone": ZONES[c], "min": {"value": lo[1], "date": lo[0]}, "max": {"value": hi[1], "date": hi[0]}, "ago": ago, "series": [{"t": x[0], "v": x[1]} for x in rows[-365:]], "record": rec,
             "old": (dt.datetime.now(dt.timezone.utc).date() - dt.date.fromisoformat(d)).days > 2}
 
 
@@ -163,14 +165,15 @@ AI_SYSTEM = (
     "你在教完全沒有投資經驗的新手看懂「加密市場溫度」：恐懼與貪婪指數 0 是極度恐懼、100 是極度貪婪；資金費率是永續合約裡做多和做空的人互相付的錢，正的代表做多的付給做空的；"
     "未平倉金額是還沒結清的合約總額。請用繁體中文（台灣用語）、像跟朋友聊天一樣解釋，可以用生活化的比喻；專有名詞要馬上解釋。\n"
     "規則：\n1. 分區照給的寫，不可以改。\n2. 只能用提供的數字，照抄，不要自己算新的數字。\n3. 不可以叫人買或賣，不可以預測漲跌，也不可以說恐懼時就是機會。\n"
-    "4. 不要編造原因，資料裡沒有。\n5. 未平倉變多不能說成看漲，每一張合約都同時有人做多、有人做空。\n6. 回測說看不出差別，就要老實講。\n"
+    "4. 不要編造原因，資料裡沒有。\n5. 未平倉變多不能說成看漲，每一張合約都同時有人做多、有人做空。\n6. 回測說看不出差別，就要老實講。\n7. 中間有沒有變化，要看給的最低和最高，不可以只看幾個時間點就說一直都一樣。\n"
     '只輸出 JSON：{"summary":"2～3 句，現在整體氣氛","fng":"1～2 句，恐懼與貪婪指數","funding":"1～2 句，資金費率","oi":"1～2 句，未平倉","remind":"1 句，新手最容易誤會什麼"}，沒有資料的那項就不要寫')
 
 
 def facts(r: dict) -> str:
     L, f = [f"資料日 {r['as_of']}"], r["fng"]
     if f:
-        L.append(f"恐懼與貪婪指數 {f['value']}（{f['zone']}）；" + "、".join(f"{k} {x['value']}（{x['zone']}）" for k, x in f["ago"].items()))
+        L.append(f"恐懼與貪婪指數 {f['value']}（{f['zone']}）；" + "、".join(f"{k} {x['value']}（{x['zone']}）" for k, x in f["ago"].items())
+                 + f"；近一年最低 {f['min']['value']}（{f['min']['date']}）、最高 {f['max']['value']}（{f['max']['date']}）")
         if f["record"]:
             L.append("以前準不準：" + f["record"]["text"])
     for c, x in r["coins"].items():

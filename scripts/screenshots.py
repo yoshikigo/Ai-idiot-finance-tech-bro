@@ -130,6 +130,9 @@ async def main(only):
             await pg.locator("[aria-label='加密市場溫度']").evaluate("e => e.scrollIntoView()")
             await pg.wait_for_timeout(500)
             await shot(pg, "34-cryptomood")
+        if want("35-econtemp"):
+            await cmd(pg, "台灣經濟", 5000)
+            await shot(pg, "35-econtemp")
         if want("32-digest"):
             await cmd(pg, "每日摘要", 1500)
             await pg.get_by_role("button", name="現在整理今天的摘要").click()

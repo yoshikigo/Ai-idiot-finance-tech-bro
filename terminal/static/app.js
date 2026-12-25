@@ -68,7 +68,7 @@ const KIT_WORD = { "技術": "tech", "技術面": "tech", "技術分析": "tech"
 const MON_FNS = ["WEI", "TW", "TWETF", "FX", "CMDTY", "CRYPTO", "RATES", "MAG7"];
 const MON_TITLE = { TRACK: "策略追蹤", SECTOR: "產業分布", TWFX: "台幣匯率", MACRO: "美國總經（FRED）", TWMACRO: "台灣總經", LEDGER: "分析紀錄與檢討", EVENTS: "重大事件", FOCUS: "今日焦點", SC: "供應鏈地圖", HOLD: "我的持股", WEI: "全球指數", TW: "台股焦點", TWETF: "熱門 ETF", FX: "外匯", CMDTY: "商品", CRYPTO: "加密貨幣", RATES: "利率／債券", MAG7: "美股科技", W: "自選清單", HELP: "說明", ETFM: "台股 ETF 總覽", FUNDS: "基金搜尋", WORLD: "世界事件（God's Eye View）", LAB: "策略研究", DATA: "資料庫目錄", COMPOUND: "定期定額複利預測", BREADTH: "市場健康度", TREND: "趨勢選股（Minervini）", DIGEST: "每日摘要", ETFCMP: "ETF 比較" };
 const AI_CMDS = { TA: "tradingagents", HF: "hedgefund", QLIB: "qlib", QL: "qlib", RL: "finrl", FINRL: "finrl", FG: "fingpt", FINGPT: "fingpt", TFM: "timesfm", TIMESFM: "timesfm", KR: "kronos", KRONOS: "kronos", LY: "laya", ASK: "ask", SET: "settings", DCA: "dca" };
-const ZH_CMD = { "ETF比較": "ETFCMP", "比較": "ETFCMP", "恐懼貪婪": "CRYPTO", "恐懼與貪婪": "CRYPTO", "資金費率": "CRYPTO", "每日摘要": "DIGEST", "摘要": "DIGEST", "新聞摘要": "DIGEST", "市場健康度": "BREADTH", "健康度": "BREADTH", "市場廣度": "BREADTH", "廣度": "BREADTH", "趨勢選股": "TREND", "MINERVINI": "TREND", "趨勢樣板": "TREND", "複利": "COMPOUND", "複利預測": "COMPOUND", "複利試算": "COMPOUND", "定期定額預測": "COMPOUND", "時光機": "TIME", "回放": "TIME", "回到過去": "TIME", "輪動": "ROT", "產業輪動": "ROT", "輪動圖": "ROT", "追蹤": "TRACK", "策略追蹤": "TRACK", "模擬追蹤": "TRACK", "產業": "SECTOR", "產業分布": "SECTOR", "類股": "SECTOR", "美股產業": "SECTOR", "台股產業": "SECTOR", "台灣總經": "TWMACRO", "台經": "TWMACRO", "國內總經": "TWMACRO", "景氣燈號": "TWMACRO", "燈號": "TWMACRO", "景氣": "TWMACRO", "總經": "MACRO", "經濟": "MACRO", "美國總經": "MACRO", "FRED": "MACRO", "紀錄": "LEDGER", "分析紀錄": "LEDGER", "歷史紀錄": "LEDGER", "檢討": "LEDGER", "準確度": "LEDGER", "大事": "EVENTS", "重大事件": "EVENTS", "大事記": "EVENTS", "焦點": "FOCUS", "今日焦點": "FOCUS", "每日焦點": "FOCUS", "盤後": "FOCUS", "供應鏈": "SC", "產業鏈": "SC", "產業地圖": "SC", "供應鏈地圖": "SC",
+const ZH_CMD = { "經濟溫度": "MACRO", "美國經濟": "MACRO", "台灣經濟": "TWMACRO", "ETF比較": "ETFCMP", "比較": "ETFCMP", "恐懼貪婪": "CRYPTO", "恐懼與貪婪": "CRYPTO", "資金費率": "CRYPTO", "每日摘要": "DIGEST", "摘要": "DIGEST", "新聞摘要": "DIGEST", "市場健康度": "BREADTH", "健康度": "BREADTH", "市場廣度": "BREADTH", "廣度": "BREADTH", "趨勢選股": "TREND", "MINERVINI": "TREND", "趨勢樣板": "TREND", "複利": "COMPOUND", "複利預測": "COMPOUND", "複利試算": "COMPOUND", "定期定額預測": "COMPOUND", "時光機": "TIME", "回放": "TIME", "回到過去": "TIME", "輪動": "ROT", "產業輪動": "ROT", "輪動圖": "ROT", "追蹤": "TRACK", "策略追蹤": "TRACK", "模擬追蹤": "TRACK", "產業": "SECTOR", "產業分布": "SECTOR", "類股": "SECTOR", "美股產業": "SECTOR", "台股產業": "SECTOR", "台灣總經": "TWMACRO", "台經": "TWMACRO", "國內總經": "TWMACRO", "景氣燈號": "TWMACRO", "燈號": "TWMACRO", "景氣": "TWMACRO", "總經": "MACRO", "經濟": "MACRO", "美國總經": "MACRO", "FRED": "MACRO", "紀錄": "LEDGER", "分析紀錄": "LEDGER", "歷史紀錄": "LEDGER", "檢討": "LEDGER", "準確度": "LEDGER", "大事": "EVENTS", "重大事件": "EVENTS", "大事記": "EVENTS", "焦點": "FOCUS", "今日焦點": "FOCUS", "每日焦點": "FOCUS", "盤後": "FOCUS", "供應鏈": "SC", "產業鏈": "SC", "產業地圖": "SC", "供應鏈地圖": "SC",
   "持股": "HOLD", "我的持股": "HOLD", "庫存": "HOLD", "登入": "HOLD", "走勢": "GP", "K線": "GP", "線圖": "GP", "盤中": "GIP", "概況": "DES", "資料": "DES", "新聞": "N", "財報": "FA",
   "自選": "W", "台股": "TW", "全球": "WEI", "世界": "WORLD", "事件": "WORLD", "上帝視角": "WORLD", "地緣": "WORLD", "指數": "WEI", "美股": "MAG7", "外匯": "FX", "匯率": "TWFX", "台幣": "TWFX", "台幣匯率": "TWFX", "換匯": "TWFX", "商品": "CMDTY", "原物料": "CMDTY",
   "利率": "RATES", "加密": "CRYPTO", "說明": "HELP", "幫助": "HELP", "研究": "LAB", "策略": "LAB", "回測": "LAB", "選股": "LAB", "策略研究": "LAB", "資料庫": "DATA", "目錄": "DATA", "基金": "FUND", "熱門ETF": "TWETF", "ETF排行": "ETF",
@@ -4032,7 +4032,7 @@ async function renderMacro(i, body, p) {
   if (S.panes[i].fn !== "MACRO") return;
   holder.innerHTML = "";
   const sepBox = h("section", { class: "fomc-sec mc-sep" });
-  holder.append(sepBox);
+  holder.append(econCard("us"), sepBox);
   api("/api/fomc/sep/latest").then((sep) => {
     sepBox.append(h("h5", {}, `Fed 經濟預測中位數（SEP ${sep.date}）`,
       h("a", { href: sep.url, target: "_blank", rel: "noopener noreferrer", class: "muted" }, "　原文 ↗"),
@@ -4241,7 +4241,7 @@ function drawMood(card, d) {
   card.replaceChildren(...[
     h("div", { class: "five-hd" }, h("h4", {}, "加密市場溫度"), f ? h("span", { class: "five-d" }, f.zone) : null, h("span", { class: "grow" }), ...cardAsk("cryptomood", d, card, drawMood)),
     aiNote(n.summary),
-    f ? h("p", {}, h("b", {}, `恐懼與貪婪指數 ${f.value}`), `，${f.zone}。`, h("span", { class: "muted" }, Object.entries(f.ago).map(([k, x]) => `${k} ${x.value}（${x.zone}）`).join("、")),
+    f ? h("p", {}, h("b", {}, `恐懼與貪婪指數 ${f.value}`), `，${f.zone}。`, h("span", { class: "muted" }, Object.entries(f.ago).map(([k, x]) => `${k} ${x.value}（${x.zone}）`).join("、") + `。近一年最低 ${f.min.value}、最高 ${f.max.value}。`),
       h("span", { class: "muted" }, "　來源："), h("a", { href: "https://alternative.me/crypto/fear-and-greed-index/", target: "_blank", rel: "noopener" }, "Alternative.me")) : null,
     f && f.old ? h("p", { class: "five-vd" }, `注意：這個指數停在 ${f.date}，來源還沒更新。`) : null,
     f ? h("div", { class: "kd-bar", role: "img", "aria-label": `恐懼與貪婪指數 ${f.value}，${f.zone}` }, h("div", { class: "kd-pin", style: `left:${f.value}%` }, h("b", {}, f.value)), h("div", { class: "mood-bar" }), h("div", { class: "mood-ax" }, h("span", {}, "0 極度恐懼"), h("span", {}, "100 極度貪婪"))) : null,
@@ -4262,6 +4262,42 @@ function drawMood(card, d) {
     if (!box.isConnected) return;
     const ch = LightweightCharts.createChart(box, { ...chartTheme(), autoSize: true, handleScroll: false, handleScale: false });
     ch.addLineSeries({ color: cssVar("--accent") || "#0a84ff", lineWidth: 2, priceLineVisible: false, lastValueVisible: false, priceFormat: { type: "price", precision: 0, minMove: 1 } }).setData(f.series.map((x) => ({ time: x.t, value: x.v })));
+    ch.timeScale().fitContent();
+  });
+}
+
+/* ---------- 經濟溫度（放在美國／台灣總經頁最上面） */
+function econCard(mkt) {
+  const card = h("section", { class: "five plain rot econ", "aria-label": mkt === "tw" ? "台灣經濟溫度" : "美國經濟溫度" }, h("div", { class: "loading" }, "整理經濟溫度"));
+  api(`/api/econtemp?s=${mkt}`).then((d) => drawEcon(card, d)).catch((e) => { card.innerHTML = `<div class="hint">經濟溫度：${esc(e.message)}</div>`; });
+  return card;
+}
+function drawEcon(card, d) {
+  const n = (d.ai && d.ai.notes) || {}, f = d.head, rec = f && f.record, pc = (v) => (v == null ? "—" : Math.round(v * 100) + "%"), fv = (v) => nf(v, d.dec) + d.unit;
+  const box = h("div", { class: "br-chart low" });
+  card.replaceChildren(...[
+    h("div", { class: "five-hd" }, h("h4", {}, d.title), f ? h("span", { class: "five-d" }, f.zone) : null, h("span", { class: "grow" }), ...cardAsk("econtemp", d, card, drawEcon)),
+    aiNote(n.summary),
+    f ? h("p", {}, h("b", {}, `${d.score} ${fv(f.value)}`), `，${f.zone}（${f.date}，連續 ${f.same} 個月）。`, h("span", { class: "muted" }, Object.entries(f.ago).map(([k, x]) => `${k} ${fv(x.value)}（${x.zone}）`).join("、") + `。近一年最低 ${fv(f.min.value)}、最高 ${fv(f.max.value)}。`),
+      h("span", { class: "muted" }, "　來源："), h("a", { href: d.url, target: "_blank", rel: "noopener" }, d.src)) : null,
+    f && f.old ? h("p", { class: "five-vd" }, `注意：這個分數停在 ${f.date}，來源還沒更新或抓不到新的。`) : null,
+    f ? h("div", { class: "kd-bar", role: "img", "aria-label": `${d.score} ${fv(f.value)}，${f.zone}` }, h("div", { class: "kd-pin", style: `left:${f.pos}%` }, h("b", {}, fv(f.value))),
+      h("div", { class: "ec-band" }, ...f.zones.map((z) => h("i", { style: `width:${z.w}%;background:${z.color}` }))),
+      h("div", { class: "ec-names" }, ...f.zones.map((z, q) => h("span", { class: q === f.k ? "on" : "" }, h("i", { class: "dca-dot", style: `background:${z.color}` }), z.name)))) : null,
+    f ? h("p", { class: "muted" }, d.what) : null, f ? box : null, aiNote(n.head),
+    h("div", { class: "five-list" }, ...d.items.map((x) => cardRow({ ...x, what: `${x.what}（資料：${x.date}）` }, n[x.key]))),
+    n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai),
+    rec ? h("div", { class: "five-bt" }, h("h5", {}, "經濟好的時候，股市就會漲嗎？"), h("p", { class: "muted" }, `${rec.since} 以來每 3 個月看一次（${rec.n} 次），${rec.bench}之後 3 個月的表現（只用當時已經公布的月份）：`),
+      h("div", { class: "hold-scroll" }, h("table", { class: "five-tb br-tb" }, h("thead", {}, h("tr", {}, ...["當時狀況", "次數", "上漲比例", "平均漲跌", "和其他時候比"].map((x) => h("th", {}, x)))),
+        h("tbody", {}, ...rec.rows.map((r, q) => h("tr", { class: q === f.k ? "on" : "" }, h("td", {}, h("b", {}, r.name), q === f.k ? "　← 現在" : ""), h("td", {}, r.n), h("td", {}, pc(r.up)), h("td", {}, r.mean == null ? "—" : pct(r.mean, 1)), h("td", { class: "muted" }, r.note))),
+          h("tr", {}, h("td", {}, "平常（所有時候）"), h("td", {}, rec.n), h("td", {}, pc(rec.base.up)), h("td", {}, pct(rec.base.mean, 1)), h("td", {}, ""))))), h("p", { class: "five-vd" }, rec.text)) : null,
+    d.errors.length ? h("p", { class: "muted" }, `這次抓不到：${d.errors.join("；")}`) : null,
+    h("p", { class: "five-ft" }, "經濟數據都是過去的事，通常晚一兩個月才公布，之後還會修正；上面的歷史檢查用的是修正後的分數，會比當時看到的準一點。大盤漲跌不含配息。不是買賣建議。")].filter(Boolean));
+  if (f) requestAnimationFrame(() => {
+    if (!box.isConnected) return;
+    const ch = LightweightCharts.createChart(box, { ...chartTheme(), autoSize: true, handleScroll: false, handleScale: false });
+    const p = d.dec ? { type: "price", precision: 1, minMove: .1 } : { type: "price", precision: 0, minMove: 1 };
+    ch.addLineSeries({ color: cssVar("--accent") || "#0a84ff", lineWidth: 2, priceLineVisible: false, lastValueVisible: false, priceFormat: p }).setData(f.series.map((x) => ({ time: x.t, value: x.v })));
     ch.timeScale().fitContent();
   });
 }
@@ -4463,6 +4499,7 @@ async function renderTWMacro(i, body, p) {
   holder.innerHTML = "";
   const by = Object.fromEntries(d.rows.map((r) => [r.id, r]));
   // headline cards: 燈號, 經濟成長率, CPI, 重貼現率, M1B−M2
+  holder.append(econCard("tw"));
   const sig = by.SIGNAL, cards = h("div", { class: "tw-cards" });
   const card = (label, val, sub, extra) => h("div", { class: "tw-card" }, h("small", { class: "muted" }, label), h("b", {}, val), extra || "", h("small", { class: "muted" }, sub || ""));
   if (sig && sig.value != null) cards.append(card("景氣對策信號", `${nf(sig.value, 0)} 分`, `${sig.date}${sig.prev_light ? `｜前月 ${sig.prev_light.name}` : ""}`, lightChip(sig.light)));

@@ -77,6 +77,9 @@ def answer(messages, json_mode=False):
     if "看懂「加密市場溫度」" in full:
         return json.dumps({"summary": "（模擬）像量體溫，只知道現在燒不燒，不知道明天會怎樣。", "fng": "（模擬）分數越高，大家越興奮。", "funding": "（模擬）人多的那一邊要付過路費給另一邊。", "oi": "（模擬）桌上還沒結清的賭注有多少。",
                            "remind": "（模擬）大家害怕，不代表一定會反彈。"}, ensure_ascii=False)
+    if "看懂「經濟溫度」" in full:
+        return json.dumps({"summary": "（模擬）經濟像一台車，現在車速正常，油還夠。", "head": "（模擬）綜合分數像儀表板上的時速。", "growth": "（模擬）大家賺的錢還在變多。", "inflation": "（模擬）東西還在變貴，只是速度不同。", "jobs": "（模擬）找工作的難度。",
+                           "rates": "（模擬）借錢的價格。", "money": "（模擬）身邊能動用的錢多不多。", "remind": "（模擬）經濟好，不代表股市一定會漲。"}, ensure_ascii=False)
     if "看懂「產業輪動圖」" in full:
         return json.dumps({"summary": "（模擬）把產業想成一群跑者，橫的看誰跑在前面，直的看誰正在加速。", "lead": "（模擬）跑在前面，而且還在加速。", "impr": "（模擬）還在後面，但腳步變快了。",
                            "weak": "（模擬）還在前面，但開始喘了。", "lag": "（模擬）落在後面，也還沒加速。", "remind": "（模擬）現在跑在前面，不代表下個月還會在前面。"}, ensure_ascii=False)

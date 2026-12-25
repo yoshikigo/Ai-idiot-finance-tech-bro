@@ -235,9 +235,11 @@ def _fake(sid: str) -> pd.Series:
     import numpy as np
     rng = np.random.default_rng(abs(hash(sid)) % 2 ** 32)
     idx = pd.date_range(dt.date.today() - dt.timedelta(days=3650), dt.date.today(), freq="MS" if sid in (
-        "CPIAUCSL", "CPILFESL", "PCEPILFE", "UNRATE", "PAYEMS", "UMCSENT", "RECPROUSM156N", "M2SL") else "W")
+        "CPIAUCSL", "CPILFESL", "PCEPILFE", "UNRATE", "PAYEMS", "UMCSENT", "RECPROUSM156N", "M2SL", "CFNAIMA3") else "QS" if sid == "A191RL1Q225SBEA" else "W")
+    if sid == "CFNAIMA3":
+        return pd.Series(0.5 * np.sin(np.arange(len(idx)) / 9) + np.random.default_rng(4).normal(0, .08, len(idx)) - .1, index=idx)
     base = {"DFEDTARU": 4.5, "DFEDTARL": 4.25, "DFF": 4.3, "DGS2": 3.8, "DGS10": 4.2, "T10Y2Y": 0.4, "T10Y3M": 0.1,
-            "CPIAUCSL": 300, "CPILFESL": 310, "PCEPILFE": 120, "UNRATE": 4.1, "PAYEMS": 158000, "ICSA": 220000,
+            "CPIAUCSL": 300, "CPILFESL": 310, "PCEPILFE": 120, "UNRATE": 4.1, "A191RL1Q225SBEA": 2.3, "PAYEMS": 158000, "ICSA": 220000,
             "M2SL": 21000, "VIXCLS": 17, "BAMLH0A0HYM2": 3.2, "WALCL": 6.6e6, "WTREGEN": 800, "RRPONTSYD": 150,
             "DFEDTARL": 4.25}.get(sid, 100)
     if sid in ("DFEDTARU", "DFEDTARL"):
