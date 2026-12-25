@@ -1474,3 +1474,15 @@ body.clean .kc-er button { border: 0; background: var(--fill); }
 .dv-box { margin-top: 10px; }
 .dv-form input[type=number] { width: 138px; }
 @media (max-width: 820px) { .dv-form input[type=number] { width: calc(50% - 4px); } }
+
+/* ETF 比較、加密市場溫度 */
+.ec-sets, .ec-chips, .ec-view { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+.ec-chip { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.ec-chip span { color: var(--muted); } .ec-chip:disabled { cursor: default; } .ec-chip:disabled span { display: none; }
+body.clean .ec-chip { background: var(--fill); border: 0; }
+.ec-view .btn.on, body.clean .ec-view .btn.on { background: var(--accent, #0a84ff); color: #fff; }
+.br-chart.ec-chart { height: 340px; }
+.ec-tb td small { display: block; color: var(--muted); font-size: 12px; line-height: 1.45; white-space: normal; max-width: 300px; }
+.mood-bar { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #5e5ce6, #8e8e93 50%, #ff9f0a); }
+.mood-ax { display: flex; justify-content: space-between; margin-top: 6px; color: var(--muted); font-size: 12px; }
+@media (max-width: 820px) { .br-chart.ec-chart { height: 280px; } .ec-chip { min-height: 38px; } }

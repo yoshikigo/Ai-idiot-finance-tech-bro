@@ -1,0 +1,164 @@
+"""ETF 比較：從同一天開始算，把總報酬、只看股價的漲跌、配息殖利率和中途最大跌幅放在一起。
+
+總報酬用還原權息價（假設配息全部再買回去）；只看股價用沒有還原配息的收盤價（已調整分割）。各檔用自己的計價幣別。
+"""
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+from concurrent.futures import ThreadPoolExecutor
+
+import pandas as pd
+
+from . import five, market, twmarket
+
+MAX_N = 12
+RANGES = {"ytd": "今年以來", "1y": "近 1 年", "3y": "近 3 年", "5y": "近 5 年"}
+JUMP = 0.25      # 一天變動超過這個比例，多半是分割或資料沒調整好
+MIN_DAYS = 10
+
+
+def _start(rng: str, today: dt.date) -> dt.date:
+    return dt.date(today.year - 1, 12, 31) if rng == "ytd" else (pd.Timestamp(today) - pd.DateOffset(years=int(rng[0]))).date()
+
+
+def _prices(sym: str, start: str) -> pd.DataFrame:
+    df = market.raw_history(sym, start)
+    if df is None or not len(df):
+        return pd.DataFrame()
+    out = df[["Close", "Adj"]].astype(float)
+    if market.FAKE:   # 示範資料沒有配息：讓股價每年少漲 6%
+        out["Close"] = out["Adj"] * (0.94 ** ((out.index - out.index[0]).days / 365.25))
+    out = out[(out["Close"] > 0) & (out["Adj"] > 0)]
+    return out[~out.index.duplicated(keep="last")].sort_index()
+
+
+def _yield(sym: str, p: pd.DataFrame, today: dt.date, listed: dt.date | None) -> dict:
+    """近 12 個月實際配息 ÷ 現在股價。"""
+    d = twmarket.dividend_summary(sym, float(p["Close"].iloc[-1]))
+    y = p[p.index >= pd.Timestamp(today - dt.timedelta(days=365))]
+    k = (y["Adj"] / y["Close"]) if len(y) else pd.Series(dtype=float)
+    paid = len(k) > 1 and k.iloc[-1] / k.iloc[0] - 1 > 0.002        # 還原價看得出有配息
+    if not d["count_1y"]:
+        return {"yield": None if paid else 0.0, "freq": "查不到配息資料" if paid else "近一年未配息", "partial": False}
+    return {"yield": d["yield_ttm"], "freq": d["frequency"], "partial": bool(listed and (today - listed).days < 365)}
+
+
+def _mdd(s: pd.Series) -> tuple[float, str, str]:
+    dd = s / s.cummax() - 1
+    low = dd.idxmin()
+    return float(dd.min()) * 100, str(s[:low].idxmax().date()), str(low.date())
+
+
+def _note(r: dict) -> str | None:
+    if r["jump"]:
+        return f"{r['jump']} 的價格一天變動超過 25%，可能是分割或資料沒調整好，這一檔的數字先不要相信"
+    if r["yield"] and r["yield"] >= 3 and r["price"] < 0:
+        return "有領到配息，但股價本身是跌的" + ("，加上配息後還是虧" if r["total"] < 0 else "，賺的都來自配息")
+    if r["partial"]:
+        return "上市不到一年，殖利率不是完整一年的數字"
+    return None
+
+
+def read(symbols: list[str], rng: str = "ytd") -> dict:
+    symbols = list(dict.fromkeys(symbols))
+    if rng not in RANGES:
+        raise ValueError("期間只能是今年以來、1 年、3 年或 5 年")
+    if not 2 <= len(symbols) <= MAX_N:
+        raise ValueError(f"請選 2～{MAX_N} 檔來比較")
+    return dict(market.cached(f"etfcmp:{','.join(symbols)}:{rng}", 600, lambda: _read(symbols, rng)))
+
+
+def _read(symbols: list[str], rng: str) -> dict:
+    today = dt.date.today()
+    want = _start(rng, today)
+    first = min(want, today - dt.timedelta(days=400)) - dt.timedelta(days=12)   # 多抓一點，才知道上市滿一年沒有
+
+    def get(s):
+        try:
+            return _prices(s, first.isoformat())
+        except Exception:  # noqa: BLE001 — 一檔抓不到不影響其他檔
+            return pd.DataFrame()
+    with ThreadPoolExecutor(4) as ex:
+        px = dict(zip(symbols, ex.map(get, symbols)))
+    missing = [s for s, p in px.items() if len(p) < MIN_DAYS]
+    px = {s: p for s, p in px.items() if s not in missing}
+    if len(px) < 2:
+        raise ValueError("抓得到價格的不到 2 檔，稍後再試或換幾檔")
+    listed = {s: (p.index[0].date() if p.index[0].date() > first + dt.timedelta(days=20) else None) for s, p in px.items()}
+    late = max(p.index[0] for p in px.values())
+    base = max(late, min(p.index[p.index <= pd.Timestamp(want)][-1] if (p.index <= pd.Timestamp(want)).any() else p.index[0] for p in px.values()))
+    end = min(p.index[-1] for p in px.values())
+    adj = pd.DataFrame({s: p["Adj"] for s, p in px.items()}).sort_index().ffill()
+    raw = pd.DataFrame({s: p["Close"] for s, p in px.items()}).sort_index().ffill()
+    adj, raw = adj[(adj.index >= base) & (adj.index <= end)], raw[(raw.index >= base) & (raw.index <= end)]
+    if len(adj) < MIN_DAYS:
+        raise ValueError("這幾檔同時有價格的日子太少（可能有剛上市的），拿掉最新的那檔再試")
+    limit = [s for s in px if px[s].index[0] == late] if late > pd.Timestamp(want) + pd.Timedelta(days=10) else []
+    rows = []
+    for s in px:
+        a = adj[s]
+        jump = a.pct_change().abs()
+        mdd, top, low = _mdd(a)
+        r = {"symbol": s, "name": twmarket.zh_name(s) if twmarket.is_tw(s) else None, "total": float(a.iloc[-1] / a.iloc[0] - 1) * 100,
+             "price": float(raw[s].iloc[-1] / raw[s].iloc[0] - 1) * 100, "mdd": mdd, "mdd_from": top, "mdd_to": low,
+             "now_dd": float(a.iloc[-1] / a.max() - 1) * 100, "peak": float(a.max() / a.iloc[0] - 1) * 100,
+             "listed": str(listed[s]) if listed[s] else None, "last": float(px[s]["Close"].iloc[-1]),
+             "jump": str(jump.idxmax().date()) if jump.max() > JUMP else None, **_yield(s, px[s], today, listed[s])}
+        r["note"] = _note(r)
+        rows.append(r)
+    rows.sort(key=lambda r: -r["total"])
+    step = max(1, len(adj) // 500)
+    keep = adj.iloc[sorted({*range(0, len(adj), step), len(adj) - 1})]
+    dd = (adj / adj.cummax() - 1).loc[keep.index] * 100
+    good = [r for r in rows if not r["jump"]]
+    ylds = [r for r in good if r["yield"] is not None]
+    points = []
+    if len(good) > 1:
+        deep = min(good, key=lambda r: r["mdd"])
+        points.append(f"{_nm(good[0])} 這段期間總報酬最高（{good[0]['total']:+.1f}%）；中途跌最深的是 {_nm(deep)}，從高點最多跌了 {abs(deep['mdd']):.1f}%。")
+    if len(ylds) > 1:
+        top = max(ylds, key=lambda r: r["yield"])
+        rank = good.index(top) + 1
+        if top["yield"] > 0:
+            points.append(f"殖利率最高的是 {_nm(top)}（{top['yield']:.1f}%），但總報酬排第 {rank}（共 {len(good)} 檔）。" if rank > 1 else
+                          f"{_nm(top)} 這次殖利率（{top['yield']:.1f}%）和總報酬都最高，但兩者通常不是同一回事。")
+    cur = sorted({_cur(s) for s in px})
+    return five._clean({"symbol": ",".join(symbols), "q": {"s": ",".join(symbols), "n": rng}, "range": rng, "range_name": RANGES[rng],  # noqa: SLF001
+                        "from": str(adj.index[0].date()), "as_of": str(adj.index[-1].date()), "days": len(adj), "rows": rows, "points": points, "missing": missing,
+                        "limit": [{"symbol": s, "listed": str(px[s].index[0].date())} for s in limit], "currencies": cur, "t": [str(x.date()) for x in keep.index],
+                        "ret": {s: [round((v / adj[s].iloc[0] - 1) * 100, 2) for v in keep[s]] for s in px}, "dd": {s: [round(v, 2) for v in dd[s]] for s in px}})
+
+
+def _cur(s: str) -> str:
+    from . import dca
+    return dca.currency_of(s)
+
+
+def _nm(r: dict) -> str:
+    return f"{r['symbol'].split('.')[0]}" + (f" {r['name']}" if r["name"] else "")
+
+
+# ------------------------------------------------------------------ 本機 AI 白話註解
+AI_SYSTEM = (
+    "你在教完全沒有投資經驗的新手看懂「ETF 比較」：總報酬是假設配息全部再買回去的結果，只看股價是不算配息的漲跌，殖利率是近 12 個月配息除以現在股價，"
+    "最大跌幅是中途從高點跌到低點最多跌多少。請用繁體中文（台灣用語）、像跟朋友聊天一樣解釋，可以用生活化的比喻；專有名詞要馬上解釋。\n"
+    "規則：\n1. 只能用提供的數字，照抄，不要自己算新的數字。\n2. 不可以叫人買或賣，不可以說哪一檔比較好、比較適合誰，不可以預測。\n"
+    "3. 不要編造漲跌的原因，資料裡沒有。\n4. 殖利率高不等於賺得多，要講清楚。\n5. 標明資料可能有問題的那檔不要拿來說。\n"
+    '只輸出 JSON：{"summary":"2～3 句，這幾檔整體怎麼樣","yield":"1～2 句，殖利率和總報酬為什麼不一樣，用這裡的例子","drop":"1～2 句，中途跌多深代表什麼感覺","remind":"1 句，新手最容易誤會什麼"}')
+
+
+def facts(r: dict) -> str:
+    L = [f"比較期間 {r['from']} 到 {r['as_of']}（{r['range_name']}，大家從同一天開始算）"]
+    for x in r["rows"]:
+        L.append(f"{_nm(x)}：總報酬 {x['total']:+.1f}%、只看股價 {x['price']:+.1f}%、殖利率 " + ("查不到" if x["yield"] is None else f"{x['yield']:.1f}%（{x['freq']}）")
+                 + f"、中途最大跌幅 {abs(x['mdd']):.1f}%、現在離這段高點 {abs(x['now_dd']):.1f}%" + (f"。注意：{x['note']}" if x["note"] else ""))
+    return "\n".join([*L, *r["points"]])
+
+
+def key(r: dict) -> str:
+    return hashlib.sha256(facts(r).encode()).hexdigest()[:16]
+
+
+def explain(r: dict, llm: dict) -> dict:
+    return {**five.ask_notes(llm, AI_SYSTEM, facts(r), ["summary", "yield", "drop", "remind"], "12"), "key": key(r), "as_of": r["as_of"]}

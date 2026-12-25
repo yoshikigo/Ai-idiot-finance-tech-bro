@@ -71,6 +71,12 @@ def answer(messages, json_mode=False):
     if "看懂「定期定額複利試算」" in full:
         return json.dumps({"summary": "（模擬）像種樹：前面幾年看起來沒什麼動靜，越後面長得越快。", "compound": "（模擬）賺到的錢也會繼續幫你賺錢，所以後段比前段快。", "range": "（模擬）同樣的投法，運氣好壞會差很多。",
                            "drop": "（模擬）中間一定會遇到大跌，要先想好自己撐不撐得住。", "late": "（模擬）晚開始，少掉的是長得最快的那幾年。", "remind": "（模擬）年報酬是你自己假設的，不是保證。"}, ensure_ascii=False)
+    if "看懂「ETF 比較」" in full:
+        return json.dumps({"summary": "（模擬）像幾個人同一天出發跑步，看誰跑得遠，也看誰中途跌倒最痛。", "yield": "（模擬）配息像從自己的存錢筒拿錢出來，拿得多不代表存得多。", "drop": "（模擬）中途跌得深，就像坐到一半突然急墜的雲霄飛車。",
+                           "remind": "（模擬）殖利率高不等於賺得多。"}, ensure_ascii=False)
+    if "看懂「加密市場溫度」" in full:
+        return json.dumps({"summary": "（模擬）像量體溫，只知道現在燒不燒，不知道明天會怎樣。", "fng": "（模擬）分數越高，大家越興奮。", "funding": "（模擬）人多的那一邊要付過路費給另一邊。", "oi": "（模擬）桌上還沒結清的賭注有多少。",
+                           "remind": "（模擬）大家害怕，不代表一定會反彈。"}, ensure_ascii=False)
     if "看懂「產業輪動圖」" in full:
         return json.dumps({"summary": "（模擬）把產業想成一群跑者，橫的看誰跑在前面，直的看誰正在加速。", "lead": "（模擬）跑在前面，而且還在加速。", "impr": "（模擬）還在後面，但腳步變快了。",
                            "weak": "（模擬）還在前面，但開始喘了。", "lag": "（模擬）落在後面，也還沒加速。", "remind": "（模擬）現在跑在前面，不代表下個月還會在前面。"}, ensure_ascii=False)

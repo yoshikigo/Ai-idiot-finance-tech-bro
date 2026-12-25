@@ -122,6 +122,14 @@ async def main(only):
         if want("28-rotation"):
             await cmd(pg, "輪動 美股", 5000)
             await shot(pg, "28-rotation")
+        if want("33-etfcmp"):
+            await cmd(pg, "ETF比較 0050 0056 00878 VOO", 5000)
+            await shot(pg, "33-etfcmp")
+        if want("34-cryptomood"):
+            await cmd(pg, "加密", 5000)
+            await pg.locator("[aria-label='加密市場溫度']").evaluate("e => e.scrollIntoView()")
+            await pg.wait_for_timeout(500)
+            await shot(pg, "34-cryptomood")
         if want("32-digest"):
             await cmd(pg, "每日摘要", 1500)
             await pg.get_by_role("button", name="現在整理今天的摘要").click()

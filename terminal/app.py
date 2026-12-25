@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import beta, brief, claude_review, compound, context, dca, digest, edgar, ema, toolkit, events, five, kd, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world, zhtw
+from ft_common import beta, brief, claude_review, compound, context, cryptomood, dca, digest, edgar, ema, etfcmp, toolkit, events, five, kd, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world, zhtw
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -1127,8 +1127,21 @@ def _card_file(kind: str, r: dict) -> Path:
 
 
 def _card_read(kind: str, s: str, n: str | None = None) -> dict:
-    sym = s if kind == "rotation" else context.resolve(s) or s.upper()
+    if kind == "etfcmp":
+        names = [x for x in re.split(r"[,，、\s]+", s.strip()) if x]
+        if len(names) > etfcmp.MAX_N:
+            raise HTTPException(400, f"最多比較 {etfcmp.MAX_N} 檔")
+        got = {x: context.resolve(x) for x in names}
+        bad = [x for x, v in got.items() if not v or v.startswith("FUND:")]
+        if bad:
+            raise HTTPException(400, f"找不到「{'、'.join(bad)[:80]}」（基金不能放進來比）")
+        s = ",".join(got.values())
+    sym = s if kind in ("rotation", "etfcmp", "cryptomood") else context.resolve(s) or s.upper()
     try:
+        if kind == "etfcmp":
+            return etfcmp.read(sym.split(","), n or "ytd")
+        if kind == "cryptomood":
+            return cryptomood.read()
         return ema.read(sym, n) if kind == "ema" else timemachine.read(sym, n) if kind == "time" else {"five": five, "beta": beta, "kd": kd, "rotation": rotation}[kind].read(sym)
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
@@ -1142,7 +1155,7 @@ def _card(kind: str, s: str, n: str | None = None) -> dict:
     try:
         ai = json.loads(_card_file(kind, r).read_text())
         if ai.get("as_of") == r["as_of"]:
-            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key, "kd": kd.key, "rotation": rotation.key, "time": timemachine.key}[kind](r)
+            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key, "kd": kd.key, "rotation": rotation.key, "time": timemachine.key, "etfcmp": etfcmp.key, "cryptomood": cryptomood.key}[kind](r)
             r["ai"] = {**zhtw.walk(ai), "stale": ai.get("key") != key}
     except (OSError, ValueError):
         pass
@@ -1157,7 +1170,7 @@ async def _card_ai(kind: str, req: Request) -> dict:
     r = await run_in_threadpool(_card_read, kind, str(b.get("s") or ""), str(b.get("n") or "") or None)
     llm = ollama.resolve(llm_block(load_settings()), "ask")
     try:
-        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta, "kd": kd, "rotation": rotation, "time": timemachine}[kind].explain, r, llm)
+        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta, "kd": kd, "rotation": rotation, "time": timemachine, "etfcmp": etfcmp, "cryptomood": cryptomood}[kind].explain, r, llm)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except Exception as e:  # noqa: BLE001
@@ -1207,6 +1220,28 @@ def api_rotation(s: str = "us"):
 @app.post("/api/rotation/ai")
 async def api_rotation_ai(req: Request):
     return await _card_ai("rotation", req)
+
+
+@app.get("/api/etfcmp")
+def api_etfcmp(s: str, n: str = "ytd"):
+    """ETF 比較：s＝逗號分隔的代號（2～12 檔），n＝ytd／1y／3y／5y。從同一天開始算總報酬、殖利率、最大跌幅。"""
+    return _card("etfcmp", s, n)
+
+
+@app.post("/api/etfcmp/ai")
+async def api_etfcmp_ai(req: Request):
+    return await _card_ai("etfcmp", req)
+
+
+@app.get("/api/cryptomood")
+def api_cryptomood():
+    """加密市場溫度：恐懼與貪婪指數、BTC／ETH 資金費率與未平倉金額。"""
+    return _card("cryptomood", "BTC")
+
+
+@app.post("/api/cryptomood/ai")
+async def api_cryptomood_ai(req: Request):
+    return await _card_ai("cryptomood", req)
 
 
 @app.get("/api/time/before")
