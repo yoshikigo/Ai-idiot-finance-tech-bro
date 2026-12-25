@@ -317,6 +317,21 @@ def test_fast_sim_matches_full_backtest_without_costs(R):
     assert (1 + r).prod() == pytest.approx(full["curve"][-1]["v"], rel=1e-3)
 
 
+def test_monte_carlo_known_answers(R):
+    import numpy as np
+
+    from ft_common.research import validate as V
+    ix = pd.bdate_range("2015-01-01", periods=2000)
+    up = V.monte_carlo(pd.Series(0.001, index=ix), pd.Series(np.cumprod(np.full(2000, 1.0005)), index=ix), n=50)
+    assert up["end"]["p5"] == up["end"]["p95"] == pytest.approx(1.001 ** 1260, abs=.001)          # 每天一樣：沒有運氣可言
+    assert up["lose"] == 0 and up["dd_over"]["20"] == 0 and up["bench"]["beat"] == 100
+    down = V.monte_carlo(pd.Series(-0.001, index=ix), n=50)
+    assert down["lose"] == 100 and down["dd"]["median"] == pytest.approx((1 - .999 ** 1260) * 100, abs=.1) and down["dd_over"]["50"] == 100   # 從第一天就跌也要算
+    rng = np.random.default_rng(0)
+    a = V.monte_carlo(pd.Series(rng.normal(0, .01, 2000), index=ix))
+    assert 20 < a["lose"] < 90 and a["curve"][-1]["m"] == 60 and "note" in V.monte_carlo(pd.Series(0.0, index=ix[:300]))
+
+
 def test_random_test_and_scan(R):
     store, F, expr, collect, bt = R
     from ft_common.research import validate as V
@@ -337,6 +352,8 @@ def test_random_test_and_scan(R):
     assert [p["id"] for p in V.numeric_params(spec)] == ["c0:0", "top_n"]
     assert V.apply_param(spec, "c0:0", 70)["conditions"] == ["收盤價 > 70"]
     assert V.grid_values(2, True) == [1, 2, 3, 4, 5] and V.grid_values(10, True) == [6, 8, 10, 12, 14]
+    m = out["mc"]
+    assert m["end"]["p5"] < m["end"]["p50"] < m["end"]["p95"] and m["dd_over"]["20"] >= m["dd_over"]["30"] >= m["dd_over"]["50"]
     # Sharpe uncertainty: bootstrap interval around the point estimate, DSR uses the 25 scan cells as trials
     bs, ds = out["bootstrap"], out["deflated"]
     assert bs["p5"] < rt["strategy"]["sharpe"] < bs["p95"] and bs["p_positive"] > 90

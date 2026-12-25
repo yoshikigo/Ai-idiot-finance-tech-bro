@@ -14,11 +14,11 @@ from pathlib import Path
 import httpx
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import beta, brief, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world, zhtw
+from ft_common import alerts, beta, brief, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world, zhtw
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -1257,6 +1257,34 @@ async def api_econtemp_ai(req: Request):
     return await _card_ai("econtemp", req)
 
 
+# ------------------------------------------------------------------ 手機提醒（Hermes 每天來拿一次；只看公開市場資料）
+@app.get("/api/alerts")
+def api_alerts():
+    return alerts.status()
+
+
+@app.put("/api/alerts")
+async def api_alerts_set(req: Request):
+    _ev_body_check(req)
+    b = await req.json()
+    names = [str(x).strip() for x in b.get("symbols") or [] if str(x).strip()][:20]
+    got = {x: await run_in_threadpool(context.resolve, x) for x in names}
+    bad = [x for x, v in got.items() if not v or v.startswith("FUND:")]
+    if bad:
+        raise HTTPException(400, f"找不到「{'、'.join(bad)[:80]}」")
+    try:
+        return {"config": alerts.configure(b.get("rules") or {}, list(got.values()))}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.post("/api/agent/alerts/pull")
+def api_alerts_pull(req: Request):
+    """純文字：今天要提醒的內容，沒事是空的。同一天重複呼叫會拿到同樣的內容。"""
+    _ev_body_check(req)
+    return Response(alerts.pull(), media_type="text/plain; charset=utf-8", headers={"Cache-Control": "no-store"})
+
+
 @app.get("/api/time/before")
 def api_time_before(s: str, d: str = ""):
     """時光機：那天以前的資料（d 空白＝隨機一天）。絕不回傳之後的走勢。"""
@@ -1683,7 +1711,7 @@ async def _public_gate(request: Request, call_next):
         return resp
     if not await run_in_threadpool(auth.current_user, request):
         return JSONResponse({"detail": "請先登入"}, status_code=401)
-    if path == "/api/settings" and request.method != "GET":
+    if path in ("/api/settings", "/api/alerts") and request.method != "GET":
         return JSONResponse({"detail": "設定只能從本機／tailnet 修改"}, status_code=403)
     resp = await call_next(request)
     resp.headers.setdefault("X-Frame-Options", "DENY")

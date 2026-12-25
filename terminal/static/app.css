@@ -1491,3 +1491,10 @@ body.clean .ec-chip { background: var(--fill); border: 0; }
 .ec-band { display: flex; height: 12px; border-radius: 6px; overflow: hidden; gap: 2px; } .ec-band i { display: block; }
 .ec-names { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; color: var(--muted); font-size: 12px; } .ec-names .on { color: var(--text); font-weight: 600; }
 .econ .five-row .five-t { white-space: normal; }
+
+/* 手機提醒 */
+.al-row { padding: 10px 0; border-top: 1px solid var(--row-line, var(--line)); } .al-row label { display: flex; gap: 10px; align-items: flex-start; min-height: 40px; cursor: pointer; }
+.al-row input[type=checkbox] { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--accent, #0a84ff); } .al-row small { display: block; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.al-row > p, .al-sy { margin: 4px 0 0 30px; } .al-sy input { width: min(420px, 100%); min-height: 36px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--fill, #0b0b0b); color: var(--text); font: inherit; }
+.al-act { display: flex; gap: 10px; align-items: center; padding: 10px 0; } .al-cmd { padding: 10px 12px; border-radius: 10px; background: var(--fill, #1c2127); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+.al-log { padding: 8px 0; border-top: 1px solid var(--row-line, var(--line)); } .al-log p { white-space: pre-line; margin: 4px 0 0; }

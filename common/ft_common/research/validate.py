@@ -193,6 +193,43 @@ def bootstrap_sharpe(r: pd.Series, n_boot: int = 1000, block: int | None = None,
             "p_positive": round(float((sh > 0).mean()) * 100, 1)}
 
 
+# ---------------------------------------------------------------- 1c) 蒙地卡羅：把歷史日報酬一段一段打散重組，看運氣好壞差多少
+MC_YEARS, MC_BLOCK = 5, 60
+
+
+def monte_carlo(r: pd.Series, bench: pd.Series | None = None, n: int = 1000, years: int = MC_YEARS, block: int = MC_BLOCK, seed: int = 23) -> dict:
+    """1000 possible next `years` years built from the strategy's own daily returns (circular blocks of about a
+    quarter, so bad stretches stay together). The benchmark uses the same drawn days, so "beats it" is like for like."""
+    x = r.dropna()
+    if len(x) < 500:
+        return {"note": "歷史不到兩年，資料太少，不做蒙地卡羅。"}
+    b = None
+    if bench is not None:
+        b = bench.pct_change(fill_method=None).reindex(x.index)
+        b = b.fillna(0.0).values if b.notna().mean() > .95 else None
+    v, T, H = x.values.astype(float), len(x), years * 252
+    rng = np.random.default_rng(seed)
+    starts = rng.integers(0, T, size=(n, math.ceil(H / block)))
+    idx = ((starts[:, :, None] + np.arange(block)) % T).reshape(n, -1)[:, :H]
+    eq = np.cumprod(1 + v[idx], axis=1)
+    peak = np.maximum(np.maximum.accumulate(eq, axis=1), 1.0)
+    dd = (1 - eq / peak).max(axis=1) * 100
+    end = eq[:, -1]
+    k = np.arange(20, H, 21)
+    q = np.percentile(eq[:, k], [5, 50, 95], axis=0)
+    hist = np.cumprod(1 + v)
+    out = {"n": n, "years": years, "block": block, "from": x.index[0].date().isoformat(), "to": x.index[-1].date().isoformat(),
+           "end": {f"p{p}": _r(np.percentile(end, p), 3) for p in (5, 50, 95)}, "lose": _r((end < 1).mean() * 100, 1),
+           "dd": {"median": _r(np.median(dd), 1), "p95": _r(np.percentile(dd, 95), 1), "hist": _r((1 - hist / np.maximum(np.maximum.accumulate(hist), 1)).max() * 100, 1)},
+           "dd_over": {str(z): _r((dd >= z).mean() * 100, 1) for z in (20, 30, 50)},
+           "curve": [{"m": i + 1, "p5": _r(a, 3), "p50": _r(c, 3), "p95": _r(e, 3)} for i, (a, c, e) in enumerate(zip(*q))]}
+    if b is not None:
+        be = np.cumprod(1 + b[idx], axis=1)
+        bp = np.maximum(np.maximum.accumulate(be, axis=1), 1.0)
+        out["bench"] = {"p50": _r(np.median(be[:, -1]), 3), "beat": _r((end > be[:, -1]).mean() * 100, 1), "dd_over30": _r(((1 - be / bp).max(axis=1) >= .3).mean() * 100, 1)}
+    return out
+
+
 EULER_GAMMA = 0.5772156649015329
 
 
@@ -482,7 +519,7 @@ def run(spec: dict, params: list[str] | None = None, n: int | None = None) -> di
     sp = split_test(strat)
     bs = bootstrap_sharpe(strat)
     out = {"spec": P["s"], "random": rt, "split": sp, "verdict": verdict(rt, sp), "params": numeric_params(P["s"]),
-           "bootstrap": bs,
+           "bootstrap": bs, "mc": monte_carlo(strat, B.benchmark(P["s"]["benchmark"], strat.index)), "benchmark": P["s"]["benchmark"],
            "disposal": B.disposal_note(P["s"]),
            "method": "快速模擬：訊號隔天起以收盤價計報酬、等權重（受單檔上限限制）、換股時依週轉扣手續費／證交稅／滑價；"
                      "不含停損停利與進場當天開盤到收盤的漲跌，所以數字和完整回測略有差異，但策略與隨機／各參數組合用同一套算法，彼此可比。"}
