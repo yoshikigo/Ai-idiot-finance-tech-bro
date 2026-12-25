@@ -66,9 +66,9 @@ const FN_LABEL = { OV: "總覽", GP: "走勢", GIP: "盤中", DES: "概況", N: 
 const KIT_TABS = [["tech", "技術面"], ["options", "選擇權"], ["research", "評等籌碼"], ["earnings", "財報季"], ["value", "價值檢查"], ["intel", "市場情報"]];
 const KIT_WORD = { "技術": "tech", "技術面": "tech", "技術分析": "tech", "選擇權": "options", "期權": "options", "評等": "research", "籌碼": "research", "目標價": "research", "法人": "research", "財報季": "earnings", "EPS": "earnings", "法說": "earnings", "價值": "value", "價值投資": "value", "情報": "intel", "類股輪動": "intel", "市場情報": "intel", "工具箱": "tech" };
 const MON_FNS = ["WEI", "TW", "TWETF", "FX", "CMDTY", "CRYPTO", "RATES", "MAG7"];
-const MON_TITLE = { TRACK: "策略追蹤", SECTOR: "產業分布", TWFX: "台幣匯率", MACRO: "美國總經（FRED）", TWMACRO: "台灣總經", LEDGER: "分析紀錄與檢討", EVENTS: "重大事件", FOCUS: "今日焦點", SC: "供應鏈地圖", HOLD: "我的持股", WEI: "全球指數", TW: "台股焦點", TWETF: "熱門 ETF", FX: "外匯", CMDTY: "商品", CRYPTO: "加密貨幣", RATES: "利率／債券", MAG7: "美股科技", W: "自選清單", HELP: "說明", ETFM: "台股 ETF 總覽", FUNDS: "基金搜尋", WORLD: "世界事件（God's Eye View）", LAB: "策略研究", DATA: "資料庫目錄", COMPOUND: "定期定額複利預測", BREADTH: "市場健康度", TREND: "趨勢選股（Minervini）", DIGEST: "每日摘要", ETFCMP: "ETF 比較", ALERTS: "手機提醒" };
+const MON_TITLE = { TRACK: "策略追蹤", SECTOR: "產業分布", TWFX: "台幣匯率", MACRO: "美國總經（FRED）", TWMACRO: "台灣總經", LEDGER: "分析紀錄與檢討", EVENTS: "重大事件", FOCUS: "今日焦點", SC: "供應鏈地圖", HOLD: "我的持股", WEI: "全球指數", TW: "台股焦點", TWETF: "熱門 ETF", FX: "外匯", CMDTY: "商品", CRYPTO: "加密貨幣", RATES: "利率／債券", MAG7: "美股科技", W: "自選清單", HELP: "說明", ETFM: "台股 ETF 總覽", FUNDS: "基金搜尋", WORLD: "世界事件（God's Eye View）", LAB: "策略研究", DATA: "資料庫目錄", COMPOUND: "定期定額複利預測", BREADTH: "市場健康度", TREND: "趨勢選股（Minervini）", DIGEST: "每日摘要", ETFCMP: "ETF 比較", ALERTS: "手機提醒", POSSIZE: "部位大小計算機" };
 const AI_CMDS = { TA: "tradingagents", HF: "hedgefund", QLIB: "qlib", QL: "qlib", RL: "finrl", FINRL: "finrl", FG: "fingpt", FINGPT: "fingpt", TFM: "timesfm", TIMESFM: "timesfm", KR: "kronos", KRONOS: "kronos", LY: "laya", ASK: "ask", SET: "settings", DCA: "dca" };
-const ZH_CMD = { "手機提醒": "ALERTS", "提醒": "ALERTS", "經濟溫度": "MACRO", "美國經濟": "MACRO", "台灣經濟": "TWMACRO", "ETF比較": "ETFCMP", "比較": "ETFCMP", "恐懼貪婪": "CRYPTO", "恐懼與貪婪": "CRYPTO", "資金費率": "CRYPTO", "每日摘要": "DIGEST", "摘要": "DIGEST", "新聞摘要": "DIGEST", "市場健康度": "BREADTH", "健康度": "BREADTH", "市場廣度": "BREADTH", "廣度": "BREADTH", "趨勢選股": "TREND", "MINERVINI": "TREND", "趨勢樣板": "TREND", "複利": "COMPOUND", "複利預測": "COMPOUND", "複利試算": "COMPOUND", "定期定額預測": "COMPOUND", "時光機": "TIME", "回放": "TIME", "回到過去": "TIME", "輪動": "ROT", "產業輪動": "ROT", "輪動圖": "ROT", "追蹤": "TRACK", "策略追蹤": "TRACK", "模擬追蹤": "TRACK", "產業": "SECTOR", "產業分布": "SECTOR", "類股": "SECTOR", "美股產業": "SECTOR", "台股產業": "SECTOR", "台灣總經": "TWMACRO", "台經": "TWMACRO", "國內總經": "TWMACRO", "景氣燈號": "TWMACRO", "燈號": "TWMACRO", "景氣": "TWMACRO", "總經": "MACRO", "經濟": "MACRO", "美國總經": "MACRO", "FRED": "MACRO", "紀錄": "LEDGER", "分析紀錄": "LEDGER", "歷史紀錄": "LEDGER", "檢討": "LEDGER", "準確度": "LEDGER", "大事": "EVENTS", "重大事件": "EVENTS", "大事記": "EVENTS", "焦點": "FOCUS", "今日焦點": "FOCUS", "每日焦點": "FOCUS", "盤後": "FOCUS", "供應鏈": "SC", "產業鏈": "SC", "產業地圖": "SC", "供應鏈地圖": "SC",
+const ZH_CMD = { "部位大小": "POSSIZE", "部位": "POSSIZE", "倉位": "POSSIZE", "買多少": "POSSIZE", "手機提醒": "ALERTS", "提醒": "ALERTS", "經濟溫度": "MACRO", "美國經濟": "MACRO", "台灣經濟": "TWMACRO", "ETF比較": "ETFCMP", "比較": "ETFCMP", "恐懼貪婪": "CRYPTO", "恐懼與貪婪": "CRYPTO", "資金費率": "CRYPTO", "每日摘要": "DIGEST", "摘要": "DIGEST", "新聞摘要": "DIGEST", "市場健康度": "BREADTH", "健康度": "BREADTH", "市場廣度": "BREADTH", "廣度": "BREADTH", "趨勢選股": "TREND", "MINERVINI": "TREND", "趨勢樣板": "TREND", "複利": "COMPOUND", "複利預測": "COMPOUND", "複利試算": "COMPOUND", "定期定額預測": "COMPOUND", "時光機": "TIME", "回放": "TIME", "回到過去": "TIME", "輪動": "ROT", "產業輪動": "ROT", "輪動圖": "ROT", "追蹤": "TRACK", "策略追蹤": "TRACK", "模擬追蹤": "TRACK", "產業": "SECTOR", "產業分布": "SECTOR", "類股": "SECTOR", "美股產業": "SECTOR", "台股產業": "SECTOR", "台灣總經": "TWMACRO", "台經": "TWMACRO", "國內總經": "TWMACRO", "景氣燈號": "TWMACRO", "燈號": "TWMACRO", "景氣": "TWMACRO", "總經": "MACRO", "經濟": "MACRO", "美國總經": "MACRO", "FRED": "MACRO", "紀錄": "LEDGER", "分析紀錄": "LEDGER", "歷史紀錄": "LEDGER", "檢討": "LEDGER", "準確度": "LEDGER", "大事": "EVENTS", "重大事件": "EVENTS", "大事記": "EVENTS", "焦點": "FOCUS", "今日焦點": "FOCUS", "每日焦點": "FOCUS", "盤後": "FOCUS", "供應鏈": "SC", "產業鏈": "SC", "產業地圖": "SC", "供應鏈地圖": "SC",
   "持股": "HOLD", "我的持股": "HOLD", "庫存": "HOLD", "登入": "HOLD", "走勢": "GP", "K線": "GP", "線圖": "GP", "盤中": "GIP", "概況": "DES", "資料": "DES", "新聞": "N", "財報": "FA",
   "自選": "W", "台股": "TW", "全球": "WEI", "世界": "WORLD", "事件": "WORLD", "上帝視角": "WORLD", "地緣": "WORLD", "指數": "WEI", "美股": "MAG7", "外匯": "FX", "匯率": "TWFX", "台幣": "TWFX", "台幣匯率": "TWFX", "換匯": "TWFX", "商品": "CMDTY", "原物料": "CMDTY",
   "利率": "RATES", "加密": "CRYPTO", "說明": "HELP", "幫助": "HELP", "研究": "LAB", "策略": "LAB", "回測": "LAB", "選股": "LAB", "策略研究": "LAB", "資料庫": "DATA", "目錄": "DATA", "基金": "FUND", "熱門ETF": "TWETF", "ETF排行": "ETF",
@@ -298,6 +298,7 @@ async function run(raw) {
   if (head === "DATA") return setPane(target, { fn: "DATA" });
   if (head === "DIGEST") return setPane(target, { fn: "DIGEST", dgDay: "" });
   if (head === "ETFCMP") return setPane(target, { fn: "ETFCMP", ecHi: "", ...(tail.length ? { ecS: [...new Set(tail.join(",").toUpperCase().split(/[,，、\s]+/).filter(Boolean))].join(",") } : {}) });
+  if (head === "POSSIZE") return setPane(target, { fn: "POSSIZE", ...(tail.length ? { ps: { ...(S.panes[target].ps || {}), sym: tail.join(" ") } } : {}) });
   if (head === "ALERTS") return setPane(target, { fn: "ALERTS" });
   if (head === "BREADTH") return setPane(target, { fn: "BREADTH" });
   if (head === "TREND") return setPane(target, { fn: "TREND", trQ: tail.join(" ") });
@@ -426,7 +427,7 @@ function renderPane(i) {
     if (S.sideTab === "ask" && ai && !ai.value && S.askSec !== (usesSec ? p.sec : "")) renderSide();
   }
   const R = { OV: renderOV, TRACK: renderTrack, SECTOR: renderSector, KIT: renderKit, TIME: renderTime, TWFX: renderTWFX, MACRO: renderMacro, TWMACRO: renderTWMacro, LEDGER: renderLedger, EVENTS: renderEvents, FOCUS: renderFocus, SC: renderSC, HOLD: renderHold, GP: renderGP, GIP: renderGP, DES: renderDES, N: renderN, FA: renderFA, ETF: renderETF, W: renderW, HELP: renderHelp,
-              ETFM: renderETFMon, FUNDS: renderFundSearch, FUNDD: renderFund, WORLD: renderWorld, LAYA: renderLaya, LAB: renderLab, DATA: renderData, COMPOUND: renderCompound, BREADTH: renderBreadth, TREND: renderTrend, DIGEST: renderDigest, ETFCMP: renderEtfCmp, ALERTS: renderAlerts };
+              ETFM: renderETFMon, FUNDS: renderFundSearch, FUNDD: renderFund, WORLD: renderWorld, LAYA: renderLaya, LAB: renderLab, DATA: renderData, COMPOUND: renderCompound, BREADTH: renderBreadth, TREND: renderTrend, DIGEST: renderDigest, ETFCMP: renderEtfCmp, ALERTS: renderAlerts, POSSIZE: renderPosSize };
   if (R[p.fn]) R[p.fn](i, body, p);
   else if (MON_FNS.includes(p.fn)) renderMon(i, body, p);
   else body.innerHTML = `<div class="empty">未知功能 ${esc(p.fn)}</div>`;
@@ -701,6 +702,20 @@ function metricCard(label, v, sub, good, semantic) {
   return h("div", { class: "mcard" }, h("small", {}, label), h("b", { class: c }, v), sub ? h("span", {}, sub) : null);
 }
 
+/* 期望值：勝率要和「賺多少、賠多少」一起看 */
+function labExpect(e) {
+  const a = (v) => nf(Math.abs(v), 1) + "%", ten = Math.round(e.win_rate / 10), few = e.n < 30, luck = e.t != null && Math.abs(e.t) < 2;
+  const why = e.value > 0 ? (e.win_rate < 50 ? "錯的次數比較多，但賺的時候賺得夠多，所以整體還是賺。" : e.avg_win < e.avg_loss ? "每次賠的比賺的多，靠的是常常對；連錯幾次會很痛。" : "對的次數多，每次賺的也比賠的多。")
+    : (e.win_rate >= 50 ? "雖然常常對，但賠的時候賠太多，整體還是賠。勝率高不等於會賺錢。" : "錯的次數多，賺的又不夠補，整體是賠的。");
+  return h("section", { class: "val-mc" }, h("div", { class: "lab-sec" }, "期望值：平均每一筆交易賺還是賠？"),
+    h("div", { class: "mcards" }, metricCard("期望值（每筆平均）", fmtp(e.value), "已扣手續費、稅、滑價", e.value > 0),
+      metricCard("賺的時候", "+" + a(e.avg_win), `平均，${e.wins} 筆`, null), metricCard("賠的時候", "-" + a(e.avg_loss), `平均，${e.n - e.wins} 筆`, null),
+      metricCard("扣成本後的勝率", nf(e.win_rate, 0) + "%", e.need == null ? "" : `至少要 ${nf(e.need, 0)}% 才不會賠`, null)),
+    h("p", {}, `平均 10 次大約對 ${ten} 次。賺的時候平均賺 ${a(e.avg_win)}，賠的時候平均賠 ${a(e.avg_loss)}，合起來每一筆平均${e.value > 0 ? "賺" : "賠"} ${a(e.value)}。${why}`),
+    e.ex_top == null ? null : h("p", { class: e.value > 0 && e.ex_top <= 0 ? "five-vd" : "muted" }, `拿掉賺最多的 ${e.top} 筆，每筆平均變成 ${fmtp(e.ex_top)}。${e.value > 0 && e.ex_top <= 0 ? "也就是說，全部的獲利都靠這少數幾筆，錯過就沒了。" : ""}`),
+    h("p", { class: "muted" }, `${few ? "交易不到 30 筆，太少了，這個數字很不準。" : luck ? "賺賠的起伏很大，這個平均值有可能只是運氣。" : ""}只算已經賣出的交易；同一段時間買的股票常一起漲跌，實際的不確定性比筆數看起來大。過去的期望值不代表以後。`));
+}
+
 function labReport(i, box, st) {
   const r = st.res; if (!r || !r.metrics) { box.append(h("div", { class: "empty" }, "還沒有回測結果")); return; }
   const m = r.metrics, s = r.spec;
@@ -719,6 +734,7 @@ function labReport(i, box, st) {
     metricCard("Alpha／Beta", fmtp(m.alpha), `Beta ${fmtn(m.beta)}`, null),
     metricCard("年化波動", fmtp(m.vol).replace("+", ""), `Sortino ${fmtn(m.sortino)}`, null),
     metricCard("年週轉", m.turnover == null ? "—" : (m.turnover * 100).toFixed(0) + "%", `平均持有 ${fmtn(m.avg_days, 0)} 天`, null)));
+  if (m.expectancy) box.append(labExpect(m.expectancy));
   const cbox = h("div", { class: "lab-chart" }), dbox = h("div", { class: "lab-dd" });
   box.append(h("div", { class: "lab-sec" }, "淨值曲線（含成本）", h("span", { class: "lab-leg" }, h("i", { style: "background:var(--amber)" }), "策略 ", h("i", { style: "background:#4ba3ff" }), s.benchmark)), cbox,
     h("div", { class: "lab-sec" }, `回撤（最深 ${fmtp(m.mdd)}：${m.mdd_peak} → ${m.mdd_trough}${m.mdd_recover ? `，${m.mdd_recover} 回到高點` : "，尚未回到高點"}）`), dbox);
@@ -1872,6 +1888,7 @@ function renderHelp(i, body) {
     <tr><td>自選</td><td>自選清單（可新增／刪除，同步跑馬燈）</td></tr>
     <tr><td>判斷 2330（或視窗的 ⚖ 判斷）</td><td>Laya 決策模型：買進／持有／觀望／賣出／放空 各自的百分比、多空淨值、收高機率、大跌風險、未來區間分布（一週／一個月／一季）</td></tr>
     <tr><td>每日摘要</td><td>一天一次：證交所重大訊息、聯準會、SEC、CNBC、Google 新聞、Epoch AI，標上官方／媒體／社群，本機 AI 整理重點並附出處</td></tr>
+    <tr><td>部位大小 2330</td><td>最多願意賠多少、跌多少認賠 → 最多買多少</td></tr>
     <tr><td>手機提醒</td><td>從高點跌很多、景氣燈號變色、ETF 溢價過高時，透過 Hermes 傳到 LINE／Signal</td></tr>
     <tr><td>ETF比較 0050 0056 VOO</td><td>2～12 檔從同一天開始比：總報酬、只看股價、殖利率、中途最大跌幅</td></tr>
     <tr><td>市場健康度、趨勢選股（趨勢選股 2330）</td><td>全部上市櫃股票有多少站上均線、創新高；Minervini 八條件選股，可查單一股票、和隨機選股比</td></tr>
@@ -4768,7 +4785,7 @@ const NAV = [
   ["市場", [["DIGEST", "每日摘要"], ["FOCUS", "今日焦點"], ["W", "自選清單"], ["TW", "台股"], ["MAG7", "美股科技"], ["WEI", "全球指數"], ["ETF", "台股 ETF"], ["ETFCMP", "ETF 比較"], ["FUND", "基金"], ["SECTOR", "產業分布"], ["ROT", "產業輪動"], ["BREADTH", "市場健康度"]]],
   ["總經", [["TWMACRO", "台灣總經"], ["MACRO", "美國總經"], ["TWFX", "台幣匯率"], ["FX", "外匯"], ["RATES", "利率"], ["CMDTY", "商品"], ["CRYPTO", "加密貨幣"]]],
   ["事件", [["EVENTS", "重大事件"], ["SC", "供應鏈"], ["WORLD", "世界事件"], ["ALERTS", "手機提醒"]]],
-  ["我的", [["HOLD", "持股"], ["DCA", "定期定額"], ["COMPOUND", "複利預測"], ["LEDGER", "分析紀錄"]]],
+  ["我的", [["HOLD", "持股"], ["DCA", "定期定額"], ["COMPOUND", "複利預測"], ["POSSIZE", "部位大小"], ["LEDGER", "分析紀錄"]]],
   ["研究", [["TREND", "趨勢選股"], ["LAB", "策略研究"], ["TRACK", "策略追蹤"], ["DATA", "資料庫"]]],
 ];
 const NAV_FN = { ETF: "ETFM", FUND: "FUNDS" };
@@ -5212,6 +5229,55 @@ function labMonteCarlo(v) {
   return sec;
 }
 
+/* ---------- 部位大小計算機：金額只在瀏覽器裡算，伺服器只給股價和歷史 */
+function renderPosSize(i, body, p) {
+  const v = p.ps = { sym: "0050", loss: "5000", pct: "10", cap: "", ...(p.ps || {}) };
+  const out = h("div", { class: "cp-out", "aria-live": "polite" });
+  let tid = 0, seq = 0, d = null, key = "";
+  const run = async () => {
+    const my = ++seq, k = `${v.sym.trim()}|${+v.pct}`;
+    if (!v.sym.trim() || !(+v.pct > 0)) { out.replaceChildren(h("p", { class: "muted" }, "請填代號和認賠點。")); return; }
+    if (k !== key) {
+      out.classList.add("busy");
+      try { const x = await api(`/api/possize?${new URLSearchParams({ s: v.sym.trim(), pct: +v.pct })}`); if (my !== seq || !out.isConnected) return; d = x; key = k; }
+      catch (e) { if (my === seq) { key = ""; out.classList.remove("busy"); out.replaceChildren(h("div", { class: "errbox" }, e.message)); } return; }
+      out.classList.remove("busy");
+    }
+    drawPosSize(out, d, v);
+  };
+  const field = (k, label, unit, attrs = {}) => {
+    const el = h("input", { value: v[k], ...(k === "sym" ? { type: "text", spellcheck: "false" } : { type: "number", inputmode: "decimal", min: "0", step: "any" }), ...attrs });
+    el.addEventListener("input", () => { v[k] = el.value; clearTimeout(tid); tid = setTimeout(run, 500); });
+    return h("label", { class: "cp-f" }, h("span", {}, label), h("span", { class: "cp-i" }, el, unit ? h("i", {}, unit) : null));
+  };
+  body.replaceChildren(h("div", { class: "cp" }, h("section", { class: "five plain cp-form", "aria-label": "部位大小" },
+    h("div", { class: "five-hd" }, h("h4", {}, "這次最多可以買多少？")),
+    h("div", { class: "cp-g" }, field("sym", "想買哪一檔", ""), field("loss", "最多願意賠", "元"), field("pct", "跌多少就認賠", "%", { max: "60" }), field("cap", "投資總資金（可不填）", "元")),
+    h("p", { class: "muted" }, "給自己挑股票買的時候用。定期定額是跌了照樣買，不用設認賠點，所以用不到這一頁。金額只在你的瀏覽器裡計算，不會存檔，也不會給 AI。")), out));
+  out.append(h("div", { class: "loading" }, "計算中")); run();
+}
+function drawPosSize(out, d, v) {
+  const loss = +v.loss, cap = +v.cap || 0, t = d.test, nm = `${ecCode(d.symbol)}${d.name ? " " + d.name : ""}`;
+  if (!(loss > 0)) { out.replaceChildren(h("p", { class: "muted" }, "請填最多願意賠多少錢。")); return; }
+  const one = d.price * d.rate, byRisk = loss / ((d.pct + (d.cost || 0)) / 100), capped = cap > 0 && byRisk > cap, max = capped ? cap : byRisk;
+  const sh = Math.floor(max / one / d.unit + 1e-9) * d.unit, amt = sh * one, share = cap > 0 ? amt / cap * 100 : null, lose = amt * (d.pct + (d.cost || 0)) / 100;
+  const card = h("section", { class: "five plain rot" }, ...[
+    sh > 0 ? h("div", {}, h("p", { class: "ps-big" }, "最多買 ", h("b", {}, `${nf(amt, 0)} 元`), h("span", { class: "muted" }, `　約 ${nf(sh, d.unit < 1 ? 6 : 0)} ${d.unit < 1 ? "顆" : "股"}`)),
+      h("p", {}, `買 ${nf(amt, 0)} 元的 ${nm}，跌 ${d.pct}% 就賣，大約賠 ${nf(lose, 0)} 元${d.cost ? `（含手續費和稅約 ${nf(amt * d.cost / 100, 0)} 元）` : ""}。`))
+      : h("p", { class: "five-vd" }, `一股 ${nf(one, 0)} 元，照你的條件最多只能買 ${nf(max, 0)} 元，買不到 1 股。`),
+    h("p", { class: "muted" }, `現在一${d.unit < 1 ? "顆" : "股"} ${nf(d.price, 2)} ${d.currency}${d.currency === "TWD" ? "" : `，約 ${nf(one, 0)} 元台幣`}。${d.cost ? "" : "手續費每家不同，這裡沒有算進去。"}`),
+    capped ? h("p", { class: "five-vd" }, "照可以賠的錢算，會超過你的總資金，所以上限改成總資金。不要借錢來補。") : null,
+    share != null && share > 25 && sh > 0 ? h("p", { class: "five-vd" }, `這一筆佔你總資金的 ${nf(share, 0)}%，很集中。認賠點只擋得住慢慢跌，擋不住突然跳空大跌。`) : null,
+    cap > 0 && loss / cap > .02 ? h("p", { class: "muted" }, `一次最多賠總資金的 ${nf(loss / cap * 100, 1)}%。常見的做法是一次不超過 1～2%，連錯好幾次也還撐得住。`) : null,
+    t ? h("div", { class: "five-bt" }, h("h5", {}, `跌 ${d.pct}% 就認賠，會常常被洗出去嗎？`),
+      h("p", {}, `${d.since.slice(0, 4)} 年以來，隨便挑一天買進，${d.days} 個交易日（約 3 個月）內跌到認賠點的機會是 `, h("b", {}, `${nf(t.hit, 0)}%`), "。"),
+      t.hit >= 40 ? h("p", { class: "five-vd" }, "這個認賠點對這檔來說太近了，平常的上下起伏就常常碰到。可以放遠一點，但買的金額要跟著變少。") : null,
+      t.loss != null ? h("p", { class: "muted" }, `碰到的時候，收盤價平均已經跌了 ${nf(t.loss, 1)}%，比 ${d.pct}% 多一點。${t.back != null ? `賣掉之後 ${d.back_days} 個交易日內，有 ${nf(t.back, 0)}% 的時候又漲回買進價。` : ""}`) : null,
+      h("p", { class: "muted" }, `單日最大跌過 ${nf(t.worst_day, 0)}%。遇到這種日子可能來不及在認賠點賣掉，實際會賠得比上面算的多。`)) : h("p", { class: "muted" }, "這檔的歷史太短或價格有異常跳動，沒有算以前多常碰到認賠點。"),
+    h("p", { class: "five-ft" }, "先決定最多賠多少，再反推買多少：認賠點放得越遠，能買的就越少。這是算術，不是買賣建議，也不代表這檔值得買。")].filter(Boolean));
+  out.replaceChildren(card);
+}
+
 /* ---------- 手機提醒 */
 async function renderAlerts(i, body) {
   body.innerHTML = `<div class="loading">檢查現在的狀況</div>`;
@@ -5493,7 +5559,7 @@ function drawTrend(card, d, i = 0) {
   const inp = h("input", { type: "text", placeholder: "股票代號或名稱，例如 2330", "aria-label": "查一檔股票", value: S.panes[i].trQ || "" });
   const find = h("form", { class: "tr-find", onsubmit: (e) => { e.preventDefault(); setPane(i, { trQ: inp.value.trim() }); } }, inp, h("button", { class: "btn ghost", type: "submit" }, "檢查這一檔"));
   const ok = (v) => h("span", { class: v ? "tr-y" : "tr-n" }, v ? "符合" : "不符合");
-  const test = h("div", { class: "tr-test" });
+  const test = h("div", { class: "tr-test" }), logBox = h("div", {}, h("p", { class: "muted" }, "讀取紀錄"));
   const row = (r) => h("tr", { class: "click", onclick: () => quickOpen(r.symbol) }, h("td", {}, h("b", {}, r.name), h("span", { class: "muted" }, ` ${r.code}　${r.industry || ""}`)), h("td", {}, nf(r.close, 2)), h("td", {}, Math.round(r.rs)), h("td", { class: cls(r.m3) }, pct(r.m3, 0)), h("td", {}, r.hi > -.05 ? "在高點" : pct(r.hi, 0)));
   card.replaceChildren(...[
     h("div", { class: "five-hd" }, h("h4", {}, `${d.hits} 檔符合全部八個條件`), h("span", { class: "muted" }, `${d.n.toLocaleString()} 檔成交量夠的股票裡佔 ${Math.round(d.share)}%`), h("span", { class: "grow" }), ...cardAsk("trend", d, card, (c, x) => drawTrend(c, { ...x, one }, i))),
@@ -5506,9 +5572,39 @@ function drawTrend(card, d, i = 0) {
       h("tbody", {}, ...d.rules.map((x) => h("tr", {}, h("td", { class: "tr-r" }, h("b", {}, x.name), h("small", {}, x.what)), h("td", {}, x.alone), h("td", {}, x.left))))))),
     h("div", { class: "five-bt" }, h("h5", {}, "符合的股票"), d.rows.length ? h("p", { class: "muted" }, `依強度排序${d.hits > d.rows.length ? `，列出前 ${d.rows.length} 檔` : ""}。強度 90 代表近一年表現贏過 90% 的股票。點一列看走勢。`) : h("p", {}, "今天沒有股票符合全部條件。市場弱的時候很常見。"),
       d.rows.length ? h("div", { class: "hold-scroll tr-list" }, h("table", { class: "five-tb br-tb" }, h("thead", {}, h("tr", {}, ...["股票", "收盤", "強度", "3 個月", "離一年高點"].map((x) => h("th", {}, x)))), h("tbody", {}, ...d.rows.map(row)))) : null),
+    h("div", { class: "five-bt" }, h("h5", {}, "這份名單後來準不準？"), logBox),
     h("div", { class: "five-bt" }, h("h5", {}, "這個方法在台股有用嗎？"), test),
     h("p", { class: "five-ft" }, `資料到 ${d.as_of}，收盤後更新。只包含目前還在上市櫃的公司，已經下市的不在內，回測會偏樂觀。不是買賣建議。`)].filter(Boolean));
   trendTest(test, d.as_of);
+  trendLog(logBox);
+}
+/* 每天存下的名單，後來漲跌如何（真的往後追蹤，不是回測） */
+async function trendLog(box) {
+  let d;
+  try { d = await api("/api/trend/log"); } catch (e) { box.replaceChildren(h("p", { class: "muted" }, e.message)); return; }
+  if (!d.n) { box.replaceChildren(h("p", { class: "muted" }, "還沒有存過名單。當天股價到齊後會自動存。")); return; }
+  const p1 = (v) => (v == null ? "—" : pct(v, 1)), td = (v) => h("td", { class: cls(v) }, p1(v)), detail = h("div", {});
+  const T = (head, rows) => h("div", { class: "hold-scroll" }, h("table", { class: "five-tb br-tb" }, h("thead", {}, h("tr", {}, ...head.map((x) => h("th", {}, x)))), h("tbody", {}, ...rows)));
+  const open = async (day) => {
+    detail.replaceChildren(h("p", { class: "muted" }, "讀取名單"));
+    try {
+      const x = await api(`/api/trend/log?day=${day}`);
+      detail.replaceChildren(h("h5", {}, `${x.day} 的名單（${x.rows.length} 檔）`),
+        h("p", { class: "muted" }, x.held > 0 ? `隔天開盤買進，抱到 ${x.as_of}（${x.held} 個交易日）的漲跌，依當天強度排序。` : "下一個交易日開盤才算買進，還沒有結果。"),
+        h("div", { class: "tr-list hold-scroll" }, h("table", { class: "five-tb br-tb" }, h("thead", {}, h("tr", {}, ...["股票", "當天收盤", "強度", "到現在"].map((y) => h("th", {}, y)))),
+          h("tbody", {}, ...x.rows.map((r) => h("tr", { class: "click", onclick: () => quickOpen(r.symbol) }, h("td", {}, h("b", {}, r.name), h("span", { class: "muted" }, ` ${r.code}`)), h("td", {}, nf(r.close, 2)), h("td", {}, Math.round(r.rs)), td(r.ret)))))));
+    } catch (e) { detail.replaceChildren(h("p", { class: "five-err" }, e.message)); }
+  };
+  const wait = d.horizons.filter((x) => x.state === "wait");
+  box.replaceChildren(
+    h("p", {}, `從 ${d.since} 開始，每個交易日自動把符合的名單存下來，存了就不會再改。目前存了 ${d.n} 天。`),
+    h("p", { class: "muted" }, `假設隔天開盤每檔買一樣多，抱一段時間後，和「隨便買成交量夠的股票」比。`),
+    T(["抱多久", "名單平均", `強度前 ${d.top} 檔`, "隨便買", "0050", "贏過一般股票的比例"], d.horizons.map((x) => h("tr", {}, h("td", {}, h("b", {}, `${x.h} 個交易日`), h("span", { class: "muted" }, ` ${x.days} 天有結果`)), td(x.ret), td(x.top), td(x.pool), td(x.bench), h("td", {}, x.beat == null ? "—" : Math.round(x.beat) + "%")))),
+    ...d.horizons.filter((x) => x.state !== "wait").map((x) => h("p", { class: "five-vd" }, `抱 ${x.h} 個交易日：${x.text}`)),
+    wait.length ? h("p", {}, `還不能說準不準：抱 ${wait.map((x) => x.h).join("／")} 天，互不重疊的結果目前有 ${wait.map((x) => x.ind).join("／")} 次，各要 ${wait[0].need} 次。抱 5 天大約要存 ${5 * wait[0].need} 個交易日，抱 20 天大約要 ${20 * wait[0].need} 個交易日。`) : "",
+    h("p", { class: "muted" }, `連續幾天的名單大多是同一批股票，所以只算互不重疊的次數。數字還沒扣手續費和稅（來回約 ${nf(d.cost, 1)}%）。`),
+    h("details", { class: "tr-days", open: true }, h("summary", {}, "每天的名單，到現在漲跌多少（點一天看每一檔）"),
+      h("div", { class: "tr-list" }, T(["日期", "檔數", "過了幾天", "名單", "隨便買", "0050"], d.rows.map((r) => h("tr", { class: "click", onclick: () => open(r.day) }, h("td", {}, r.day), h("td", {}, r.hits), h("td", {}, r.held), td(r.ret), td(r.pool), td(r.bench)))))), detail);
 }
 function trendTest(box, key) {
   if (trTest && trTest.key === key) return drawTrendTest(box, trTest);

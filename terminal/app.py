@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, Res
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import alerts, beta, brief, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, sectors, supplychain, twmacro, twmarket, world, zhtw
+from ft_common import alerts, beta, brief, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, possize, sectors, supplychain, twmacro, twmarket, world, zhtw
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -483,6 +483,11 @@ async def api_trend(code: str = ""):
         sym = await run_in_threadpool(context.resolve, code)
         code = (sym or code)[:20]
     return await _lab_read("trend", code)
+
+
+@app.get("/api/trend/log")
+async def api_trend_log(day: str = ""):
+    return await _lab_card("trend/log", day[:10])
 
 
 @app.post("/api/trend/ai")
@@ -1283,6 +1288,20 @@ def api_alerts_pull(req: Request):
     """純文字：今天要提醒的內容，沒事是空的。同一天重複呼叫會拿到同樣的內容。"""
     _ev_body_check(req)
     return Response(alerts.pull(), media_type="text/plain; charset=utf-8", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/possize")
+def api_possize(s: str, pct: float = 10):
+    """部位大小計算機：現價、匯率、來回成本，以及以前 60 個交易日內跌到認賠點的比例。金額由瀏覽器自己算。"""
+    sym = context.resolve(s)
+    if not sym:
+        raise HTTPException(400, f"找不到「{s[:40]}」")
+    try:
+        return possize.read(sym, pct)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    except Exception as e:  # noqa: BLE001
+        _err(e)
 
 
 @app.get("/api/time/before")

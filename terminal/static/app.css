@@ -1498,3 +1498,6 @@ body.clean .ec-chip { background: var(--fill); border: 0; }
 .al-row > p, .al-sy { margin: 4px 0 0 30px; } .al-sy input { width: min(420px, 100%); min-height: 36px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--fill, #0b0b0b); color: var(--text); font: inherit; }
 .al-act { display: flex; gap: 10px; align-items: center; padding: 10px 0; } .al-cmd { padding: 10px 12px; border-radius: 10px; background: var(--fill, #1c2127); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
 .al-log { padding: 8px 0; border-top: 1px solid var(--row-line, var(--line)); } .al-log p { white-space: pre-line; margin: 4px 0 0; }
+
+/* 部位大小 */
+.ps-big { font-size: 20px; margin: 2px 0 8px; } .ps-big b { font-size: 28px; font-variant-numeric: tabular-nums; } .ps-big .muted { font-size: 15px; }

@@ -21,7 +21,7 @@ from fastapi import HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from ft_common.engine import Ctx, Engine, serve, table
-from ft_common.research import ai, backtest, breadth, collect, expr, fields as F, presets, store, track, trend, validate
+from ft_common.research import ai, backtest, breadth, collect, expr, fields as F, presets, store, track, trend, trendlog, validate
 
 SCHEMA = [
     {"name": "mode", "label": "策略來源", "type": "select", "default": "preset",
@@ -183,6 +183,29 @@ def trend_api(code: str = ""):
     return _calc_card(trend.read, code)
 
 
+@app.get("/trend/log")
+def trend_log_api(code: str = ""):
+    """每天存下的趨勢選股名單，之後表現如何。code＝日期（YYYY-MM-DD）時回那一天的每一檔。"""
+    def go(day):
+        trendlog.freeze()
+        return trendlog.read(day)
+    return _calc_card(go, code)
+
+
+def _trend_log_loop():
+    """每個交易日股價到齊後存一次名單（沒打開網頁也會存）。"""
+    seen = None
+    while not collect._stop.wait(300):  # noqa: SLF001
+        try:
+            v = store.version()
+            if v != seen:
+                with _calc_lock:
+                    trendlog.freeze()
+                seen = v
+        except Exception as e:  # noqa: BLE001
+            print("trend log:", type(e).__name__, e)
+
+
 def _bt(spec: dict) -> dict:
     s = backtest.normalize(spec)
     key = (backtest.spec_hash(s), store.version())
@@ -305,6 +328,7 @@ def _start():
     if os.environ.get("FT_RESEARCH_COLLECT", "1") not in ("0", "false", "no"):
         threading.Thread(target=collect.loop_forever, daemon=True, name="research-collector").start()
     threading.Thread(target=track.loop_forever, args=(collect._stop,), daemon=True, name="strategy-tracks").start()  # noqa: SLF001
+    threading.Thread(target=_trend_log_loop, daemon=True, name="trend-log").start()
 
 
 if __name__ == "__main__":

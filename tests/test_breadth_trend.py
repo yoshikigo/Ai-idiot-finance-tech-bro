@@ -116,3 +116,55 @@ def test_and_or_bind_looser_than_comparisons(M):
               "收盤價 > ma(收盤價, 20) and 收盤價 > ma(收盤價, 60)"):
         assert ev(t).equals(a & b), t
     assert ev("收盤價 > ma(收盤價, 20) | 收盤價 > ma(收盤價, 60)").equals(a | b)
+
+
+def test_trend_log_freezes_and_checks_later(M, tmp_path, monkeypatch):
+    store, F, bt, breadth, trend, presets, px, uni = M
+    from ft_common.research import trendlog
+    L = importlib.reload(trendlog)
+    first = L.freeze()
+    assert first == str(px.index[-1].date()) and L.freeze() is None                      # 一天只存一次
+    want = trend.read()
+    d = L.read(first)
+    assert [r["code"] for r in d["rows"]] == [r["code"] for r in want["rows"]] and d["held"] == 0 and d["rows"][0]["ret"] is None
+    saved = (L.ROOT / f"{first}.json").read_text()
+    hits = {r["code"] for r in want["rows"]}
+
+    def day(k, n=None):                                                                  # 名單每天漲 1%，其他不動；開盤＝前一天收盤 ×1.02
+        dd = (px.index[-1] + pd.offsets.BDay(k)).date().isoformat()
+        rows = []
+        for c in list(px)[:n]:
+            g = 1.01 if c in hits else 1.0
+            a, b = px[c].iloc[-1] * g ** (k - 1) * (1.02 if k == 1 else 1), px[c].iloc[-1] * g ** k
+            rows.append((c, dd, float(a), float(max(a, b)), float(min(a, b)), float(b), float(b), 5e6))
+        store.upsert("prices", rows)
+        store.bump_version()
+    day(1, 25)
+    assert L.freeze() is None                                                            # 當天股價沒到齊，不存
+    for k in range(1, 7):
+        day(k)
+        assert L.freeze()
+    r = L.read()
+    assert r["n"] == 7 and r["since"] == first
+    five = r["horizons"][0]
+    exp = (1.01 ** 5 / 1.02 - 1) * 100                                                   # 隔天開盤買、第 5 天收盤
+    one = L._one(L._panel(), json.loads(saved), len(px) - 1, len(px) + 4)
+    assert one["ret"] == pytest.approx(exp, abs=.01) and one["bench"] == pytest.approx((1 / 1.02 - 1) * 100, abs=.01)
+    assert five["days"] == 2 and five["ind"] == 1 and five["state"] == "wait" and r["horizons"][1]["ret"] is None
+    assert (L.ROOT / f"{first}.json").read_text() == saved                               # 存了就不改
+    assert L.read(first)["held"] == 6
+    with pytest.raises(ValueError):
+        L.read("2020-01-01")
+    with pytest.raises(ValueError):
+        L.read("../x")
+    json.dumps(r, allow_nan=False)
+
+
+def test_trend_log_verdict_uses_non_overlapping_only(M):
+    from ft_common.research import trendlog as L
+    o = lambda x: {"ret": x, "pool": 0.0, "top": x, "bench": 0.0, "up": 50, "beat": 50}  # noqa: E731
+    assert L._verdict(20, [(i, o(5 + i % 3)) for i in range(100)])["state"] == "wait"     # 100 天其實只有 5 次
+    assert L._verdict(5, [(i, o(5 + i % 3)) for i in range(100)])["state"] == "good"
+    assert L._verdict(5, [(i, o(-5 - i % 3)) for i in range(100)])["state"] == "bad"
+    rng = np.random.default_rng(3)
+    assert L._verdict(5, [(i, o(float(rng.normal(0, 3)))) for i in range(100)])["state"] == "same"

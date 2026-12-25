@@ -349,6 +349,21 @@ def simulate(s: dict, cal, rebal, cond, score, codes, end=None, fixed: dict | No
 
 
 # ---------------------------------------------------------------- metrics
+def expectancy(trades: list[dict], fee: float, slip: float) -> dict | None:
+    """期望值：每一筆交易扣掉手續費、證交稅、滑價後，平均賺賠幾 %。只算已經賣出的。"""
+    if not trades:
+        return None
+    x = np.array([((1 + t["ret"] / 100) * (1 - fee - (TAX_ETF if t["code"].startswith("00") else TAX) - slip) / (1 + fee + slip) - 1) * 100 for t in trades])
+    w, l = x[x > 0], x[x <= 0]
+    win, loss = float(w.mean()) if len(w) else 0.0, abs(float(l.mean())) if len(l) else 0.0
+    cut = max(1, round(len(x) * .05))
+    sd = float(x.std(ddof=1)) if len(x) > 1 else 0.0
+    out = {"n": len(x), "wins": len(w), "win_rate": len(w) / len(x) * 100, "avg_win": win, "avg_loss": loss, "value": float(x.mean()),
+           "need": loss / (win + loss) * 100 if win + loss else None, "top": cut, "ex_top": float(np.sort(x)[:-cut].mean()) if len(x) > cut else None,
+           "t": float(x.mean() / (sd / math.sqrt(len(x)))) if sd > 0 else None}
+    return {k: round(v, 2) if isinstance(v, float) else v for k, v in out.items()}
+
+
 def metrics(eq: pd.Series, bench: pd.Series | None, trades: list[dict], buys_total: float) -> dict:
     r = eq.pct_change().dropna()
     days = max((eq.index[-1] - eq.index[0]).days, 1)
@@ -482,6 +497,7 @@ def run(spec: dict, today_picks: bool = True) -> dict:
     eq, trades, n_hold, buys_total, picks_hist, final = simulate(s, cal, rebal, cond, score, codes, end)
     bench = benchmark(s["benchmark"], eq.index)
     m = metrics(eq, bench, trades, buys_total)
+    m["expectancy"] = expectancy(trades, FEE * s["fee_discount"], s["slippage"])
     yearly = []
     for y, g in eq.groupby(eq.index.year):
         prev = eq[eq.index.year < y]
