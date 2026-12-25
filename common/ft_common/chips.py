@@ -1,6 +1,6 @@
 """籌碼溫度（台股、美股、加密貨幣）：期貨大戶押哪一邊、選擇權的 Put/Call 比，和自己平常比、和以前比。
 
-- 台股：期交所每日「三大法人－區分各期貨契約（臺股期貨）」和「臺指選擇權 Put/Call 比」。前者期交所只留約三年，所以抓到的都存起來。
+- 台股：期交所每日三大法人的臺股期貨部位（經 FinMind 整理，2018 年起），和期交所 OpenAPI 的臺指選擇權 Put/Call 比（只給最近約 20 個交易日，自己累積）。
 - 美股、加密貨幣：美國 CFTC 每週交易人部位報告（TFF，只看期貨），E-mini S&P 500 與 CME 比特幣期貨。週二的部位，週五才公布。
 - 美股 Put/Call：SPY 近兩個月到期的選擇權未平倉（Yahoo）；加密：Deribit 全部比特幣、以太幣選擇權未平倉。這兩個沒有免費歷史，從裝好那天開始自己記。
 一個來源抓不到不影響其他的。
@@ -24,23 +24,22 @@ import pandas as pd
 from . import five, market
 
 log = logging.getLogger("ft.chips")
-TAIFEX = "https://www.taifex.com.tw/cht/3/"
+FINMIND = "https://api.finmindtrade.com/api/v4/data"
+OPENAPI = "https://openapi.taifex.com.tw/v1/PutCallRatio"
 CFTC = "https://publicreporting.cftc.gov/resource/gpe5-46if.json"
 DERIBIT = "https://www.deribit.com/api/v2/public/get_book_summary_by_currency"
 HEAD = {"User-Agent": "fin-terminal"}
 WHO = {"外資": "外資", "投信": "投信", "自營": "自營商"}
 ZN = ("比平常偏空", "和平常差不多", "比平常偏多")
-PACE = 1.5                 # 期交所每次請求之間休息幾秒
 CONF = {
-    "tw": {"symbol": "TW", "title": "台股籌碼溫度", "bench": "^TWII", "bname": "加權指數", "head": "外資", "since": "2021-01-01", "win": 120, "winname": "近半年", "step": 20, "lag": 0, "fwd": 20, "fwdname": "20 個交易日",
-           "every": "每 20 個交易日看一次", "src": "臺灣期貨交易所", "url": "https://www.taifex.com.tw/cht/3/futContractsDate"},
+    "tw": {"symbol": "TW", "title": "台股籌碼溫度", "bench": "^TWII", "bname": "加權指數", "head": "外資", "since": "2018-01-01", "win": 120, "winname": "近半年", "step": 20, "lag": 0, "fwd": 20, "fwdname": "20 個交易日",
+           "every": "每 20 個交易日看一次", "src": "期交所，經 FinMind 整理", "url": "https://finmindtrade.com/"},
     "us": {"symbol": "US", "title": "美股籌碼溫度", "bench": "^GSPC", "bname": "S&P 500", "head": "資產管理公司", "since": "2006-01-01", "win": 156, "winname": "近三年", "step": 4, "lag": 3, "fwd": 20, "fwdname": "20 個交易日",
            "every": "每 4 週看一次", "code": "13874A", "src": "美國 CFTC", "url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm"},
     "crypto": {"symbol": "CRYPTO", "title": "比特幣籌碼溫度", "bench": "BTC-USD", "bname": "比特幣", "head": "資產管理公司", "since": "2017-12-01", "win": 156, "winname": "近三年", "step": 4, "lag": 3, "fwd": 28, "fwdname": "28 天",
                "every": "每 4 週看一次", "code": "133741", "src": "美國 CFTC", "url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm"},
 }
 _lock = threading.Lock()
-_fill = threading.Lock()
 
 
 # ------------------------------------------------------------------ 存檔
@@ -53,7 +52,7 @@ def _load() -> dict:
         d = json.loads(_file().read_text())
     except (OSError, ValueError):
         d = {}
-    return {k: d.get(k) or {} for k in ("inst", "pcr", "spy", "btc", "eth", "asked")}
+    return {k: d.get(k) or {} for k in ("inst", "pcr", "spy", "btc", "eth")}
 
 
 def _merge(**parts: dict):
@@ -68,80 +67,81 @@ def _merge(**parts: dict):
         t.replace(f)
 
 
-# ------------------------------------------------------------------ 期交所
-def parse_csv(body: bytes, need: tuple[str, ...]) -> list[dict]:
-    """期交所下載的 CSV（cp950）。查詢被拒絕時它回 200 和一頁 HTML，不是錯誤碼。"""
-    t = body.decode("cp950", errors="replace").lstrip("\ufeff")
-    if t.lstrip()[:1] == "<" or "DateTime error" in t:
-        raise ValueError("期交所沒有這段期間的資料")
-    rows = [r for r in csv.reader(io.StringIO(t)) if r and r[0].strip()]
-    if not rows:
-        return []
-    head = [x.strip() for x in rows[0]]
-    miss = [x for x in need if x not in head]
-    if miss:
-        raise ValueError(f"期交所的欄位改了（少了 {miss[0]}）")
-    ix = {x: head.index(x) for x in need}
-    return [{x: r[i].strip() for x, i in ix.items()} for r in rows[1:] if len(r) > max(ix.values())]
-
-
-def _post(path: str, a: dt.date, b: dt.date, **form) -> bytes:
-    from .twhttp import fetch
-    return fetch(TAIFEX + path, method="POST", data={"queryStartDate": f"{a:%Y/%m/%d}", "queryEndDate": f"{b:%Y/%m/%d}", **form}, headers=HEAD, timeout=60)
-
-
-def _inst(a: dt.date, b: dt.date) -> dict:
+# ------------------------------------------------------------------ 台股：FinMind 整理的期交所三大法人（2018 起），期交所 OpenAPI 的 Put/Call 比
+# 期交所網站的下載頁現在有機器人檢查，程式不去碰；OpenAPI 是它開給程式用的。
+def finmind(since: str) -> dict:
+    d = _get(FINMIND, {"dataset": "TaiwanFuturesInstitutionalInvestors", "data_id": "TX", "start_date": since})
+    if d.get("status") not in (None, 200):
+        raise ValueError(f"FinMind：{str(d.get('msg'))[:60]}")
     out: dict = {}
-    for r in parse_csv(_post("futContractsDateDown", a, b, commodityId="TXF"), ("日期", "商品名稱", "身份別", "多空未平倉口數淨額")):
-        who = next((v for k, v in WHO.items() if r["身份別"].startswith(k)), None)
-        if who and r["商品名稱"] in ("臺股期貨", "台股期貨"):
-            out.setdefault(r["日期"].replace("/", "-"), {})[who] = int(r["多空未平倉口數淨額"].replace(",", ""))
+    for r in d.get("data") or []:
+        who = next((v for k, v in WHO.items() if str(r.get("institutional_investors", "")).startswith(k)), None)
+        if who:
+            out.setdefault(str(r["date"])[:10], {})[who] = int(r["long_open_interest_balance_volume"]) - int(r["short_open_interest_balance_volume"])
     return out
 
 
-def _pcr(a: dt.date, b: dt.date) -> dict:
-    out = {}
-    for r in parse_csv(_post("pcRatioDown", a, b), ("日期", "買賣權未平倉量比率%")):
-        try:
-            out[r["日期"].replace("/", "-")] = float(r["買賣權未平倉量比率%"].replace(",", ""))
-        except ValueError:
-            continue
-    return out
+def _day(x) -> str:
+    n = "".join(ch for ch in str(x) if ch.isdigit())
+    if len(n) == 8:
+        return f"{n[:4]}-{n[4:6]}-{n[6:]}"
+    m = [p for p in str(x).replace("-", "/").split("/") if p.strip().isdigit()]
+    if len(m) != 3:
+        raise ValueError("期交所的日期格式改了")
+    return f"{int(m[0]):04d}-{int(m[1]):02d}-{int(m[2]):02d}"
 
 
-def fill_tw(back: bool = False):
-    """補齊台股資料：最近一段每次都抓；back=True 時往回補到三年前（只補沒問過的區段，每次請求間隔 1.5 秒）。"""
-    if market.FAKE or not _fill.acquire(blocking=False):
-        return
+def parse_pcr(body: bytes) -> dict:
+    """OpenAPI 平常回 JSON，偶爾會改回中文欄名的 CSV；兩種都收。"""
     try:
-        today = dt.date.today()
-        err = None
-        for name, fn, span in (("inst", _inst, 88), ("pcr", _pcr, 28)):
-            b = today
-            floor = today - dt.timedelta(days=3 * 365 - 7)
-            first = True
-            while b > floor:
-                a = max(b - dt.timedelta(days=span - 1), floor)
-                k = f"{name}:{a}:{b}"
-                have = _load()
-                known = [d for d in have[name] if a.isoformat() <= d <= b.isoformat()]
-                if first or (len(known) < (b - a).days * .5 and k not in have["asked"]):
-                    try:
-                        got = fn(a, b)
-                        _merge(**{name: got}, **({} if first else {"asked": {k: today.isoformat()}}))
-                    except Exception as e:  # noqa: BLE001
-                        err = err or e
-                        if first:
-                            break                                    # 最近的都抓不到，就不用再往回問
-                    time.sleep(PACE)
-                first = False
-                if not back:
-                    break
-                b = a - dt.timedelta(days=1)
-        if err:
-            raise err
-    finally:
-        _fill.release()
+        t = body.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        t = body.decode("cp950", errors="replace")
+    t = t.strip()
+    if t[:1] == "<":
+        raise ValueError("期交所 OpenAPI 回的是網頁，不是資料")
+    if t[:1] == "[":
+        rows, dk, vk = json.loads(t), "Date", "PutCallOIRatio%"
+    else:
+        rows, dk, vk = [{(k or "").strip(): v for k, v in r.items()} for r in csv.DictReader(io.StringIO(t))], "日期", "買賣權未平倉量比率%"
+    if rows and (dk not in rows[0] or vk not in rows[0]):
+        raise ValueError("期交所 OpenAPI 的欄位改了")
+    out = {}
+    for r in rows:
+        try:
+            out[_day(r[dk])] = float(str(r[vk]).replace(",", ""))
+        except (TypeError, ValueError):
+            continue
+    if not out:
+        raise ValueError("期交所 OpenAPI 沒有資料")
+    return out
+
+
+def _pcr_now() -> dict:
+    import httpx
+    r = httpx.get(OPENAPI, timeout=30, headers={**HEAD, "Accept": "application/json"}, follow_redirects=True)
+    r.raise_for_status()
+    return parse_pcr(r.content)
+
+
+def fill_tw():
+    """三大法人：第一次抓 2018 年起全部，之後只抓最近十天。Put/Call：OpenAPI 只給最近約 20 個交易日，抓到的都存起來累積。"""
+    errs = []
+    if (have := _load()["inst"]) and len(have) > 600:
+        since = (dt.date.fromisoformat(max(have)) - dt.timedelta(days=10)).isoformat()
+    else:
+        since = "2018-06-01"
+    for name, fn in (("inst", lambda: finmind(since)), ("pcr", _pcr_now)):
+        try:
+            _merge(**{name: fn()})
+        except Exception as e:  # noqa: BLE001
+            errs.append(f"{'三大法人' if name == 'inst' else 'Put/Call 比'}（{str(e)[:80] if isinstance(e, ValueError) else type(e).__name__ + _code(e)}）")
+    return errs
+
+
+def _code(e) -> str:
+    c = getattr(getattr(e, "response", None), "status_code", None)
+    return f" {c}" if c else ""
 
 
 # ------------------------------------------------------------------ 美國與加密
@@ -216,7 +216,7 @@ def loop_forever():
     """每 6 小時：補台股資料、記一次沒有歷史的 Put/Call 比。"""
     time.sleep(240)
     while True:
-        for name, fn in (("tw", lambda: fill_tw(True)), ("spy", lambda: snap("spy")), ("btc", lambda: snap("btc")), ("eth", lambda: snap("eth"))):
+        for name, fn in (("tw", fill_tw), ("spy", lambda: snap("spy")), ("btc", lambda: snap("btc")), ("eth", lambda: snap("eth"))):
             try:
                 fn()
             except Exception as e:  # noqa: BLE001
@@ -338,11 +338,8 @@ def _read(mkt: str) -> dict:
         if market.FAKE:
             d = _fake_tw()
         else:
-            part("期交所更新", fill_tw)
+            r["errors"] += fill_tw()
             d = _load()
-            if len(d["inst"]) < 600:                                  # 第一次：背景慢慢往回補三年
-                threading.Thread(target=_bg, daemon=True).start()
-                r["filling"] = True
         for who in ("外資", "投信", "自營商"):
             x = part(who, lambda who=who: _pos(who, _s({k: v[who] for k, v in d["inst"].items() if who in v}), close, c, 5, "5 個交易日前"))
             if x:
@@ -362,7 +359,7 @@ def _read(mkt: str) -> dict:
             if h:
                 r["ratios"].append(_ratio(name, _s(h), what))
     if not r["items"] and not r["ratios"]:
-        raise ValueError("資料來源現在都連不上，稍後再試")
+        raise ValueError("現在抓不到資料：" + "；".join(r["errors"])[:200])
     h = next((x for x in r["items"] if x["name"] == c["head"]), None)
     for x in r["items"]:
         if x is not h:
@@ -371,13 +368,6 @@ def _read(mkt: str) -> dict:
     r["as_of"] = h["date"] if h else dt.date.today().isoformat()
     r["old"] = bool(h) and (dt.date.today() - dt.date.fromisoformat(h["date"])).days > (12 if mkt == "tw" else 21)
     return five._clean(r)  # noqa: SLF001
-
-
-def _bg():
-    try:
-        fill_tw(True)
-    except Exception as e:  # noqa: BLE001
-        log.info("chips backfill: %s", e)
 
 
 # ------------------------------------------------------------------ 本機 AI 白話註解

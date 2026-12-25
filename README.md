@@ -194,11 +194,11 @@
 
 | 市場 | 期貨大戶 | Put/Call 比 |
 |---|---|---|
-| 台股 | [期交所](https://www.taifex.com.tw/cht/3/futContractsDate)：外資、投信、自營商的臺股期貨淨部位（每日） | 期交所臺指選擇權（每日） |
+| 台股 | 期交所資料（經 [FinMind](https://finmindtrade.com/) 整理，2018 年起）：外資、投信、自營商的臺股期貨淨部位（每日） | 期交所 OpenAPI（每日，從安裝日往前約 20 天開始累積） |
 | 美股 | [CFTC](https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm)：資產管理公司、避險基金的 E-mini S&P 500 淨部位（每週） | SPY 兩個月內到期（Yahoo，從安裝日開始記） |
 | 加密貨幣 | CFTC：CME 比特幣期貨（每週） | Deribit 比特幣、以太幣（從安裝日開始記） |
 
-第一次開台股會在背景補三年資料（期交所只留三年，之後由終端自己累積）。資料存在 `data/chips.json`；`FT_CHIPS=0` 關閉背景收集。
+期交所網站的下載頁有機器人檢查，所以不使用。資料存在 `data/chips.json`；`FT_CHIPS=0` 關閉背景收集。
 
 ### 部位大小計算機
 

@@ -4341,7 +4341,6 @@ function drawChips(card, d) {
     aiNote(n.summary),
     f ? h("p", {}, h("b", {}, `${f.name}${f.value >= 0 ? "淨多" : "淨空"} ${wan(Math.abs(f.value))}口`), f.than ? `，${f.than}。` : "。", h("span", { class: "muted" }, `部位日 ${f.date}　來源：`), h("a", { href: d.url, target: "_blank", rel: "noopener" }, d.src)) : null,
     d.old ? h("p", { class: "five-vd" }, `注意：資料停在 ${d.as_of}，來源還沒更新或抓不到新的。`) : null,
-    d.filling ? h("p", { class: "five-vd" }, "第一次使用，正在背景補過去三年的資料，約需幾分鐘。補完重新整理，才會有和平常比較與歷史檢查。") : null,
     f && f.pct != null ? h("div", { class: "kd-bar", role: "img", "aria-label": `${f.name}：${f.zone}` }, h("div", { class: "kd-pin", style: `left:${f.pct}%` }, h("b", {}, Math.round(f.pct))), h("div", { class: "mood-bar" }), h("div", { class: "mood-ax" }, h("span", {}, `0 ${d.winname}最偏空`), h("span", {}, `100 ${d.winname}最偏多`))) : null,
     f ? h("p", { class: "muted" }, `${f.name}的淨部位（萬口），0 以上是押漲的比較多：`) : null, f ? box : null,
     h("div", { class: "five-list" }, ...d.items.map((x) => row(x, `${x.value >= 0 ? "+" : "-"}${wan(Math.abs(x.value))}口`))), aiNote(n.who),

@@ -11,50 +11,54 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 from ft_common import chips as C, market  # noqa: E402
 
-H1 = "日期,商品名稱,身份別,多方交易口數,多空未平倉口數淨額,多空未平倉契約金額淨額(千元),\r\n"
-H2 = "日期,賣權成交量,買權成交量,買賣權成交量比率%,賣權未平倉量,買權未平倉量,買賣權未平倉量比率%\r\n"
-
-
 @pytest.fixture(autouse=True)
 def env(tmp_path, monkeypatch):
     monkeypatch.setenv("FT_DATA", str(tmp_path))
-    monkeypatch.setattr(C, "PACE", 0)
     market._cache.clear()
     yield
     market._cache.clear()
 
 
-def test_taifex_parsing(monkeypatch):
-    rows = "2026/12/24,臺股期貨,自營商,1,120,5\r\n2026/12/24,臺股期貨,投信,1,30000,5\r\n2026/12/24,臺股期貨,外資及陸資,1,-41234,5\r\n2026/12/24,電子期貨,外資及陸資,1,9,5\r\n"
-    monkeypatch.setattr(C, "_post", lambda p, a, b, **f: ((H1 + rows) if "fut" in p else H2 + "2026/12/24,1,2,50,3,4,75.00,\r\n").encode("cp950"))
-    d = dt.date(2026, 12, 24)
-    assert C._inst(d, d) == {"2026-12-24": {"自營商": 120, "投信": 30000, "外資": -41234}} and C._pcr(d, d) == {"2026-12-24": 75.0}
-    for bad in (b"<!DOCTYPE HTML><script>alert('x')</script>", "日期,別的\r\n1,2\r\n".encode("cp950")):
+def _fm(day, who, lo, sh):
+    return {"futures_id": "TX", "date": day, "institutional_investors": who, "long_open_interest_balance_volume": lo, "short_open_interest_balance_volume": sh}
+
+
+def test_put_call_json_and_csv():
+    j = [{"Date": "20261224", "PutOI": "3", "CallOI": "4", "PutCallOIRatio%": "75.00"}, {"Date": "2026/12/23", "PutCallOIRatio%": "-"}]
+    assert C.parse_pcr(json.dumps(j).encode("utf-8-sig")) == {"2026-12-24": 75.0}
+    c = "日期,賣權成交量,買權成交量,買賣權成交量比率%,賣權未平倉量,買權未平倉量,買賣權未平倉量比率%\r\n2026/11/6,1,2,75.85,3,4,39.73\r\n"
+    assert C.parse_pcr(c.encode("cp950")) == C.parse_pcr(c.encode("utf-8-sig")) == {"2026-11-06": 39.73}
+    for bad in (b"<!DOCTYPE html>Just a moment", b'[{"x": 1}]', b"[]"):
         with pytest.raises(ValueError):
-            C.parse_csv(bad, ("日期", "身份別"))
+            C.parse_pcr(bad)
 
 
-def test_backfill_asks_each_window_once(monkeypatch):
+def test_tw_fill_full_then_incremental(monkeypatch):
     monkeypatch.setattr(market, "FAKE", False)
-    calls = []
+    asked, days = [], [str(d.date()) for d in pd.bdate_range("2018-06-05", "2026-12-24")]
 
-    def post(p, a, b, **f):
-        calls.append((p, a, b))
-        assert (b - a).days < (90 if "fut" in p else 30)                                 # 期交所一次能問的長度
-        days = [x for x in pd.bdate_range(a, b)]
-        if "fut" in p:
-            return (H1 + "".join(f"{x:%Y/%m/%d},臺股期貨,外資及陸資,1,-5,5\r\n" for x in days)).encode("cp950")
-        return (H2 + "".join(f"{x:%Y/%m/%d},1,1,1,1,1,90.0,\r\n" for x in days)).encode("cp950")
-    monkeypatch.setattr(C, "_post", post)
-    C.fill_tw(True)
-    d, n = C._load(), len(calls)
-    assert len(d["inst"]) > 740 and len(d["pcr"]) > 740 and min(a for _, a, _ in calls) >= dt.date.today() - dt.timedelta(days=3 * 365 - 7)
-    C.fill_tw(True)
-    assert len(calls) == n + 2                                                            # 第二次只更新最近一段
-    monkeypatch.setattr(C, "_post", lambda *a, **k: (_ for _ in ()).throw(ValueError("x")))
-    with pytest.raises(ValueError):
-        C.fill_tw()
-    assert len(C._load()["inst"]) == len(d["inst"])                                       # 失敗不會弄丟已存的
+    def get(u, p):
+        asked.append(p["start_date"])
+        return {"status": 200, "data": [x for d in days if d >= p["start_date"] for x in (_fm(d, "外資", 6071, 105555), _fm(d, "投信", 102353, 3736), _fm(d, "自營商", 1749, 4420))]}
+    monkeypatch.setattr(C, "_get", get)
+    monkeypatch.setattr(C, "_pcr_now", lambda: {"2026-12-24": 75.0})
+    assert C.fill_tw() == [] and C._load()["inst"]["2026-12-24"] == {"外資": -99484, "投信": 98617, "自營商": -2671}
+    C.fill_tw()
+    assert asked == ["2018-06-01", "2026-12-14"]
+    n = len(C._load()["inst"])
+    monkeypatch.setattr(C, "_get", lambda u, p: {"status": 402, "msg": "Requests reach the upper limit"})
+    monkeypatch.setattr(C, "_pcr_now", lambda: C.parse_pcr(b"<html>"))
+    e = C.fill_tw()
+    assert "upper limit" in e[0] and "網頁" in e[1] and len(C._load()["inst"]) == n          # 失敗不會弄丟已存的
+
+
+def test_nothing_reachable_says_why(monkeypatch):
+    monkeypatch.setattr(market, "FAKE", False)
+    monkeypatch.setattr(C, "_close", lambda c: 1 / 0)
+    monkeypatch.setattr(C, "_get", lambda u, p: (_ for _ in ()).throw(TimeoutError()))
+    monkeypatch.setattr(C, "_pcr_now", lambda: (_ for _ in ()).throw(TimeoutError()))
+    with pytest.raises(ValueError, match="三大法人（TimeoutError"):
+        C.read("tw")
 
 
 def test_cot_and_deribit(monkeypatch):
