@@ -1526,3 +1526,10 @@ body.clean .ec-chip { background: var(--fill); border: 0; }
 .fl-brief li span { display: block; font-size: 13px; } .fl-brief li b { font-weight: 600; font-size: 16px; line-height: 1.5; }
 @media (max-width: 620px) { .fl-play { flex-wrap: wrap; } .fl-play input { order: 3; flex-basis: 100%; } }
 .fl-brief { background: var(--panel-2, var(--panel)); border-radius: 14px; padding: 14px 16px; }
+
+/* 市場天氣 */
+:root { --wild: #e8890c; }
+.we-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--muted); } .we-dot.up { background: var(--up); } .we-dot.down { background: var(--down); } .we-dot.wild { background: var(--wild); }
+.we-now { font-size: 20px; margin: 6px 0; } .we-now .we-dot { width: 14px; height: 14px; } .we-now .muted { font-size: 14px; }
+.we-leg { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0; font-size: 13px; }
+.we-tb :is(th, td) { white-space: nowrap; }

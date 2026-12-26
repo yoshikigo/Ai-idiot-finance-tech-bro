@@ -14,7 +14,7 @@ import math
 import numpy as np
 import pandas as pd
 
-from .. import twmarket
+from .. import twmarket, weather
 from . import collect, expr, fields as F
 
 DEFAULTS = {
@@ -516,10 +516,11 @@ def run(spec: dict, today_picks: bool = True) -> dict:
     curve = [{"t": d.date().isoformat(), "v": round(float(v), 5), "dd": round(float(x) * 100, 3),
               "b": round(float(bench.get(d, np.nan) / bench.iloc[0]), 5) if bench is not None and d in bench.index else None}
              for d, v, x in list(zip(eq.index, eq.values, dd.values))[::step]]
+    idx = benchmark("0050", cal)
     names = {}
     for t in trades:
         t["name"] = names.setdefault(t["code"], _name(t["code"]))
-    out = {"spec": s, "hash": spec_hash(s), "metrics": m, "yearly": yearly,
+    out = {"spec": s, "hash": spec_hash(s), "metrics": m, "yearly": yearly, "weather": weather.of_strategy(eq, idx, idx),
            "monthly": [{"m": d.strftime("%Y-%m"), "r": round(float(v), 2)} for d, v in monthly.items()],
            "curve": curve, "trades": trades[-400:], "n_trades_total": len(trades), "warnings": warns,
            "holdings": [{"code": c, "name": _name(c)} for c in final],

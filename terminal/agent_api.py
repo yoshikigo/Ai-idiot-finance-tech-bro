@@ -556,6 +556,8 @@ async def _lab_run(x: dict):
     bt = await _lab("POST", "backtest", {"spec": x["spec"]})
     va = await _lab("POST", "validate", {"spec": x["spec"], "params": None}, 1800)
     j = stratlab.judge(bt["metrics"], va, await asyncio.to_thread(stratlab.tested_recently, bt["spec"]))
+    if (w := (bt.get("weather") or {}).get("warn")):
+        j["warn"].append(w)
     r = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "metrics": bt["metrics"], "mc": {k: v for k, v in (va.get("mc") or {}).items() if k != "curve"}, "judge": j}
     return await asyncio.to_thread(lambda: stratlab.patch(x["id"], result=r, spec=bt["spec"], stage="tracking" if x["stage"] == "tracking" else "tested"))
 

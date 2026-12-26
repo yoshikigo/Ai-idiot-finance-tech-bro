@@ -286,6 +286,16 @@
 - 想在自架 Langfuse 看每次呼叫的 token 和費用：`./scripts/claude-review-setup.sh --langfuse`。tag 是 `fin-terminal`，另外有 `review`／`distill`／`judge`。只送 token、費用和 Claude 的回答，不送報告本文。換模型時記得一起改 `FT_CLAUDE_PRICE_IN`／`FT_CLAUDE_PRICE_OUT`。
 - 「讓學生重做、和原本比」的想法來自 [sybil-solutions/skill-distill](https://github.com/sybil-solutions/skill-distill)（MIT），程式自己寫。
 
+### 市場天氣
+
+![市場天氣](docs/screenshots/41-weather.png)
+
+`市場天氣`（台股、美股、加密貨幣）：現在是趨勢往上、趨勢往下、盤整，還是混亂。用 0050、SPY、BTC 的價格判斷，附本機 AI 白話註解。
+- 混亂：近 20 天的震盪比過去三年 85% 的日子大。趨勢：近 60 天走的距離超過同樣震盪下亂晃的距離。其他是盤整。新的天氣要連續 3 天才換。
+- 只用當天以前的資料，不回頭改；附「以前這種天氣之後怎麼走」和「壞天氣就停手有沒有用」（隔天收盤才換手，扣成本，和隨便挑日子停手比）。
+
+策略研究的回測結果多了「這個策略怕什麼天氣？」：策略在四種天氣各賺賠多少，和 0050 比。一句話測試策略也會提醒明顯怕哪種天氣。
+
 ### 市場健康度
 
 ![市場健康度](docs/screenshots/30-breadth.png)

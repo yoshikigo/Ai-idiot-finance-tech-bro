@@ -85,6 +85,8 @@ def answer(messages, json_mode=False):
     if "看懂「經濟溫度」" in full:
         return json.dumps({"summary": "（模擬）經濟像一台車，現在車速正常，油還夠。", "head": "（模擬）綜合分數像儀表板上的時速。", "growth": "（模擬）大家賺的錢還在變多。", "inflation": "（模擬）東西還在變貴，只是速度不同。", "jobs": "（模擬）找工作的難度。",
                            "rates": "（模擬）借錢的價格。", "money": "（模擬）身邊能動用的錢多不多。", "remind": "（模擬）經濟好，不代表股市一定會漲。"}, ensure_ascii=False)
+    if "看懂「市場天氣」" in full:
+        return json.dumps({"summary": "（模擬）像出門前看窗外：現在有沒有下雨看得出來，等一下會不會下就不一定。", "past": "（模擬）以前同樣的天氣，後來有晴有雨。", "stop": "（模擬）下雨就不出門，也會錯過雨停之後的好天氣。", "remind": "（模擬）天氣說的是現在，不是預報。"}, ensure_ascii=False)
     if "看懂「籌碼溫度」" in full:
         return json.dumps({"summary": "（模擬）像看牌桌上的大玩家把籌碼推到哪一邊。", "who": "（模擬）大玩家的方向不一定一樣。", "pcr": "（模擬）買保險的人多不多。", "remind": "（模擬）大玩家放空，可能只是替手上的股票買保險。"}, ensure_ascii=False)
     if "看懂「法人買賣輪動」" in full:

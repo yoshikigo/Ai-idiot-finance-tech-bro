@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, Res
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import alerts, beta, brief, chips, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, pattern, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, possize, sectors, supplychain, twmacro, twmarket, world, zhtw
+from ft_common import alerts, beta, brief, chips, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, pattern, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, possize, sectors, supplychain, twmacro, twmarket, weather, world, zhtw
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -1152,7 +1152,7 @@ def _card_read(kind: str, s: str, n: str | None = None) -> dict:
         if bad:
             raise HTTPException(400, f"找不到「{'、'.join(bad)[:80]}」（基金不能放進來比）")
         s = ",".join(got.values())
-    sym = s if kind in ("rotation", "etfcmp", "cryptomood", "econtemp", "chips") else context.resolve(s) or s.upper()
+    sym = s if kind in ("rotation", "etfcmp", "cryptomood", "econtemp", "chips", "weather") else context.resolve(s) or s.upper()
     try:
         if kind == "etfcmp":
             return etfcmp.read(sym.split(","), n or "ytd")
@@ -1162,6 +1162,8 @@ def _card_read(kind: str, s: str, n: str | None = None) -> dict:
             return econtemp.read(s)
         if kind == "chips":
             return chips.read(s)
+        if kind == "weather":
+            return weather.read(s)
         if kind in ("evstudy", "season"):
             return getattr(pattern, kind).read(sym)
         return ema.read(sym, n) if kind == "ema" else timemachine.read(sym, n) if kind == "time" else {"five": five, "beta": beta, "kd": kd, "rotation": rotation}[kind].read(sym)
@@ -1177,7 +1179,7 @@ def _card(kind: str, s: str, n: str | None = None) -> dict:
     try:
         ai = json.loads(_card_file(kind, r).read_text())
         if ai.get("as_of") == r["as_of"]:
-            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key, "kd": kd.key, "rotation": rotation.key, "time": timemachine.key, "etfcmp": etfcmp.key, "cryptomood": cryptomood.key, "econtemp": econtemp.key, "chips": chips.key, "evstudy": pattern.evstudy.key, "season": pattern.season.key}[kind](r)
+            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key, "kd": kd.key, "rotation": rotation.key, "time": timemachine.key, "etfcmp": etfcmp.key, "cryptomood": cryptomood.key, "econtemp": econtemp.key, "chips": chips.key, "weather": weather.key, "evstudy": pattern.evstudy.key, "season": pattern.season.key}[kind](r)
             r["ai"] = {**zhtw.walk(ai), "stale": ai.get("key") != key}
     except (OSError, ValueError):
         pass
@@ -1192,7 +1194,7 @@ async def _card_ai(kind: str, req: Request) -> dict:
     r = await run_in_threadpool(_card_read, kind, str(b.get("s") or ""), str(b.get("n") or "") or None)
     llm = ollama.resolve(llm_block(load_settings()), "ask")
     try:
-        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta, "kd": kd, "rotation": rotation, "time": timemachine, "etfcmp": etfcmp, "cryptomood": cryptomood, "econtemp": econtemp, "chips": chips, "evstudy": pattern.evstudy, "season": pattern.season}[kind].explain, r, llm)
+        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta, "kd": kd, "rotation": rotation, "time": timemachine, "etfcmp": etfcmp, "cryptomood": cryptomood, "econtemp": econtemp, "chips": chips, "weather": weather, "evstudy": pattern.evstudy, "season": pattern.season}[kind].explain, r, llm)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except Exception as e:  # noqa: BLE001
@@ -1339,6 +1341,17 @@ def api_possize(s: str, pct: float = 10):
         raise HTTPException(400, str(e)) from e
     except Exception as e:  # noqa: BLE001
         _err(e)
+
+
+@app.get("/api/weather")
+def api_weather(s: str = "tw"):
+    """市場天氣：趨勢往上、趨勢往下、盤整、混亂，以及看天氣停手有沒有用。"""
+    return _card("weather", s)
+
+
+@app.post("/api/weather/ai")
+async def api_weather_ai(req: Request):
+    return await _card_ai("weather", req)
 
 
 @app.get("/api/chips")

@@ -116,3 +116,17 @@ def test_status_text(api):
 def test_no_holdings_anywhere():
     s = (ROOT / "common/ft_common/stratlab.py").read_text() + (ROOT / "terminal/agent_api.py").read_text()
     assert not any(w in s for w in ("import portfolio", "import auth", "me_portfolio", "tradelog", "import dividends"))
+
+
+def test_weather_warning_is_passed_on(api, monkeypatch):
+    c, st = api
+    import agent_api
+    old = agent_api._lab  # noqa: SLF001
+
+    async def lab(method, path, body=None, timeout=0):
+        r = await old(method, path, body, timeout)
+        return {**r, "weather": {"warn": "怕「盤整」：測試"}} if path == "backtest" else r
+    monkeypatch.setattr(agent_api, "_lab", lab)
+    c.post("/api/agent/lab/draft?q=怕盤整", headers=H)
+    t = c.post("/api/agent/lab/test?id=S1", headers=H).text
+    assert "怕「盤整」" in t and "五關全過" in t
