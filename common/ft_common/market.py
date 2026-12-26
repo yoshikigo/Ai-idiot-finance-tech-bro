@@ -194,9 +194,34 @@ def history(sym: str, period: str = "1y", interval: str = "1d", start: str | Non
             df = t.history(start=start, end=end, interval=interval, auto_adjust=True)
         else:
             df = t.history(period=period, interval=interval, auto_adjust=True)
-        return clean_ohlcv(df) if len(df) else df
+        df = clean_ohlcv(df) if len(df) else df
+        return fix_splits(df) if interval in ("1d", "1wk") and sym.endswith((".TW", ".TWO")) else df
 
     return cached(key, ttl, load)
+
+
+def split_factor(close: pd.Series) -> pd.Series | None:
+    """台股漏調整的分割：一天最多跌 10%，跌掉一半以上又剛好是整數分之一，就是分割。→ 每天要乘上的倍數；沒有問題回 None。
+    例：Yahoo 的 0050 在 2014-01-02 以前沒有除以 4（2025 年 1 拆 4）。"""
+    c = close.dropna()
+    r = c / c.shift(1)
+    f = pd.Series(1.0, index=close.index)
+    for d in r.index[(r < .55).to_numpy()]:
+        k = round(1 / r[d]) if r[d] > 0 else 0
+        if 2 <= k <= 50 and abs(r[d] * k - 1) <= .11 and c.index.get_loc(d) >= 10:      # 剛掛牌的前幾天沒有漲跌幅限制，不碰
+            f[f.index < d] /= k
+    return f if (f != 1).any() else None
+
+
+def fix_splits(df: pd.DataFrame) -> pd.DataFrame:
+    f = split_factor(df["Close"]) if len(df) else None
+    if f is None:
+        return df
+    df = df.copy()
+    for c in ("Open", "High", "Low", "Close"):
+        df[c] = df[c] * f
+    df["Volume"] = df["Volume"] / f
+    return df
 
 
 def raw_history(sym: str, start: str) -> pd.DataFrame:
@@ -242,7 +267,7 @@ def download(symbols: list[str], start: str, end: str | None = None) -> dict[str
             df = data[s] if isinstance(data.columns, pd.MultiIndex) else data
             df = df[["Open", "High", "Low", "Close", "Volume"]].dropna()
             if len(df):
-                out[s] = df
+                out[s] = fix_splits(df) if s.endswith((".TW", ".TWO")) else df
         except KeyError:
             continue
     return out

@@ -14,6 +14,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from .. import market
 from . import store
 
 
@@ -152,11 +153,18 @@ def _price_all() -> dict[str, pd.DataFrame]:
         w = _wide("prices", ["open", "high", "low", "close", "adj", "volume"])
         if w["close"].empty:
             return {k: pd.DataFrame(dtype="float32") for k in ("open", "high", "low", "close", "adj", "volume", "value", "adj_open")}
+        hit = w["close"].columns[((w["close"] / w["close"].ffill().shift(1)) < .55).any()]
+        for c in hit:                                                  # 資料源漏調整的分割（例：0050 在 2014 年以前）
+            f = market.split_factor(w["close"][c])
+            if f is not None:
+                for k in ("open", "high", "low", "close", "adj"):
+                    w[k][c] = (w[k][c] * f).astype("float32")
+                w["volume"][c] = (w["volume"][c] / f).astype("float32")
         w["value"] = (w["close"] * w["volume"] / 1e6).astype("float32")
         w["adj_open"] = (w["open"] * w["adj"] / w["close"]).astype("float32")
         w["volume"] = (w["volume"] / 1000).astype("float32")
         return w
-    return _cache(("prices", "all"), build)
+    return _cache(("prices", "all2"), build)
 
 
 def _prices(col: str) -> pd.DataFrame:
