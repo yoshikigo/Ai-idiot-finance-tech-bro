@@ -59,16 +59,16 @@ const md = (s) => DOMPurify.sanitize(marked.parse(String(s || ""), { breaks: fal
 
 /* ------------------------------------------------------------ symbols / commands */
 const EXCH = { TT: ".TW", TW: ".TW", TWO: ".TWO", US: "", JP: ".T", JT: ".T", HK: ".HK", LN: ".L", GR: ".DE", GY: ".DE", FP: ".PA", KS: ".KS", CN: ".TO", AU: ".AX" };
-const PANE_FNS = ["OV", "GP", "GIP", "TIME", "DES", "N", "FA", "ETF", "LAYA", "KIT"];
-const STOCK_FNS = ["GP", "GIP", "DES", "N", "FA", "LAYA", "KIT", "TIME"];
-const ETF_FNS = ["GP", "GIP", "ETF", "N", "LAYA", "KIT", "TIME"];
-const FN_LABEL = { OV: "總覽", GP: "走勢", GIP: "盤中", DES: "概況", N: "新聞", FA: "財報", ETF: "ETF 資料", LAYA: "⚖ 判斷", KIT: "🧰 工具箱", TIME: "⏪ 時光機" };
+const PANE_FNS = ["OV", "GP", "GIP", "TIME", "DES", "N", "FA", "ETF", "LAYA", "KIT", "PATTERN"];
+const STOCK_FNS = ["GP", "GIP", "DES", "N", "FA", "LAYA", "KIT", "PATTERN", "TIME"];
+const ETF_FNS = ["GP", "GIP", "ETF", "N", "LAYA", "KIT", "PATTERN", "TIME"];
+const FN_LABEL = { OV: "總覽", GP: "走勢", GIP: "盤中", DES: "概況", N: "新聞", FA: "財報", ETF: "ETF 資料", LAYA: "⚖ 判斷", KIT: "🧰 工具箱", TIME: "⏪ 時光機", PATTERN: "📅 歷史規律" };
 const KIT_TABS = [["tech", "技術面"], ["options", "選擇權"], ["research", "評等籌碼"], ["earnings", "財報季"], ["value", "價值檢查"], ["intel", "市場情報"]];
 const KIT_WORD = { "技術": "tech", "技術面": "tech", "技術分析": "tech", "選擇權": "options", "期權": "options", "評等": "research", "籌碼": "research", "目標價": "research", "法人": "research", "財報季": "earnings", "EPS": "earnings", "法說": "earnings", "價值": "value", "價值投資": "value", "情報": "intel", "類股輪動": "intel", "市場情報": "intel", "工具箱": "tech" };
 const MON_FNS = ["WEI", "TW", "TWETF", "FX", "CMDTY", "CRYPTO", "RATES", "MAG7"];
 const MON_TITLE = { TRACK: "策略追蹤", SECTOR: "產業分布", TWFX: "台幣匯率", MACRO: "美國總經（FRED）", TWMACRO: "台灣總經", LEDGER: "分析紀錄與檢討", EVENTS: "重大事件", FOCUS: "今日焦點", SC: "供應鏈地圖", HOLD: "我的持股", WEI: "全球指數", TW: "台股焦點", TWETF: "熱門 ETF", FX: "外匯", CMDTY: "商品", CRYPTO: "加密貨幣", RATES: "利率／債券", MAG7: "美股科技", W: "自選清單", HELP: "說明", ETFM: "台股 ETF 總覽", FUNDS: "基金搜尋", WORLD: "世界事件（God's Eye View）", LAB: "策略研究", DATA: "資料庫目錄", COMPOUND: "定期定額複利預測", BREADTH: "市場健康度", TREND: "趨勢選股（Minervini）", DIGEST: "每日摘要", ETFCMP: "ETF 比較", ALERTS: "手機提醒", POSSIZE: "部位大小計算機", CHIPS: "籌碼溫度" };
 const AI_CMDS = { TA: "tradingagents", HF: "hedgefund", QLIB: "qlib", QL: "qlib", RL: "finrl", FINRL: "finrl", FG: "fingpt", FINGPT: "fingpt", TFM: "timesfm", TIMESFM: "timesfm", KR: "kronos", KRONOS: "kronos", LY: "laya", ASK: "ask", SET: "settings", DCA: "dca" };
-const ZH_CMD = { "籌碼溫度": "CHIPS", "外資期貨": "CHIPS", "部位大小": "POSSIZE", "部位": "POSSIZE", "倉位": "POSSIZE", "買多少": "POSSIZE", "手機提醒": "ALERTS", "提醒": "ALERTS", "經濟溫度": "MACRO", "美國經濟": "MACRO", "台灣經濟": "TWMACRO", "ETF比較": "ETFCMP", "比較": "ETFCMP", "恐懼貪婪": "CRYPTO", "恐懼與貪婪": "CRYPTO", "資金費率": "CRYPTO", "每日摘要": "DIGEST", "摘要": "DIGEST", "新聞摘要": "DIGEST", "市場健康度": "BREADTH", "健康度": "BREADTH", "市場廣度": "BREADTH", "廣度": "BREADTH", "趨勢選股": "TREND", "MINERVINI": "TREND", "趨勢樣板": "TREND", "複利": "COMPOUND", "複利預測": "COMPOUND", "複利試算": "COMPOUND", "定期定額預測": "COMPOUND", "時光機": "TIME", "回放": "TIME", "回到過去": "TIME", "輪動": "ROT", "產業輪動": "ROT", "輪動圖": "ROT", "追蹤": "TRACK", "策略追蹤": "TRACK", "模擬追蹤": "TRACK", "產業": "SECTOR", "產業分布": "SECTOR", "類股": "SECTOR", "美股產業": "SECTOR", "台股產業": "SECTOR", "台灣總經": "TWMACRO", "台經": "TWMACRO", "國內總經": "TWMACRO", "景氣燈號": "TWMACRO", "燈號": "TWMACRO", "景氣": "TWMACRO", "總經": "MACRO", "經濟": "MACRO", "美國總經": "MACRO", "FRED": "MACRO", "紀錄": "LEDGER", "分析紀錄": "LEDGER", "歷史紀錄": "LEDGER", "檢討": "LEDGER", "準確度": "LEDGER", "大事": "EVENTS", "重大事件": "EVENTS", "大事記": "EVENTS", "焦點": "FOCUS", "今日焦點": "FOCUS", "每日焦點": "FOCUS", "盤後": "FOCUS", "供應鏈": "SC", "產業鏈": "SC", "產業地圖": "SC", "供應鏈地圖": "SC",
+const ZH_CMD = { "歷史規律": "PATTERN", "規律": "PATTERN", "事件研究": "PATTERN", "月份規律": "PATTERN", "月份": "PATTERN", "五窮六絕": "PATTERN", "籌碼溫度": "CHIPS", "外資期貨": "CHIPS", "部位大小": "POSSIZE", "部位": "POSSIZE", "倉位": "POSSIZE", "買多少": "POSSIZE", "手機提醒": "ALERTS", "提醒": "ALERTS", "經濟溫度": "MACRO", "美國經濟": "MACRO", "台灣經濟": "TWMACRO", "ETF比較": "ETFCMP", "比較": "ETFCMP", "恐懼貪婪": "CRYPTO", "恐懼與貪婪": "CRYPTO", "資金費率": "CRYPTO", "每日摘要": "DIGEST", "摘要": "DIGEST", "新聞摘要": "DIGEST", "市場健康度": "BREADTH", "健康度": "BREADTH", "市場廣度": "BREADTH", "廣度": "BREADTH", "趨勢選股": "TREND", "MINERVINI": "TREND", "趨勢樣板": "TREND", "複利": "COMPOUND", "複利預測": "COMPOUND", "複利試算": "COMPOUND", "定期定額預測": "COMPOUND", "時光機": "TIME", "回放": "TIME", "回到過去": "TIME", "輪動": "ROT", "產業輪動": "ROT", "輪動圖": "ROT", "追蹤": "TRACK", "策略追蹤": "TRACK", "模擬追蹤": "TRACK", "產業": "SECTOR", "產業分布": "SECTOR", "類股": "SECTOR", "美股產業": "SECTOR", "台股產業": "SECTOR", "台灣總經": "TWMACRO", "台經": "TWMACRO", "國內總經": "TWMACRO", "景氣燈號": "TWMACRO", "燈號": "TWMACRO", "景氣": "TWMACRO", "總經": "MACRO", "經濟": "MACRO", "美國總經": "MACRO", "FRED": "MACRO", "紀錄": "LEDGER", "分析紀錄": "LEDGER", "歷史紀錄": "LEDGER", "檢討": "LEDGER", "準確度": "LEDGER", "大事": "EVENTS", "重大事件": "EVENTS", "大事記": "EVENTS", "焦點": "FOCUS", "今日焦點": "FOCUS", "每日焦點": "FOCUS", "盤後": "FOCUS", "供應鏈": "SC", "產業鏈": "SC", "產業地圖": "SC", "供應鏈地圖": "SC",
   "持股": "HOLD", "我的持股": "HOLD", "庫存": "HOLD", "登入": "HOLD", "走勢": "GP", "K線": "GP", "線圖": "GP", "盤中": "GIP", "概況": "DES", "資料": "DES", "新聞": "N", "財報": "FA",
   "自選": "W", "台股": "TW", "全球": "WEI", "世界": "WORLD", "事件": "WORLD", "上帝視角": "WORLD", "地緣": "WORLD", "指數": "WEI", "美股": "MAG7", "外匯": "FX", "匯率": "TWFX", "台幣": "TWFX", "台幣匯率": "TWFX", "換匯": "TWFX", "商品": "CMDTY", "原物料": "CMDTY",
   "利率": "RATES", "加密": "CRYPTO", "說明": "HELP", "幫助": "HELP", "研究": "LAB", "策略": "LAB", "回測": "LAB", "選股": "LAB", "策略研究": "LAB", "資料庫": "DATA", "目錄": "DATA", "基金": "FUND", "熱門ETF": "TWETF", "ETF排行": "ETF",
@@ -427,7 +427,7 @@ function renderPane(i) {
     const ai = $("#askIn");  // the AI panel follows the page (unless you are typing)
     if (S.sideTab === "ask" && ai && !ai.value && S.askSec !== (usesSec ? p.sec : "")) renderSide();
   }
-  const R = { OV: renderOV, TRACK: renderTrack, SECTOR: renderSector, KIT: renderKit, TIME: renderTime, TWFX: renderTWFX, MACRO: renderMacro, TWMACRO: renderTWMacro, LEDGER: renderLedger, EVENTS: renderEvents, FOCUS: renderFocus, SC: renderSC, HOLD: renderHold, GP: renderGP, GIP: renderGP, DES: renderDES, N: renderN, FA: renderFA, ETF: renderETF, W: renderW, HELP: renderHelp,
+  const R = { OV: renderOV, TRACK: renderTrack, SECTOR: renderSector, KIT: renderKit, TIME: renderTime, PATTERN: renderPattern, TWFX: renderTWFX, MACRO: renderMacro, TWMACRO: renderTWMacro, LEDGER: renderLedger, EVENTS: renderEvents, FOCUS: renderFocus, SC: renderSC, HOLD: renderHold, GP: renderGP, GIP: renderGP, DES: renderDES, N: renderN, FA: renderFA, ETF: renderETF, W: renderW, HELP: renderHelp,
               ETFM: renderETFMon, FUNDS: renderFundSearch, FUNDD: renderFund, WORLD: renderWorld, LAYA: renderLaya, LAB: renderLab, DATA: renderData, COMPOUND: renderCompound, BREADTH: renderBreadth, TREND: renderTrend, DIGEST: renderDigest, ETFCMP: renderEtfCmp, ALERTS: renderAlerts, POSSIZE: renderPosSize, CHIPS: renderChips };
   if (R[p.fn]) R[p.fn](i, body, p);
   else if (MON_FNS.includes(p.fn)) renderMon(i, body, p);
@@ -435,7 +435,7 @@ function renderPane(i) {
   if (usesSec) loadName(i, p.sec);
 }
 
-function fnLabel(f) { return { OV: "總覽", GP: "價格走勢", GIP: "盤中走勢", DES: "公司概況", N: "新聞", FA: "財務報表", ETF: "ETF 資料", LAYA: "Laya 交易判斷", KIT: "分析工具箱", TIME: "時光機" }[f] || f; }
+function fnLabel(f) { return { OV: "總覽", GP: "價格走勢", GIP: "盤中走勢", DES: "公司概況", N: "新聞", FA: "財務報表", ETF: "ETF 資料", LAYA: "Laya 交易判斷", KIT: "分析工具箱", TIME: "時光機", PATTERN: "歷史規律" }[f] || f; }
 
 async function loadName(i, sec) {
   try {
@@ -4355,6 +4355,49 @@ function drawChips(card, d) {
       .setData(f.series.map((x) => ({ time: x.t, value: x.v / 1e4 })));
     ch.timeScale().fitContent();
   });
+}
+
+/* ---------- 歷史規律：重要日子之後怎麼走、哪個月份真的不一樣 */
+const sg1 = (v) => (v == null ? "—" : Math.abs(v) < 0.05 ? "0.0%" : (v > 0 ? "+" : "") + v.toFixed(1) + "%");
+function renderPattern(i, body, p) {
+  body.classList.add("chart", "with-five", "pt");
+  for (const [kind, name, draw] of [["evstudy", "重要日子之後", drawEvstudy], ["season", "月份規律", drawSeason]]) {
+    const card = h("section", { class: "five plain", "aria-label": name }, h("div", { class: "loading" }, `計算${name}`));
+    body.append(card);
+    api(`/api/${kind}?s=${encodeURIComponent(p.sec)}`).then((d) => draw(card, d)).catch((e) => { card.innerHTML = `<div class="hint">${name}：${esc(e.message)}</div>`; });
+  }
+}
+const ptJump = (d) => (d.jump ? h("p", { class: "five-note" }, `⚠ ${d.jump} 的價格一天變動超過 25%，可能是分割沒調整好，這張卡的數字先不要相信。`) : null);
+function drawEvstudy(card, d) {
+  const n = (d.ai && d.ai.notes) || {};
+  const cell = (t, dir) => h("td", {}, t ? h("b", { class: dir && t.p < 0.01 ? (t.mean > t.base ? "up" : "down") : "" }, sg1(t.mean)) : "—", t ? h("small", {}, `${Math.round(t.up * 100)}% 次上漲`) : null);
+  card.replaceChildren(...[
+    h("div", { class: "five-hd" }, h("h4", {}, "重要日子之後，通常怎麼走"), h("span", { class: "grow" }), ...cardAsk("evstudy", d, card, drawEvstudy)),
+    ptJump(d), h("p", { class: "five-note" }, d.summary), aiNote(n.summary),
+    h("div", { class: "pt-sc" }, h("table", { class: "five-tb pt-tb" },
+      h("thead", {}, h("tr", {}, h("th", {}, "日子"), ...d.windows.map(([, t]) => h("th", {}, t)))),
+      h("tbody", {}, ...d.rows.map((r) => h("tr", {}, h("td", {}, h("b", {}, r.name), h("small", {}, `${r.n} 次`)), ...d.windows.map(([q]) => cell(r.w[q], true)))),
+        h("tr", { class: "on" }, h("td", {}, h("b", {}, "平常"), h("small", {}, "所有日子")), ...d.windows.map(([q]) => cell({ ...d.base[q], p: 1 })))))),
+    h("div", { class: "five-list" }, ...d.rows.map((r) => cardRow({ name: r.name, label: r.n < 10 ? "次數太少" : r.diff ? "有差別" : "看不出差別", dir: r.diff ? 0 : null, text: r.text, value: "", what: r.what }))),
+    aiNote(n.shake), aiNote(n.drop), n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai),
+    h("p", { class: "five-ft" }, `${d.since} 到 ${d.as_of}，大字是平均漲跌。「隔天」以後都從當天收盤算起，也就是看到消息後才買的結果，沒扣手續費和稅。${d.asia ? "美國的消息在台灣收盤後才出來，所以「當天」是下一個交易日。" : ""}這張表一次比了 ${d.tests} 個數字，比越多越容易碰巧，所以機率低於 1% 才標成有差別。Fed 只算例行會議。不是買賣建議。`)].filter(Boolean));
+}
+function drawSeason(card, d) {
+  const n = (d.ai && d.ai.notes) || {}, mx = Math.max(...d.rows.map((r) => Math.abs(r.mean)), 0.1);
+  const tint = (v) => (v == null ? "" : `background:color-mix(in srgb, var(--${v >= 0 ? "up" : "down"}) ${Math.min(60, Math.round(Math.abs(v) * 5))}%, transparent)`);
+  card.replaceChildren(...[
+    h("div", { class: "five-hd" }, h("h4", {}, "哪個月份比較好？"), h("span", { class: "five-d" }, d.any_real ? "有月份不太一樣" : "看不出規律"), h("span", { class: "grow" }), ...cardAsk("season", d, card, drawSeason)),
+    ptJump(d), h("p", { class: "five-note" }, d.summary), aiNote(n.summary),
+    h("div", { class: "pt-bars", role: "img", "aria-label": "每個月的平均漲跌：" + d.rows.map((r) => `${r.m}月 ${sg1(r.mean)}`).join("、") },
+      ...d.rows.map((r) => h("div", { class: "pt-b" + (r.real ? " on" : ""), title: `${r.m} 月：平均 ${sg1(r.mean)}，中間值 ${sg1(r.median)}，最差 ${sg1(r.worst)}（${r.worst_y}），最好 ${sg1(r.best)}（${r.best_y}）` },
+        h("span", {}, sg1(r.mean)), h("i", {}, h("u", { class: r.mean >= 0 ? "up" : "down", style: `height:${(Math.abs(r.mean) / mx) * 50}%;${r.mean >= 0 ? "bottom" : "top"}:50%` })), h("b", {}, `${r.m}月`), h("small", {}, `${r.ups}/${r.n}`)))),
+    h("p", { class: "muted" }, "柱子是平均漲跌，下面是「上漲的年數／總年數」。"), aiNote(n.luck),
+    d.skip ? h("div", { class: "five-bt" }, h("h5", {}, "「五窮六絕」是真的嗎？"), h("p", {}, d.skip.text), aiNote(n.skip)) : null,
+    h("details", { class: "jr-list" }, h("summary", {}, `看 ${d.years.length} 年的每一個月`), h("div", { class: "pt-sc" }, h("table", { class: "five-tb pt-grid" },
+      h("thead", {}, h("tr", {}, h("th", {}, "年"), ...d.rows.map((r) => h("th", {}, r.m)))),
+      h("tbody", {}, ...d.years.map((y, q) => h("tr", {}, h("td", {}, y), ...d.grid[q].map((v) => h("td", { style: tint(v) }, v == null ? "" : v.toFixed(1))))).reverse())))),
+    n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai),
+    h("p", { class: "five-ft" }, `${d.years[0]} 到 ${d.years[d.years.length - 1]} 年，配息已還原，還沒過完的月份不算。判斷方法：把每一年的 12 個月順序打亂 3,000 次，看靠運氣能做出多大的差距；真正的月份要比 95% 的亂排更極端，才算不太像碰巧。不是買賣建議。`)].filter(Boolean));
 }
 
 /* ---------- 時光機：回到過去某天，猜完再揭曉（未來的走勢由伺服器扣住，按下才拿得到） */

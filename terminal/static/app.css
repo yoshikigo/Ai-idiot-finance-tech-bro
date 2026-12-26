@@ -1505,3 +1505,15 @@ body.clean .ec-chip { background: var(--fill); border: 0; }
 /* 籌碼溫度 */
 @media (min-width: 821px) { .five.plain.chips-card .five-row summary { grid-template-columns: 150px 1fr auto 14px; } }
 .chips-card .five-row .five-t { white-space: normal; }
+/* 歷史規律 */
+.pt-sc { overflow-x: auto; }
+.pt-tb { max-width: 760px; } .pt-tb :is(th, td) { white-space: nowrap; padding-left: 10px; padding-right: 10px; } .pt-tb small, .pt-b small { display: block; color: var(--muted); font-size: 12px; }
+.pt-tb tr.on { background: var(--hl, #1d2a3a); } .pt-tb b { font-weight: 600; }
+.pt-bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; max-width: 760px; margin: 12px 0 6px; text-align: center; font-variant-numeric: tabular-nums; }
+.pt-b { min-width: 0; font-size: 12px; } .pt-b > span { font-size: 11px; white-space: nowrap; } .pt-b b { display: block; font-weight: 500; font-size: 13px; }
+.pt-b i { display: block; position: relative; height: 110px; margin: 4px 0; background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; }
+.pt-b u { position: absolute; left: 18%; right: 18%; border-radius: 3px; opacity: .55; } .pt-b u.up { background: var(--up); } .pt-b u.down { background: var(--down); }
+.pt-b.on u { opacity: 1; } .pt-b.on b { color: var(--amber); font-weight: 700; }
+.pt-grid { max-width: none; } .pt-grid :is(th, td) { padding: 4px 6px; font-size: 12px; text-align: right; }
+@media (max-width: 620px) { .pt-bars { grid-template-columns: repeat(6, 1fr); row-gap: 14px; } .pt-b i { height: 80px; } }
+.pt .five-n { min-width: 112px; }

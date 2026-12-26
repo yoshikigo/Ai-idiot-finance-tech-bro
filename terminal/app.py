@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, Res
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import alerts, beta, brief, chips, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, possize, sectors, supplychain, twmacro, twmarket, world, zhtw
+from ft_common import alerts, beta, brief, chips, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, pattern, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, possize, sectors, supplychain, twmacro, twmarket, world, zhtw
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -1151,6 +1151,8 @@ def _card_read(kind: str, s: str, n: str | None = None) -> dict:
             return econtemp.read(s)
         if kind == "chips":
             return chips.read(s)
+        if kind in ("evstudy", "season"):
+            return getattr(pattern, kind).read(sym)
         return ema.read(sym, n) if kind == "ema" else timemachine.read(sym, n) if kind == "time" else {"five": five, "beta": beta, "kd": kd, "rotation": rotation}[kind].read(sym)
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
@@ -1164,7 +1166,7 @@ def _card(kind: str, s: str, n: str | None = None) -> dict:
     try:
         ai = json.loads(_card_file(kind, r).read_text())
         if ai.get("as_of") == r["as_of"]:
-            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key, "kd": kd.key, "rotation": rotation.key, "time": timemachine.key, "etfcmp": etfcmp.key, "cryptomood": cryptomood.key, "econtemp": econtemp.key, "chips": chips.key}[kind](r)
+            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key, "kd": kd.key, "rotation": rotation.key, "time": timemachine.key, "etfcmp": etfcmp.key, "cryptomood": cryptomood.key, "econtemp": econtemp.key, "chips": chips.key, "evstudy": pattern.evstudy.key, "season": pattern.season.key}[kind](r)
             r["ai"] = {**zhtw.walk(ai), "stale": ai.get("key") != key}
     except (OSError, ValueError):
         pass
@@ -1179,7 +1181,7 @@ async def _card_ai(kind: str, req: Request) -> dict:
     r = await run_in_threadpool(_card_read, kind, str(b.get("s") or ""), str(b.get("n") or "") or None)
     llm = ollama.resolve(llm_block(load_settings()), "ask")
     try:
-        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta, "kd": kd, "rotation": rotation, "time": timemachine, "etfcmp": etfcmp, "cryptomood": cryptomood, "econtemp": econtemp, "chips": chips}[kind].explain, r, llm)
+        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta, "kd": kd, "rotation": rotation, "time": timemachine, "etfcmp": etfcmp, "cryptomood": cryptomood, "econtemp": econtemp, "chips": chips, "evstudy": pattern.evstudy, "season": pattern.season}[kind].explain, r, llm)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except Exception as e:  # noqa: BLE001
@@ -1229,6 +1231,28 @@ def api_rotation(s: str = "us"):
 @app.post("/api/rotation/ai")
 async def api_rotation_ai(req: Request):
     return await _card_ai("rotation", req)
+
+
+@app.get("/api/evstudy")
+def api_evstudy(s: str):
+    """Fed 開會、CPI、非農、台指結算、大跌之後，這一檔以前怎麼走。"""
+    return _card("evstudy", s)
+
+
+@app.post("/api/evstudy/ai")
+async def api_evstudy_ai(req: Request):
+    return await _card_ai("evstudy", req)
+
+
+@app.get("/api/season")
+def api_season(s: str):
+    """每個月份的歷年表現，以及是不是碰巧。"""
+    return _card("season", s)
+
+
+@app.post("/api/season/ai")
+async def api_season_ai(req: Request):
+    return await _card_ai("season", req)
 
 
 @app.get("/api/etfcmp")
