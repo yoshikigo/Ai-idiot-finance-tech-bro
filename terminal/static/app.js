@@ -4196,7 +4196,7 @@ function flowBrief(i) {
 }
 function flowSvg(d, k, sel) {
   const small = innerWidth <= 820, W = small ? 400 : 720, H = small ? 430 : 460, m = 34, f = d.frames[k];
-  const lim = (a) => { const v = d.frames.flatMap((z) => z[a]).filter((z) => z != null).map(Math.abs).sort((p, q) => p - q); return Math.max(0.5, v[Math.floor(v.length * 0.98)] || 1) * 1.12; };
+  const main = d.rows.map((r) => r.share >= 0.5), lim = (a) => { const v = d.frames.flatMap((z) => z[a].filter((_, j) => main[j])).filter((z) => z != null).map(Math.abs).sort((p, q) => p - q); return Math.max(0.5, v[Math.floor(v.length * 0.98)] || 1) * 1.12; };
   const mx = lim("x"), my = lim("y"), cl = (v, t) => Math.max(-t, Math.min(t, v)), X = (v) => m + (cl(v, mx) / mx + 1) / 2 * (W - 2 * m), Y = (v) => H - m - (cl(v, my) / my + 1) / 2 * (H - 2 * m);
   const q = d.quads, o = [], x0 = X(0), y0 = Y(0), big = Math.max(...d.rows.map((r) => r.share));
   o.push(`<rect x="${x0}" y="${m}" width="${W - m - x0}" height="${y0 - m}" class="rq lead"/><rect x="${m}" y="${m}" width="${x0 - m}" height="${y0 - m}" class="rq impr"/><rect x="${x0}" y="${y0}" width="${W - m - x0}" height="${H - m - y0}" class="rq weak"/><rect x="${m}" y="${y0}" width="${x0 - m}" height="${H - m - y0}" class="rq lag"/>`,
@@ -4206,15 +4206,20 @@ function flowSvg(d, k, sel) {
   const top = new Set([...d.rows].sort((a, b) => Math.abs(b.net5) - Math.abs(a.net5)).slice(0, small ? 6 : 10).map((r) => r.name)); if (sel) top.add(sel);
   const pts = d.rows.map((r, j) => ({ r, j, vx: f.x[j], vy: f.y[j] })).filter((p) => p.vx != null && p.vy != null)
     .map((p) => ({ ...p, x: X(p.vx), y: Y(p.vy), rad: (small ? 3.5 : 4) + Math.sqrt(p.r.share / big) * (small ? 13 : 18) })).sort((a, b) => b.rad - a.rad);
-  const put = [], name = (r) => r.name.replace(/(工業|業)$/, "");
   for (const p of pts) o.push(`<g class="rs ${ROT_CLS[p.vx >= 0 ? (p.vy >= 0 ? "lead" : "weak") : p.vy >= 0 ? "impr" : "lag"]}${sel ? (sel === p.r.name ? " sel" : " dim") : ""}" data-n="${esc(p.r.name)}"><title>${esc(p.r.name)}：近 5 天買賣超占成交金額 ${p.vx.toFixed(1)}%</title>`
     + (sel === p.r.name ? `<polyline points="${d.frames.slice(Math.max(0, k - 20), k + 1).filter((z) => z.x[p.j] != null && z.y[p.j] != null).map((z) => `${X(z.x[p.j]).toFixed(1)},${Y(z.y[p.j]).toFixed(1)}`).join(" ")}"/>` : "")
     + `<circle class="fl-c" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.rad.toFixed(1)}"/></g>`);
-  for (const p of pts.filter((z) => top.has(z.r.name)).sort((a, b) => a.y - b.y)) {
-    const end = p.x > W - (small ? 90 : 130); let ty = p.y + 4;
-    for (const z of put) if (Math.abs(z.x - p.x) < 92 && ty - z.ty < 15) ty = z.ty + 15;
-    put.push({ x: p.x, ty });
-    o.push(`<g class="rs${sel ? (sel === p.r.name ? " sel" : " dim") : ""}" data-n="${esc(p.r.name)}"><text x="${(end ? p.x - p.rad - 4 : p.x + p.rad + 4).toFixed(1)}" y="${ty.toFixed(1)}"${end ? ' text-anchor="end"' : ""}>${esc(name(p.r))}</text></g>`);
+  // 名稱貼著自己的圓圈：右、左、上、下找空位，大圓圈寫在裡面；沒有空位就不寫（點圓圈或表格看得到）
+  const name = (r) => r.name.replace(/(工業|業)$/, "").replace("電腦及週邊設備", "電腦週邊"), put = [], fs = 13;
+  const hit = (q, w, self) => q.x0 < m || q.x1 > W - m || put.some((z) => q.x0 < z.x1 && q.x1 > z.x0 && q.y0 < z.y1 && q.y1 > z.y0)
+    || pts.some((z) => z !== self && z.rad > 8 && Math.max(q.x0 - z.x, 0, z.x - q.x1) ** 2 + Math.max(q.y0 - z.y, 0, z.y - q.y1) ** 2 < (z.rad * 0.7) ** 2);
+  for (const p of pts.filter((z) => top.has(z.r.name)).sort((a, b) => (b.r.name === sel) - (a.r.name === sel) || Math.abs(b.r.net5) - Math.abs(a.r.net5))) {
+    const t = name(p.r), w = t.length * fs, c = [[p.x + p.rad + 4, p.y], [p.x - p.rad - 4 - w, p.y], [p.x - w / 2, p.y - p.rad - 9], [p.x - w / 2, p.y + p.rad + 9]];
+    if (w < p.rad * 1.9) c.unshift([p.x - w / 2, p.y]);
+    const bx = c.map(([x, y]) => ({ x0: x, x1: x + w, y0: y - 8, y1: y + 8 })), q = bx.find((z) => !hit(z, w, p)) || (p.r.name === sel ? bx[bx.length - 4] : null);
+    if (!q) continue;
+    put.push(q);
+    o.push(`<g class="rs${sel ? (sel === p.r.name ? " sel" : " dim") : ""}" data-n="${esc(p.r.name)}"><text x="${q.x0.toFixed(1)}" y="${(q.y0 + 12.5).toFixed(1)}">${esc(t)}</text></g>`);
   }
   return `<svg viewBox="0 0 ${W} ${H}" class="${small ? "small" : ""}" role="img" aria-label="${esc(f.d)} 法人買賣輪動圖">${o.join("")}</svg>`;
 }
@@ -4239,7 +4244,7 @@ function drawFlow(card, d, sel = "") {
     h("div", { class: "five-hd" }, h("h4", {}, "法人在買哪些產業"), h("span", { class: "muted" }, "外資＋投信＋自營商"), h("span", { class: "grow" }), ...cardAsk("flow", d, card, (c, x) => drawFlow(c, x, sel))),
     h("ol", { class: "fl-ol" }, ...d.brief.map((b) => h("li", {}, b.text))), aiNote(n.three), aiNote(n.summary),
     box, h("div", { class: "fl-play" }, play, rg, day),
-    h("p", { class: "muted" }, "往右＝近 5 天買得多，往上＝比近 20 天更偏買。圓圈大小是成交金額，不代表好壞。點一個產業看它走過的路。"),
+    h("p", { class: "muted" }, "往右＝近 5 天買得多，往上＝比近 20 天更偏買。圓圈大小是成交金額，不代表好壞。超出範圍的小產業會貼在邊邊。點一個產業看它走過的路。"),
     s ? h("div", { class: "five-note" }, h("b", {}, s.name), `：近 5 天${s.net5 >= 0 ? "買" : "賣"}超最多的是 `, ...s.top.flatMap((t, j) => [j ? "、" : "", h("button", { class: "mini", onclick: () => quickOpen(t.symbol) }, `${t.code} ${t.name}`), ` ${yi(t.net)}`]), s.top.length ? "" : "（沒有）") : null,
     h("div", { class: "rot-legend" }, ...Object.entries(d.quads).map(([z, q]) => h("div", {}, h("span", { class: "rot-q " + ROT_CLS[z] }, q.name), " ", q.note, aiNote(n[z])))),
     n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai),

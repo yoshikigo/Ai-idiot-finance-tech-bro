@@ -1943,7 +1943,15 @@ def healthz():
     return {"ok": True, "fake_data": market.FAKE}
 
 
-app.mount("/static", StaticFiles(directory=STATIC), name="static")
+class _FreshStatic(StaticFiles):
+    """瀏覽器每次先問檔案有沒有變（沒變回 304），更新後不用再按 Ctrl+Shift+R。"""
+    async def get_response(self, path, scope):
+        r = await super().get_response(path, scope)
+        r.headers["Cache-Control"] = "no-cache"
+        return r
+
+
+app.mount("/static", _FreshStatic(directory=STATIC), name="static")
 
 
 @app.get("/")

@@ -16,6 +16,7 @@ from .. import five, rotation
 from . import collect, fields as F, store
 
 FAST, SLOW, FRAMES = 5, 20, 30
+BIG = 5                 # 億元：近 5 天買賣超至少這麼多，才會寫進今日三句話
 QUAD = {"lead": ("買更多", "法人最近在買，而且買得比前陣子多"), "weak": ("買變少", "法人還在買，但力道比前陣子小"),
         "lag": ("賣更多", "法人最近在賣，而且賣得比前陣子多"), "impr": ("賣變少", "法人還在賣，但力道比前陣子小")}
 
@@ -80,11 +81,12 @@ def _yi(v: float) -> str:
 def brief(rows: list[dict]) -> list[dict]:
     """今日三句話。數字全部由程式算。"""
     out = []
-    long = max(rows, key=lambda r: (abs(r["streak"]), abs(r["net5"])))
+    main = [r for r in rows if abs(r["net5"]) >= BIG] or rows                  # 金額太小的產業連買幾天也沒什麼意義
+    long = max(main, key=lambda r: (abs(r["streak"]), abs(r["net5"])))
     if abs(long["streak"]) >= 3:
         side = "買" if long["streak"] > 0 else "賣"
         out.append({"key": "streak", "title": f"最久的連續{side}超", "name": long["name"], "text": f"{long['name']}連續 {abs(long['streak'])} 天{side}超，近 5 天合計{'買' if long['net5'] > 0 else '賣'}超 {_yi(long['net5'])}。"})
-    big = [r for r in rows if r["times"] and abs(r["net1"]) >= 1]
+    big = [r for r in main if r["times"] and abs(r["net1"]) >= 1]
     if big:
         b = max(big, key=lambda r: r["times"])
         t = b["times"]

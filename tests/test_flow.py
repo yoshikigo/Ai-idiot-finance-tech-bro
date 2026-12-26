@@ -107,3 +107,21 @@ def test_missing_data_says_so(M):
     store.bump_version()
     with pytest.raises(ValueError, match="還沒收齊"):
         flow.read()
+
+
+def test_tiny_industry_does_not_make_the_headline(M):
+    big, tiny = {"name": "大業", "streak": 6, "net1": 20., "net5": 90., "times": 1.5}, {"name": "小業", "streak": -12, "net1": -1.2, "net5": -.7, "times": 9.}
+    b = M[2].brief([big, tiny])
+    assert b[0]["name"] == "大業" and b[1]["name"] == "大業"
+
+
+def test_static_files_are_revalidated():
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "terminal"))
+    from fastapi.testclient import TestClient
+    import app
+    c = TestClient(app.app)
+    r = c.get("/static/app.js")
+    assert r.headers["cache-control"] == "no-cache"
+    assert c.get("/static/app.js", headers={"If-None-Match": r.headers["etag"]}).status_code == 304
