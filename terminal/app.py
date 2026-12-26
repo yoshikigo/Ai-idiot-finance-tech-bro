@@ -434,8 +434,8 @@ async def _lab_card(kind: str, code: str = "") -> dict:
 
 
 def _lab_mod(kind: str):
-    from ft_common.research import breadth, trend
-    return {"breadth": breadth, "trend": trend}[kind]
+    from ft_common.research import breadth, flow, trend
+    return {"breadth": breadth, "trend": trend, "flow": flow}[kind]
 
 
 async def _lab_read(kind: str, code: str = "") -> dict:
@@ -465,6 +465,17 @@ async def _lab_ai(kind: str, req: Request) -> dict:
     CARD_DIR.mkdir(parents=True, exist_ok=True)
     _card_file(kind, {"symbol": "TW"}).write_text(json.dumps(out, ensure_ascii=False))
     return {**out, "stale": False}
+
+
+@app.get("/api/flow")
+async def api_flow():
+    """法人買賣輪動：各產業的三大法人買賣超、今日三句話、近 30 天的位置。"""
+    return await _lab_read("flow")
+
+
+@app.post("/api/flow/ai")
+async def api_flow_ai(req: Request):
+    return await _lab_ai("flow", req)
 
 
 @app.get("/api/breadth")

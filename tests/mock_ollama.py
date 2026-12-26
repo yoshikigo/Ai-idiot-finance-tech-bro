@@ -87,6 +87,9 @@ def answer(messages, json_mode=False):
                            "rates": "（模擬）借錢的價格。", "money": "（模擬）身邊能動用的錢多不多。", "remind": "（模擬）經濟好，不代表股市一定會漲。"}, ensure_ascii=False)
     if "看懂「籌碼溫度」" in full:
         return json.dumps({"summary": "（模擬）像看牌桌上的大玩家把籌碼推到哪一邊。", "who": "（模擬）大玩家的方向不一定一樣。", "pcr": "（模擬）買保險的人多不多。", "remind": "（模擬）大玩家放空，可能只是替手上的股票買保險。"}, ensure_ascii=False)
+    if "看懂「法人買賣輪動」" in full:
+        return json.dumps({"three": "（模擬）法人就像菜市場的大批發商，三句話是在說他們這幾天常逛哪幾攤。", "summary": "（模擬）越右邊，大批發商買得越多。", "lead": "（模擬）不但在買，還越買越多。", "weak": "（模擬）還在買，但手慢下來了。",
+                           "lag": "（模擬）正在出清，而且越出越多。", "impr": "（模擬）還在賣，但沒那麼急了。", "remind": "（模擬）大批發商也會看走眼，跟著買不一定會賺。"}, ensure_ascii=False)
     if "看懂「產業輪動圖」" in full:
         return json.dumps({"summary": "（模擬）把產業想成一群跑者，橫的看誰跑在前面，直的看誰正在加速。", "lead": "（模擬）跑在前面，而且還在加速。", "impr": "（模擬）還在後面，但腳步變快了。",
                            "weak": "（模擬）還在前面，但開始喘了。", "lag": "（模擬）落在後面，也還沒加速。", "remind": "（模擬）現在跑在前面，不代表下個月還會在前面。"}, ensure_ascii=False)

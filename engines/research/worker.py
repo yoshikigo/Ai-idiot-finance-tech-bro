@@ -21,7 +21,7 @@ from fastapi import HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from ft_common.engine import Ctx, Engine, serve, table
-from ft_common.research import ai, backtest, breadth, collect, expr, fields as F, presets, store, track, trend, trendlog, validate
+from ft_common.research import ai, backtest, breadth, collect, expr, fields as F, flow, presets, store, track, trend, trendlog, validate
 
 SCHEMA = [
     {"name": "mode", "label": "策略來源", "type": "select", "default": "preset",
@@ -176,6 +176,11 @@ def _calc_card(fn, *a):
 @app.get("/breadth")
 def breadth_api():
     return _calc_card(breadth.read)
+
+
+@app.get("/flow")
+def flow_api():
+    return _calc_card(flow.read)
 
 
 @app.get("/trend")
