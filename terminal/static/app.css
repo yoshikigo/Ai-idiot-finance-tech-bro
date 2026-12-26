@@ -1533,3 +1533,20 @@ body.clean .ec-chip { background: var(--fill); border: 0; }
 .we-now { font-size: 20px; margin: 6px 0; } .we-now .we-dot { width: 14px; height: 14px; } .we-now .muted { font-size: 14px; }
 .we-leg { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0; font-size: 13px; }
 .we-tb :is(th, td) { white-space: nowrap; }
+
+/* 名詞小字典 */
+.term { all: unset; cursor: pointer; border-bottom: 1px dotted currentColor; } .term:hover { color: var(--accent, #0a84ff); } .term:focus-visible { outline: 2px solid var(--accent, #0a84ff); outline-offset: 2px; border-radius: 3px; }
+#termPop { position: fixed; z-index: 200; width: min(380px, calc(100vw - 16px)); box-sizing: border-box; max-height: 70vh; overflow: auto; background: var(--panel-2); color: var(--text); border: 1px solid var(--line-2); border-radius: 14px; padding: 14px 16px; box-shadow: 0 10px 36px #0006; font-size: 15px; line-height: 1.6; }
+#termPop p { margin: 6px 0; } .tm-hd { display: flex; align-items: center; gap: 8px; } .tm-hd > b { font-size: 17px; } .tm-hd .grow { flex: 1; } .tm-x { background: none; border: 0; color: var(--muted); font-size: 16px; min-width: 36px; min-height: 36px; cursor: pointer; }
+.tm-act { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+@media (max-width: 620px) { #termPop { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); width: auto; } }
+.tm { padding: 8px 12px 20px; max-width: 860px; font-size: 15px; line-height: 1.6; }
+.tm-top { display: flex; gap: 10px; margin-bottom: 8px; } .tm-top input { flex: 1; min-width: 0; font-size: 16px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); }
+.tm .ranges { flex-wrap: wrap; margin-bottom: 8px; }
+.tm-it { border-bottom: 1px solid var(--line); padding: 10px 2px; } .tm-it summary { cursor: pointer; list-style: none; } .tm-it summary::-webkit-details-marker { display: none; }
+.tm-it summary b { font-size: 16px; margin-right: 8px; } .tm-it summary .muted { font-size: 13px; } .tm-d { display: block; } .tm-it p { margin: 6px 0; }
+.tm-sw { display: block; margin: 16px 0 4px; }
+.tm-quiz h4 { font-size: 19px; line-height: 1.5; margin: 6px 0 14px; } .tm-os { display: grid; gap: 10px; margin-bottom: 14px; }
+.tm-o { text-align: left; font: inherit; padding: 13px 16px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); cursor: pointer; } .tm-o:disabled { cursor: default; opacity: .7; }
+.tm-o.good { opacity: 1; border-color: #30a14e; box-shadow: inset 0 0 0 1px #30a14e; } .tm-o.bad { opacity: 1; border-color: #d9822b; box-shadow: inset 0 0 0 1px #d9822b; }
+.tm .tm-it, .tm .tm-it > summary { display: block; width: auto; }

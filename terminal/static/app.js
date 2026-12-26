@@ -66,9 +66,9 @@ const FN_LABEL = { OV: "總覽", GP: "走勢", GIP: "盤中", DES: "概況", N: 
 const KIT_TABS = [["tech", "技術面"], ["options", "選擇權"], ["research", "評等籌碼"], ["earnings", "財報季"], ["value", "價值檢查"], ["intel", "市場情報"]];
 const KIT_WORD = { "技術": "tech", "技術面": "tech", "技術分析": "tech", "選擇權": "options", "期權": "options", "評等": "research", "籌碼": "research", "目標價": "research", "法人": "research", "財報季": "earnings", "EPS": "earnings", "法說": "earnings", "價值": "value", "價值投資": "value", "情報": "intel", "類股輪動": "intel", "市場情報": "intel", "工具箱": "tech" };
 const MON_FNS = ["WEI", "TW", "TWETF", "FX", "CMDTY", "CRYPTO", "RATES", "MAG7"];
-const MON_TITLE = { TRACK: "策略追蹤", SECTOR: "產業分布", TWFX: "台幣匯率", MACRO: "美國總經（FRED）", TWMACRO: "台灣總經", LEDGER: "分析紀錄與檢討", EVENTS: "重大事件", FOCUS: "今日焦點", SC: "供應鏈地圖", HOLD: "我的持股", WEI: "全球指數", TW: "台股焦點", TWETF: "熱門 ETF", FX: "外匯", CMDTY: "商品", CRYPTO: "加密貨幣", RATES: "利率／債券", MAG7: "美股科技", W: "自選清單", HELP: "說明", ETFM: "台股 ETF 總覽", FUNDS: "基金搜尋", WORLD: "世界事件（God's Eye View）", LAB: "策略研究", DATA: "資料庫目錄", COMPOUND: "定期定額複利預測", BREADTH: "市場健康度", TREND: "趨勢選股（Minervini）", DIGEST: "每日摘要", ETFCMP: "ETF 比較", ALERTS: "手機提醒", POSSIZE: "部位大小計算機", CHIPS: "籌碼溫度", WEATHER: "市場天氣" };
+const MON_TITLE = { TRACK: "策略追蹤", SECTOR: "產業分布", TWFX: "台幣匯率", MACRO: "美國總經（FRED）", TWMACRO: "台灣總經", LEDGER: "分析紀錄與檢討", EVENTS: "重大事件", FOCUS: "今日焦點", SC: "供應鏈地圖", HOLD: "我的持股", WEI: "全球指數", TW: "台股焦點", TWETF: "熱門 ETF", FX: "外匯", CMDTY: "商品", CRYPTO: "加密貨幣", RATES: "利率／債券", MAG7: "美股科技", W: "自選清單", HELP: "說明", ETFM: "台股 ETF 總覽", FUNDS: "基金搜尋", WORLD: "世界事件（God's Eye View）", LAB: "策略研究", DATA: "資料庫目錄", COMPOUND: "定期定額複利預測", BREADTH: "市場健康度", TREND: "趨勢選股（Minervini）", DIGEST: "每日摘要", ETFCMP: "ETF 比較", ALERTS: "手機提醒", POSSIZE: "部位大小計算機", CHIPS: "籌碼溫度", WEATHER: "市場天氣", TERMS: "名詞小字典" };
 const AI_CMDS = { TA: "tradingagents", HF: "hedgefund", QLIB: "qlib", QL: "qlib", RL: "finrl", FINRL: "finrl", FG: "fingpt", FINGPT: "fingpt", TFM: "timesfm", TIMESFM: "timesfm", KR: "kronos", KRONOS: "kronos", LY: "laya", ASK: "ask", SET: "settings", DCA: "dca" };
-const ZH_CMD = { "市場天氣": "WEATHER", "天氣": "WEATHER", "法人輪動": "FLOW", "資金輪動": "FLOW", "法人買賣": "FLOW", "資金流向": "FLOW", "歷史規律": "PATTERN", "規律": "PATTERN", "事件研究": "PATTERN", "月份規律": "PATTERN", "月份": "PATTERN", "五窮六絕": "PATTERN", "籌碼溫度": "CHIPS", "外資期貨": "CHIPS", "部位大小": "POSSIZE", "部位": "POSSIZE", "倉位": "POSSIZE", "買多少": "POSSIZE", "手機提醒": "ALERTS", "提醒": "ALERTS", "經濟溫度": "MACRO", "美國經濟": "MACRO", "台灣經濟": "TWMACRO", "ETF比較": "ETFCMP", "比較": "ETFCMP", "恐懼貪婪": "CRYPTO", "恐懼與貪婪": "CRYPTO", "資金費率": "CRYPTO", "每日摘要": "DIGEST", "摘要": "DIGEST", "新聞摘要": "DIGEST", "市場健康度": "BREADTH", "健康度": "BREADTH", "市場廣度": "BREADTH", "廣度": "BREADTH", "趨勢選股": "TREND", "MINERVINI": "TREND", "趨勢樣板": "TREND", "複利": "COMPOUND", "複利預測": "COMPOUND", "複利試算": "COMPOUND", "定期定額預測": "COMPOUND", "時光機": "TIME", "回放": "TIME", "回到過去": "TIME", "輪動": "ROT", "產業輪動": "ROT", "輪動圖": "ROT", "追蹤": "TRACK", "策略追蹤": "TRACK", "模擬追蹤": "TRACK", "產業": "SECTOR", "產業分布": "SECTOR", "類股": "SECTOR", "美股產業": "SECTOR", "台股產業": "SECTOR", "台灣總經": "TWMACRO", "台經": "TWMACRO", "國內總經": "TWMACRO", "景氣燈號": "TWMACRO", "燈號": "TWMACRO", "景氣": "TWMACRO", "總經": "MACRO", "經濟": "MACRO", "美國總經": "MACRO", "FRED": "MACRO", "紀錄": "LEDGER", "分析紀錄": "LEDGER", "歷史紀錄": "LEDGER", "檢討": "LEDGER", "準確度": "LEDGER", "大事": "EVENTS", "重大事件": "EVENTS", "大事記": "EVENTS", "焦點": "FOCUS", "今日焦點": "FOCUS", "每日焦點": "FOCUS", "盤後": "FOCUS", "供應鏈": "SC", "產業鏈": "SC", "產業地圖": "SC", "供應鏈地圖": "SC",
+const ZH_CMD = { "名詞": "TERMS", "字典": "TERMS", "名詞小字典": "TERMS", "測驗": "QUIZ", "市場天氣": "WEATHER", "天氣": "WEATHER", "法人輪動": "FLOW", "資金輪動": "FLOW", "法人買賣": "FLOW", "資金流向": "FLOW", "歷史規律": "PATTERN", "規律": "PATTERN", "事件研究": "PATTERN", "月份規律": "PATTERN", "月份": "PATTERN", "五窮六絕": "PATTERN", "籌碼溫度": "CHIPS", "外資期貨": "CHIPS", "部位大小": "POSSIZE", "部位": "POSSIZE", "倉位": "POSSIZE", "買多少": "POSSIZE", "手機提醒": "ALERTS", "提醒": "ALERTS", "經濟溫度": "MACRO", "美國經濟": "MACRO", "台灣經濟": "TWMACRO", "ETF比較": "ETFCMP", "比較": "ETFCMP", "恐懼貪婪": "CRYPTO", "恐懼與貪婪": "CRYPTO", "資金費率": "CRYPTO", "每日摘要": "DIGEST", "摘要": "DIGEST", "新聞摘要": "DIGEST", "市場健康度": "BREADTH", "健康度": "BREADTH", "市場廣度": "BREADTH", "廣度": "BREADTH", "趨勢選股": "TREND", "MINERVINI": "TREND", "趨勢樣板": "TREND", "複利": "COMPOUND", "複利預測": "COMPOUND", "複利試算": "COMPOUND", "定期定額預測": "COMPOUND", "時光機": "TIME", "回放": "TIME", "回到過去": "TIME", "輪動": "ROT", "產業輪動": "ROT", "輪動圖": "ROT", "追蹤": "TRACK", "策略追蹤": "TRACK", "模擬追蹤": "TRACK", "產業": "SECTOR", "產業分布": "SECTOR", "類股": "SECTOR", "美股產業": "SECTOR", "台股產業": "SECTOR", "台灣總經": "TWMACRO", "台經": "TWMACRO", "國內總經": "TWMACRO", "景氣燈號": "TWMACRO", "燈號": "TWMACRO", "景氣": "TWMACRO", "總經": "MACRO", "經濟": "MACRO", "美國總經": "MACRO", "FRED": "MACRO", "紀錄": "LEDGER", "分析紀錄": "LEDGER", "歷史紀錄": "LEDGER", "檢討": "LEDGER", "準確度": "LEDGER", "大事": "EVENTS", "重大事件": "EVENTS", "大事記": "EVENTS", "焦點": "FOCUS", "今日焦點": "FOCUS", "每日焦點": "FOCUS", "盤後": "FOCUS", "供應鏈": "SC", "產業鏈": "SC", "產業地圖": "SC", "供應鏈地圖": "SC",
   "持股": "HOLD", "我的持股": "HOLD", "庫存": "HOLD", "登入": "HOLD", "走勢": "GP", "K線": "GP", "線圖": "GP", "盤中": "GIP", "概況": "DES", "資料": "DES", "新聞": "N", "財報": "FA",
   "自選": "W", "台股": "TW", "全球": "WEI", "世界": "WORLD", "事件": "WORLD", "上帝視角": "WORLD", "地緣": "WORLD", "指數": "WEI", "美股": "MAG7", "外匯": "FX", "匯率": "TWFX", "台幣": "TWFX", "台幣匯率": "TWFX", "換匯": "TWFX", "商品": "CMDTY", "原物料": "CMDTY",
   "利率": "RATES", "加密": "CRYPTO", "說明": "HELP", "幫助": "HELP", "研究": "LAB", "策略": "LAB", "回測": "LAB", "選股": "LAB", "策略研究": "LAB", "資料庫": "DATA", "目錄": "DATA", "基金": "FUND", "熱門ETF": "TWETF", "ETF排行": "ETF",
@@ -149,7 +149,7 @@ async function boot() {
   if (S.clean) buildNav();
   buildPanes();
   setupCmd();
-  setupResizer();
+  setupResizer(); setupTerms();
   if (S.clean) buildRail();
   // light / dark follows the system: charts draw with colours read at creation, so redraw them
   try { matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (themeMode() === "auto") repaintTheme(); }); } catch (e) {}
@@ -256,6 +256,7 @@ async function run(raw) {
   if (!t.length) return;
   let target = S.focus;
   if (/^[1-4]$/.test(t[0]) && t.length > 1) { target = +t[0] - 1; t = t.slice(1); }
+  if (["TERMS", "QUIZ"].includes(alias(t[0]))) return setPane(target, { fn: "TERMS", tmQ: t.slice(1).join(" "), tmQuiz: alias(t[0]) === "QUIZ" });   // 「名詞 籌碼」不能被工具箱搶走
   // 工具箱：「技術 2330」「NVDA 選擇權」「情報」
   const kw = KIT_WORD[t[0]] || KIT_WORD[t[0].toUpperCase()] || (t.length > 1 && (KIT_WORD[t[t.length - 1]] || KIT_WORD[t[t.length - 1].toUpperCase()]));
   if (kw) {
@@ -430,7 +431,7 @@ function renderPane(i) {
     if (S.sideTab === "ask" && ai && !ai.value && S.askSec !== (usesSec ? p.sec : "")) renderSide();
   }
   const R = { OV: renderOV, TRACK: renderTrack, SECTOR: renderSector, KIT: renderKit, TIME: renderTime, PATTERN: renderPattern, TWFX: renderTWFX, MACRO: renderMacro, TWMACRO: renderTWMacro, LEDGER: renderLedger, EVENTS: renderEvents, FOCUS: renderFocus, SC: renderSC, HOLD: renderHold, GP: renderGP, GIP: renderGP, DES: renderDES, N: renderN, FA: renderFA, ETF: renderETF, W: renderW, HELP: renderHelp,
-              ETFM: renderETFMon, FUNDS: renderFundSearch, FUNDD: renderFund, WORLD: renderWorld, LAYA: renderLaya, LAB: renderLab, DATA: renderData, COMPOUND: renderCompound, BREADTH: renderBreadth, TREND: renderTrend, DIGEST: renderDigest, ETFCMP: renderEtfCmp, ALERTS: renderAlerts, POSSIZE: renderPosSize, CHIPS: renderChips, WEATHER: renderWeather };
+              ETFM: renderETFMon, FUNDS: renderFundSearch, FUNDD: renderFund, WORLD: renderWorld, LAYA: renderLaya, LAB: renderLab, DATA: renderData, COMPOUND: renderCompound, BREADTH: renderBreadth, TREND: renderTrend, DIGEST: renderDigest, ETFCMP: renderEtfCmp, ALERTS: renderAlerts, POSSIZE: renderPosSize, CHIPS: renderChips, WEATHER: renderWeather, TERMS: renderTerms };
   if (R[p.fn]) R[p.fn](i, body, p);
   else if (MON_FNS.includes(p.fn)) renderMon(i, body, p);
   else body.innerHTML = `<div class="empty">未知功能 ${esc(p.fn)}</div>`;
@@ -1901,6 +1902,7 @@ function renderHelp(i, body) {
     <tr><td>自選</td><td>自選清單（可新增／刪除，同步跑馬燈）</td></tr>
     <tr><td>判斷 2330（或視窗的 ⚖ 判斷）</td><td>Laya 決策模型：買進／持有／觀望／賣出／放空 各自的百分比、多空淨值、收高機率、大跌風險、未來區間分布（一週／一個月／一季）</td></tr>
     <tr><td>每日摘要</td><td>一天一次：證交所重大訊息、聯準會、SEC、CNBC、Google 新聞、Epoch AI，標上官方／媒體／社群，本機 AI 整理重點並附出處</td></tr>
+    <tr><td>名詞 殖利率、測驗</td><td>名詞小字典：白話解釋、例子、新手常誤會什麼；考 5 題看懂了沒</td></tr>
     <tr><td>市場天氣（市場天氣 美股、市場天氣 加密）</td><td>現在是趨勢、盤整還是混亂；看天氣停手有沒有用</td></tr>
     <tr><td>籌碼溫度（籌碼溫度 美股、籌碼溫度 加密）</td><td>期貨大戶押哪一邊、選擇權 Put/Call 比，附歷史檢查</td></tr>
     <tr><td>部位大小 2330</td><td>最多願意賠多少、跌多少認賠 → 最多買多少</td></tr>
@@ -4303,6 +4305,7 @@ async function renderEtfCmp(i, body, p) {
     holder.replaceChildren(card); drawEtfCmp(card, d);
   } catch (e) { holder.innerHTML = `<div class="errbox">${esc(e.message)}</div>`; }
 }
+const ecLong = (n) => (n < 60 ? `${n} 天` : `${nf(n / 30.4, 0)} 個月`);
 function drawEtfCmp(card, d, st = { hi: "", dd: false }) {
   const n = (d.ai && d.ai.notes) || {}, order = d.q.s.split(","), col = (s) => EC_COL[order.indexOf(s) % EC_COL.length];
   const re = (o) => drawEtfCmp(card, d, { ...st, ...o });
@@ -4310,7 +4313,7 @@ function drawEtfCmp(card, d, st = { hi: "", dd: false }) {
   const row = (r) => h("tr", { class: "click" + (st.hi === r.symbol ? " on" : ""), title: "點一下在圖上標出這一檔", onclick: () => re({ hi: st.hi === r.symbol ? "" : r.symbol }) },
     h("td", { class: "tr-r" }, h("i", { class: "dca-dot", style: `background:${col(r.symbol)}` }), h("b", {}, ecCode(r.symbol)), ` ${r.name || ""}`, r.note ? h("small", {}, r.note) : null),
     h("td", { class: cls(r.total) }, h("b", {}, pct(r.total, 1))), h("td", { class: cls(r.price) }, pct(r.price, 1)),
-    h("td", {}, r.yield == null ? "查不到" : r.yield === 0 ? "沒配息" : nf(r.yield, 1) + "%" + (r.partial ? "＊" : "")), h("td", {}, pct(r.mdd, 1)), h("td", {}, pct(r.now_dd, 1)));
+    h("td", {}, r.yield == null ? "查不到" : r.yield === 0 ? "沒配息" : nf(r.yield, 1) + "%" + (r.partial ? "＊" : "")), h("td", {}, pct(r.mdd, 1)), h("td", {}, h("b", {}, nf(r.ulcer, 1))), h("td", { title: `${r.under_from} 到 ${r.under_to}` }, ecLong(r.under_days) + (r.under_open ? "，還沒回去" : "")), h("td", {}, pct(r.now_dd, 1)));
   card.replaceChildren(...[
     h("div", { class: "five-hd" }, h("h4", {}, `${d.range_name}誰漲得多、中途跌多深`), h("span", { class: "muted" }, `${d.from} 到 ${d.as_of}`), h("span", { class: "grow" }), ...cardAsk("etfcmp", d, card, (c, x) => drawEtfCmp(c, x, st))),
     d.limit.length ? h("p", { class: "five-vd" }, `${d.limit.map((x) => `${ecCode(x.symbol)} 到 ${x.listed} 才有價格`).join("、")}，所以大家都從 ${d.from} 開始算，才公平。想看更長的期間，先拿掉${d.limit.length > 1 ? "它們" : "它"}。`) : null,
@@ -4319,13 +4322,14 @@ function drawEtfCmp(card, d, st = { hi: "", dd: false }) {
     h("div", { class: "ec-view", role: "group", "aria-label": "圖表內容" }, ...[[false, "累積報酬"], [true, "從高點跌多少"]].map(([k, l]) => h("button", { type: "button", class: "btn ghost" + (st.dd === k ? " on" : ""), "aria-pressed": String(st.dd === k), onclick: () => re({ dd: k }) }, l))),
     box, h("p", { class: "muted" }, st.dd ? "0 代表在這段期間的最高點；線越低，代表從高點跌得越多。點下面的一檔可以標出來。" : "大家都從 0% 出發，已經把配息算進去。點下面的一檔可以標出來。"),
     h("div", { class: "hold-scroll" }, h("table", { class: "five-tb br-tb ec-tb" }, h("thead", {}, h("tr", {}, h("th", {}, "標的"), h("th", { title: "假設配息全部再買回去" }, "總報酬"), h("th", { title: "不算配息，股價本身的漲跌" }, "只看股價"),
-      h("th", { title: "近 12 個月配息 ÷ 現在股價" }, "殖利率"), h("th", { title: "這段期間從高點到低點最多跌多少" }, "最大跌幅"), h("th", { title: "現在離這段期間最高點多遠" }, "離高點"))), h("tbody", {}, ...d.rows.map(row)))),
+      h("th", { title: "近 12 個月配息 ÷ 現在股價" }, "殖利率"), h("th", { title: "這段期間從高點到低點最多跌多少" }, "最大跌幅"), h("th", { title: "把跌多深和跌多久一起算，越低越好抱" }, "胃痛指數"), h("th", { title: "跌下來之後，最久過了多久才回到前一個高點" }, "最久沒回高點"), h("th", { title: "現在離這段期間最高點多遠" }, "離高點"))), h("tbody", {}, ...d.rows.map(row)))),
     d.rows.some((r) => r.partial) ? h("p", { class: "muted" }, "＊上市不到一年，殖利率不是完整一年的數字。") : null,
     aiNote(n.yield), aiNote(n.drop), n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai),
     h("div", { class: "five-bt" }, h("h5", {}, "怎麼看這張表"),
       h("p", {}, h("b", {}, "先看總報酬。"), "它把股價漲跌和配息都算進去，才是真正賺了多少。"),
       h("p", {}, h("b", {}, "殖利率高不等於賺得多。"), "配息的錢是從 ETF 裡拿出來的，除息那天股價會跟著扣掉。股價跌了，殖利率反而會變高。"),
-      h("p", {}, h("b", {}, "最大跌幅是心情成本。"), "同樣的總報酬，中途跌比較深的那檔比較難抱得住。")),
+      h("p", {}, h("b", {}, "最大跌幅是心情成本。"), "同樣的總報酬，中途跌比較深的那檔比較難抱得住。"),
+      h("p", {}, h("b", {}, "胃痛指數越低，越好抱。"), "它把跌多深和跌多久一起算（正式名稱 Ulcer Index）。只能在同一張表裡互相比，和會賺多少無關；換一個期間，數字也會變。")),
     h("p", { class: "five-ft" }, `資料到 ${d.as_of}，來源 Yahoo Finance。總報酬假設配息全部再買回去，沒有扣稅和手續費。${d.currencies.length > 1 ? `這裡混了不同幣別（${d.currencies.join("、")}），各自用原幣計算，沒有算匯率。` : ""}期間不同，名次常常會換；過去的報酬不代表以後。不是買賣建議。`)].filter(Boolean));
   requestAnimationFrame(() => {
     if (!box.isConnected) return;
@@ -4413,6 +4417,116 @@ function drawEcon(card, d) {
     ch.addLineSeries({ color: cssVar("--accent") || "#0a84ff", lineWidth: 2, priceLineVisible: false, lastValueVisible: false, priceFormat: p }).setData(f.series.map((x) => ({ time: x.t, value: x.v })));
     ch.timeScale().fitContent();
   });
+}
+
+/* ---------- 名詞小字典：查詢、測驗、頁面上點了就懂 */
+const TM = { data: null, by: new Map(), re: null, load: null };
+const tmStore = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} return null; };
+function loadTerms() {
+  return TM.load || (TM.load = fetch("/static/terms.json").then((r) => { if (!r.ok) throw new Error("讀不到名詞檔"); return r.json(); }).then((d) => {
+    const skip = new Set(d.skip), words = [];
+    for (const t of d.terms) for (const w of [t.t, ...t.a]) { TM.by.set(w.toUpperCase(), t); if (!skip.has(w)) words.push(w); }
+    const q = (w) => { const s = w.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"); return /^[\x20-\x7e]+$/.test(w) ? `(?<![A-Za-z0-9])${s}(?![A-Za-z0-9])` : s; };
+    TM.re = new RegExp(words.sort((a, b) => b.length - a.length).map(q).join("|"));
+    return (TM.data = d);
+  }).catch((e) => { TM.load = null; throw e; }));
+}
+const tmAsk = (t) => askSend(`我是投資新手。請換一個生活化的例子，再解釋一次「${t.t}」是什麼，也說說它和長期定期定額有什麼關係。不要給買賣建議。`);
+const tmBody = (t) => [h("p", {}, t.d), h("p", {}, h("b", {}, "例子　"), t.e), h("p", {}, h("b", {}, "新手常誤會　"), t.m)];
+function tmClose() { const p = $("#termPop"); if (!p) return; const b = p._from; p.remove(); if (b && b.isConnected) { b.setAttribute("aria-expanded", "false"); if (p.contains(document.activeElement) || document.activeElement === document.body) b.focus({ preventScroll: true }); } }
+function tmOpen(btn, t) {
+  const same = $("#termPop") && $("#termPop")._from === btn; tmClose(); if (same) return;
+  const pop = h("div", { id: "termPop", role: "dialog", "aria-label": t.t },
+    h("div", { class: "tm-hd" }, h("b", {}, t.t), h("span", { class: "muted" }, t.c), h("span", { class: "grow" }), h("button", { class: "tm-x", "aria-label": "關閉", onclick: tmClose }, "✕")), ...tmBody(t),
+    h("div", { class: "tm-act" }, h("button", { class: "mini", onclick: () => { tmClose(); setPane(S.focus, { fn: "TERMS", tmQ: t.t, tmQuiz: false }); } }, "看小字典"), h("button", { class: "mini", onclick: () => { tmClose(); tmAsk(t); } }, "請 AI 換個說法")));
+  pop._from = btn; btn.setAttribute("aria-expanded", "true"); document.body.append(pop);
+  if (innerWidth > 620) {
+    const r = btn.getBoundingClientRect(), w = pop.offsetWidth, k = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
+    pop.style.top = (r.bottom + k + 12 < innerHeight ? r.bottom + 6 : Math.max(8, r.top - k - 6)) + "px";
+  }
+  $(".tm-x", pop).focus({ preventScroll: true });
+}
+document.addEventListener("click", (e) => { const p = $("#termPop"); if (p && !p.contains(e.target) && !p._from.contains(e.target)) tmClose(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#termPop")) { e.stopPropagation(); tmClose(); } }, true);
+document.addEventListener("scroll", (e) => { if ($("#termPop") && innerWidth > 620 && !$("#termPop").contains(e.target)) tmClose(); }, true);
+const TM_IN = ".pane-body .five, .pane-body .val-mc", TM_NO = "button, a, summary, svg, canvas, input, textarea, select, code, .click, .term, .loading, .errbox, h4, .nomark";
+function markTerms() {   // 每張卡片每個名詞只標第一次，卡片重畫後會再補
+  if (!TM.re || tmStore("ft.termsOff")) return;
+  for (const card of document.querySelectorAll(TM_IN)) {
+    const seen = new Set([...card.querySelectorAll(".term")].map((x) => x.dataset.t)), walk = document.createTreeWalker(card, NodeFilter.SHOW_TEXT), nodes = [];
+    while (walk.nextNode()) { const n = walk.currentNode; if (n.data.trim().length > 1 && !n.parentElement.closest(TM_NO)) nodes.push(n); }
+    for (let n of nodes) {
+      let from = 0;
+      for (;;) {
+        const m = TM.re.exec(n.data.slice(from)); if (!m) break;
+        const t = TM.by.get(m[0].toUpperCase()), at = from + m.index;
+        if (!t || seen.has(t.t)) { from = at + m[0].length; continue; }
+        seen.add(t.t);
+        const rest = n.splitText(at), after = rest.splitText(m[0].length);
+        rest.replaceWith(h("button", { type: "button", class: "term", "data-t": t.t, "aria-expanded": "false", title: "點一下看解釋", "aria-label": `${m[0]}，看解釋`, onclick: (e) => { e.preventDefault(); e.stopPropagation(); tmOpen(e.currentTarget, t); } }, m[0]));
+        n = after; from = 0;
+      }
+    }
+  }
+}
+function setupTerms() {
+  let tid = 0;
+  const ob = new MutationObserver((ms) => { if (tid || !ms.some((m) => m.addedNodes.length)) return; tid = setTimeout(() => { tid = 0; markTerms(); ob.takeRecords(); }, 350); });
+  loadTerms().then(() => { markTerms(); ob.observe($("#panes") || document.body, { childList: true, subtree: true }); }).catch(() => {});
+}
+const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+async function renderTerms(i, body, p) {
+  body.append(h("div", { class: "loading" }, "打開小字典"));
+  let d; try { d = await loadTerms(); } catch (e) { body.replaceChildren(h("div", { class: "errbox" }, e.message)); return; }
+  if (S.panes[i].fn !== "TERMS") return;
+  if (p.tmQuiz) return drawQuiz(i, body, d);
+  const cats = [...new Set(d.terms.map((t) => t.c))], list = h("div", { class: "tm-list" }), st = { q: p.tmQ || "", c: "" };
+  const inp = h("input", { type: "search", value: st.q, placeholder: "找名詞，例如 殖利率、Beta、套牢", "aria-label": "找名詞" });
+  const chips = h("div", { class: "ranges", role: "group", "aria-label": "分類" }, ...["", ...cats].map((c) => h("button", { "data-c": c, onclick: () => { st.c = c; draw(); } }, c || "全部")));
+  const draw = () => {
+    p.tmQ = st.q; const q = st.q.trim().toUpperCase();
+    chips.querySelectorAll("button").forEach((b) => { b.classList.toggle("on", b.dataset.c === st.c); b.setAttribute("aria-pressed", String(b.dataset.c === st.c)); });
+    const exact = q && TM.by.get(q);
+    const hit = d.terms.filter((t) => (!st.c || t.c === st.c) && (!q || t === exact || [t.t, ...t.a].some((w) => w.toUpperCase().includes(q)) || (!exact && t.d.toUpperCase().includes(q)))).sort((a, b) => (b === exact) - (a === exact));
+    list.replaceChildren(...(hit.length ? hit.map((t) => h("details", { class: "tm-it", open: t === exact || hit.length === 1 ? "" : null },
+      h("summary", {}, h("b", {}, t.t), t.a.length ? h("span", { class: "muted" }, t.a.join("、")) : null, h("span", { class: "tm-d" }, t.d)),
+      h("p", {}, h("b", {}, "例子　"), t.e), h("p", {}, h("b", {}, "新手常誤會　"), t.m),
+      h("div", { class: "tm-act" }, t.go ? h("button", { class: "mini", onclick: () => run(t.go) }, `在終端看：${t.go} ▸`) : null, h("button", { class: "mini", onclick: () => tmAsk(t) }, "請 AI 換個說法"))))
+      : [h("p", { class: "muted" }, `字典裡沒有「${st.q}」。`), st.q.trim() ? h("button", { class: "btn", onclick: () => askSend(`我是投資新手。請用白話和一個生活例子解釋「${st.q.trim()}」是什麼。不確定就直接說不知道，不要給買賣建議。`) }, "請 AI 解釋") : null].filter(Boolean)));
+  };
+  inp.addEventListener("input", () => { st.q = inp.value; draw(); });
+  const off = h("input", { type: "checkbox", checked: tmStore("ft.termsOff") ? null : "" });
+  off.addEventListener("change", () => { tmStore("ft.termsOff", !off.checked); });
+  body.replaceChildren(h("section", { class: "tm nomark" }, h("div", { class: "tm-top" }, inp, h("button", { class: "btn", onclick: () => setPane(i, { tmQuiz: true }) }, "考我 5 題")), chips, list,
+    h("label", { class: "tm-sw" }, off, " 在其他頁面標出這些名詞，點一下就看解釋（下次開頁面時生效）"),
+    h("p", { class: "five-ft" }, `共 ${d.terms.length} 個名詞，解釋是事先寫好的，不是 AI 當場生成。稅率和費用可能會改，以券商和政府公告為準。`)));
+  draw();
+}
+function drawQuiz(i, body, d) {
+  const wrong = new Set(tmStore("ft.quizWrong") || []), old = shuffle(d.quiz.filter((q) => wrong.has(q.q))).slice(0, 2);
+  const set = shuffle([...old, ...shuffle(d.quiz.filter((q) => !wrong.has(q.q))).slice(0, 5 - old.length)]);
+  let k = 0, ok = 0; const miss = [];
+  const card = h("section", { class: "tm tm-quiz nomark" });
+  const next = () => {
+    if (k >= set.length) {
+      card.replaceChildren(h("h4", {}, `答對 ${ok} 題，共 ${set.length} 題`), h("p", {}, ok === set.length ? "全部答對，觀念很清楚。" : "答錯的下次會再考一次。先看看這幾個名詞："),
+        h("div", { class: "tm-act" }, ...[...new Set(miss)].map((t) => h("button", { class: "mini", onclick: () => setPane(i, { tmQuiz: false, tmQ: t }) }, t))),
+        h("div", { class: "tm-act" }, h("button", { class: "btn", onclick: () => renderPane(i) }, "再考 5 題"), h("button", { class: "btn ghost", onclick: () => setPane(i, { tmQuiz: false, tmQ: "" }) }, "回小字典")));
+      return;
+    }
+    const q = set[k], out = h("div", { "aria-live": "polite" });
+    const opts = shuffle(q.o).map((o) => h("button", { class: "tm-o", onclick: (e) => {
+      const good = o === q.o[0]; if (good) ok++; else miss.push(q.t);
+      wrong[good ? "delete" : "add"](q.q); tmStore("ft.quizWrong", [...wrong]);
+      opts.forEach((b) => { b.disabled = true; if (b.textContent === q.o[0]) { b.classList.add("good"); b.append("　✓ 正確答案"); } });
+      if (!good) e.currentTarget.classList.add("bad");
+      const nx = h("button", { class: "btn", onclick: () => { k++; next(); } }, k + 1 < set.length ? "下一題" : "看結果");
+      out.replaceChildren(h("p", {}, h("b", {}, good ? "答對了。" : "不是這個。"), q.why), nx); nx.focus();
+    } }, o));
+    card.replaceChildren(h("p", { class: "muted" }, `第 ${k + 1} 題，共 ${set.length} 題`), h("h4", {}, q.q), h("div", { class: "tm-os" }, ...opts), out);
+  };
+  body.replaceChildren(card); next();
 }
 
 /* ---------- 市場天氣：趨勢、盤整、混亂 */
@@ -4993,7 +5107,7 @@ const NAV = [
   ["總經", [["TWMACRO", "台灣總經"], ["MACRO", "美國總經"], ["TWFX", "台幣匯率"], ["FX", "外匯"], ["RATES", "利率"], ["CMDTY", "商品"], ["CRYPTO", "加密貨幣"]]],
   ["事件", [["EVENTS", "重大事件"], ["SC", "供應鏈"], ["WORLD", "世界事件"], ["ALERTS", "手機提醒"]]],
   ["我的", [["HOLD", "持股"], ["DCA", "定期定額"], ["COMPOUND", "複利預測"], ["POSSIZE", "部位大小"], ["LEDGER", "分析紀錄"]]],
-  ["研究", [["TREND", "趨勢選股"], ["LAB", "策略研究"], ["TRACK", "策略追蹤"], ["DATA", "資料庫"]]],
+  ["研究", [["TERMS", "名詞小字典"], ["TREND", "趨勢選股"], ["LAB", "策略研究"], ["TRACK", "策略追蹤"], ["DATA", "資料庫"]]],
 ];
 const NAV_FN = { ETF: "ETFM", FUND: "FUNDS" };
 const NAV_ICON = {

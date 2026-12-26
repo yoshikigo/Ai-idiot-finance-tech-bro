@@ -143,3 +143,13 @@ def test_api(tmp_path, monkeypatch):
     assert c.get("/api/etfcmp", params=d["q"]).json()["ai"]["notes"] and "ai" not in c.get("/api/etfcmp", params={**d["q"], "n": "ytd"}).json()
     assert c.get("/api/cryptomood").json()["fng"]["zone"]
     market._cache.clear()
+
+
+def test_pain_index_and_time_under_water():
+    i = pd.to_datetime(["2026-01-01", "2026-01-11", "2026-01-21", "2026-03-01", "2026-03-11", "2026-04-20"])
+    r = C.pain(pd.Series([100., 90, 80, 100, 110, 99], index=i))
+    assert r["ulcer"] == pytest.approx(((0 + 100 + 400 + 0 + 0 + 100) / 6) ** .5)
+    assert (r["under_days"], r["under_from"], r["under_to"], r["under_open"]) == (59, "2026-01-01", "2026-03-01", False)
+    r = C.pain(pd.Series([100., 90, 80], index=i[:3]))
+    assert r["under_open"] and r["under_days"] == 20
+    assert C.pain(pd.Series([1., 2, 3], index=i[:3]))["ulcer"] == 0

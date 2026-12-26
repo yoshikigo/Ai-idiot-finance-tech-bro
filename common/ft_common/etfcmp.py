@@ -50,6 +50,27 @@ def _mdd(s: pd.Series) -> tuple[float, str, str]:
     return float(dd.min()) * 100, str(s[:low].idxmax().date()), str(low.date())
 
 
+def pain(s: pd.Series) -> dict:
+    """抱著難不難受：Ulcer Index（每天離前高幾 % 的均方根，跌越深、越久都會變大）＋最長一次多久沒回到前高。"""
+    dd = (s / s.cummax() - 1) * 100
+    best, start = (0, s.index[0], s.index[0], False), None
+    for d, v in dd.items():
+        if v >= -1e-9:
+            if start is not None and (d - start).days > best[0]:
+                best = ((d - start).days, start, d, False)
+            start = None
+            last = d
+        elif start is None:
+            start = last
+    if start is not None and (s.index[-1] - start).days > best[0]:
+        best = ((s.index[-1] - start).days, start, s.index[-1], True)
+    return {"ulcer": float((dd ** 2).mean() ** .5), "under_days": best[0], "under_from": str(best[1].date()), "under_to": str(best[2].date()), "under_open": best[3]}
+
+
+def _long(days: int) -> str:
+    return f"{days} 天" if days < 60 else f"{days / 30.4:.0f} 個月"
+
+
 def _note(r: dict) -> str | None:
     if r["jump"]:
         return f"{r['jump']} 的價格一天變動超過 25%，可能是分割或資料沒調整好，這一檔的數字先不要相信"
@@ -101,7 +122,7 @@ def _read(symbols: list[str], rng: str) -> dict:
         jump = a.pct_change().abs()
         mdd, top, low = _mdd(a)
         r = {"symbol": s, "name": twmarket.zh_name(s) if twmarket.is_tw(s) else None, "total": float(a.iloc[-1] / a.iloc[0] - 1) * 100,
-             "price": float(raw[s].iloc[-1] / raw[s].iloc[0] - 1) * 100, "mdd": mdd, "mdd_from": top, "mdd_to": low,
+             "price": float(raw[s].iloc[-1] / raw[s].iloc[0] - 1) * 100, "mdd": mdd, "mdd_from": top, "mdd_to": low, **pain(a),
              "now_dd": float(a.iloc[-1] / a.max() - 1) * 100, "peak": float(a.max() / a.iloc[0] - 1) * 100,
              "listed": str(listed[s]) if listed[s] else None, "last": float(px[s]["Close"].iloc[-1]),
              "jump": str(jump.idxmax().date()) if jump.max() > JUMP else None, **_yield(s, px[s], today, listed[s])}
@@ -123,6 +144,11 @@ def _read(symbols: list[str], rng: str) -> dict:
         if top["yield"] > 0:
             points.append(f"殖利率最高的是 {_nm(top)}（{top['yield']:.1f}%），但總報酬排第 {rank}（共 {len(good)} 檔）。" if rank > 1 else
                           f"{_nm(top)} 這次殖利率（{top['yield']:.1f}%）和總報酬都最高，但兩者通常不是同一回事。")
+    if len(good) > 1:
+        calm, hard = min(good, key=lambda r: r["ulcer"]), max(good, key=lambda r: r["ulcer"])
+        if hard["ulcer"] > calm["ulcer"] * 1.1:
+            points.append(f"過程最不難熬的是 {_nm(calm)}（胃痛指數 {calm['ulcer']:.1f}），最難熬的是 {_nm(hard)}（{hard['ulcer']:.1f}），"
+                          f"它最久有 {_long(hard['under_days'])}沒回到前一個高點{'，而且現在還沒回去' if hard['under_open'] else ''}。")
     cur = sorted({_cur(s) for s in px})
     return five._clean({"symbol": ",".join(symbols), "q": {"s": ",".join(symbols), "n": rng}, "range": rng, "range_name": RANGES[rng],  # noqa: SLF001
                         "from": str(adj.index[0].date()), "as_of": str(adj.index[-1].date()), "days": len(adj), "rows": rows, "points": points, "missing": missing,
@@ -142,17 +168,17 @@ def _nm(r: dict) -> str:
 # ------------------------------------------------------------------ 本機 AI 白話註解
 AI_SYSTEM = (
     "你在教完全沒有投資經驗的新手看懂「ETF 比較」：總報酬是假設配息全部再買回去的結果，只看股價是不算配息的漲跌，殖利率是近 12 個月配息除以現在股價，"
-    "最大跌幅是中途從高點跌到低點最多跌多少。請用繁體中文（台灣用語）、像跟朋友聊天一樣解釋，可以用生活化的比喻；專有名詞要馬上解釋。\n"
+    "最大跌幅是中途從高點跌到低點最多跌多少，胃痛指數把跌多深和跌多久一起算（越低越好抱，和賺多少無關）。請用繁體中文（台灣用語）、像跟朋友聊天一樣解釋，可以用生活化的比喻；專有名詞要馬上解釋。\n"
     "規則：\n1. 只能用提供的數字，照抄，不要自己算新的數字。\n2. 不可以叫人買或賣，不可以說哪一檔比較好、比較適合誰，不可以預測。\n"
     "3. 不要編造漲跌的原因，資料裡沒有。\n4. 殖利率高不等於賺得多，要講清楚。\n5. 標明資料可能有問題的那檔不要拿來說。\n"
-    '只輸出 JSON：{"summary":"2～3 句，這幾檔整體怎麼樣","yield":"1～2 句，殖利率和總報酬為什麼不一樣，用這裡的例子","drop":"1～2 句，中途跌多深代表什麼感覺","remind":"1 句，新手最容易誤會什麼"}')
+    '只輸出 JSON：{"summary":"2～3 句，這幾檔整體怎麼樣","yield":"1～2 句，殖利率和總報酬為什麼不一樣，用這裡的例子","drop":"1～2 句，用胃痛指數和沒回到前高的時間，說抱著的感覺","remind":"1 句，新手最容易誤會什麼"}')
 
 
 def facts(r: dict) -> str:
     L = [f"比較期間 {r['from']} 到 {r['as_of']}（{r['range_name']}，大家從同一天開始算）"]
     for x in r["rows"]:
         L.append(f"{_nm(x)}：總報酬 {x['total']:+.1f}%、只看股價 {x['price']:+.1f}%、殖利率 " + ("查不到" if x["yield"] is None else f"{x['yield']:.1f}%（{x['freq']}）")
-                 + f"、中途最大跌幅 {abs(x['mdd']):.1f}%、現在離這段高點 {abs(x['now_dd']):.1f}%" + (f"。注意：{x['note']}" if x["note"] else ""))
+                 + f"、中途最大跌幅 {abs(x['mdd']):.1f}%、現在離這段高點 {abs(x['now_dd']):.1f}%、胃痛指數 {x['ulcer']:.1f}、最久 {_long(x['under_days'])}沒回到前高" + (f"。注意：{x['note']}" if x["note"] else ""))
     return "\n".join([*L, *r["points"]])
 
 

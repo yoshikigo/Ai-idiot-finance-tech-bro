@@ -202,6 +202,7 @@
 `ETF比較`、`ETF比較 0050 0056 VOO`：2～12 檔（ETF 或股票）從同一天開始比，可選今年以來、1／3／5 年。
 - 總報酬（配息再投入）、只看股價、殖利率、最大跌幅、現在離高點多遠；圖可切換「累積報酬」和「從高點跌多少」。
 - 有剛上市的就全部從它上市那天算起，並寫明是哪一檔。殖利率高但股價下跌、上市不滿一年、查不到配息、價格疑似沒調整分割，都會標出來。
+- **胃痛指數**（Ulcer Index）：把跌多深和跌多久一起算，越低越好抱；另外列出最久多長時間沒回到前一個高點。只適合在同一張表裡互相比。
 
 ### 加密市場溫度
 
@@ -285,6 +286,15 @@
 - 金鑰在 `~/.config/fin-terminal/claude.env`（權限 600），只有 `fin-terminal` 容器讀得到。可加 `FT_CLAUDE_MODEL`、`FT_CLAUDE_DAILY`（每天最多自動審幾篇，預設 8）。
 - 想在自架 Langfuse 看每次呼叫的 token 和費用：`./scripts/claude-review-setup.sh --langfuse`。tag 是 `fin-terminal`，另外有 `review`／`distill`／`judge`。只送 token、費用和 Claude 的回答，不送報告本文。換模型時記得一起改 `FT_CLAUDE_PRICE_IN`／`FT_CLAUDE_PRICE_OUT`。
 - 「讓學生重做、和原本比」的想法來自 [sybil-solutions/skill-distill](https://github.com/sybil-solutions/skill-distill)（MIT），程式自己寫。
+
+### 名詞小字典與測驗
+
+![名詞小字典](docs/screenshots/42-terms.png)
+
+`名詞 殖利率`：84 個投資名詞，每個都有白話解釋、生活例子、新手常誤會什麼，還能跳到終端裡用得到的頁面，或請本機 AI 換個說法。
+- 各張卡片上的名詞會加虛線，點一下就看解釋（可以在小字典頁關掉）。
+- `測驗`：一次 5 題，答錯的下次會再考。紀錄只存在瀏覽器裡。
+- 解釋與題目寫在 `terminal/static/terms.json`，可以自己加。
 
 ### 市場天氣
 
