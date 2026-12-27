@@ -159,6 +159,11 @@ async def main(only):
         if want("38-chips"):
             await cmd(pg, "籌碼溫度 台股", 5000)
             await shot(pg, "38-chips")
+        if want("50-timing"):
+            await cmd(pg, "時機 0050", 3000)
+            await pg.wait_for_selector(".wh-map", timeout=90000)
+            await pg.wait_for_timeout(1500)
+            await shot(pg, "50-timing")
         if want("48-home"):
             await cmd(pg, "今天", 8000)
             await shot(pg, "48-home")
