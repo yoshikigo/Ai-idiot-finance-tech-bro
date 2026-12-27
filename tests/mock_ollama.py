@@ -92,6 +92,8 @@ def answer(messages, json_mode=False):
     if "看懂「財報與除息行事曆」" in full:
         return json.dumps({"summary": "（模擬）像看學校行事曆，先知道哪天考試、哪天發獎金。", "ex": "（模擬）配息像把口袋裡的錢換到另一個口袋。", "earn": "（模擬）財報日像發成績單，考得好也可能有人失望。", "macro": "（模擬）有些日子全班都會受影響。",
                            "remind": "（模擬）除息不是多賺錢。"}, ensure_ascii=False)
+    if "看懂「動能輪動測試」" in full:
+        return json.dumps({"summary": "（模擬）像每個月都改幫跑第一的選手加油，有時候剛好換到快沒力的。", "luck": "（模擬）閉著眼睛挑，也常常有差不多的成績。", "peek": "（模擬）像看完比賽才說自己早就知道誰會贏。", "remind": "（模擬）回測很漂亮，不代表當年真的做得到。"}, ensure_ascii=False)
     if "看懂「選擇權牆」" in full:
         return json.dumps({"summary": "（模擬）像看大家約在哪幾個路口見面，人多的路口走起來比較慢。", "call": "（模擬）上面這個價位約了最多人。", "put": "（模擬）下面這個價位也約了很多人。", "ratio": "（模擬）有人是押注，有人只是買保險。", "expiry": "（模擬）約定的日子一過，人就散了。",
                            "record": "（模擬）紀錄還太短，先不要下結論。", "remind": "（模擬）塞車的路口還是開得過去。"}, ensure_ascii=False)

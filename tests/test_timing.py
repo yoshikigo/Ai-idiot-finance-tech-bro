@@ -22,12 +22,13 @@ def _df(seed=1, n=1500, mu=.0003, sd=.012, c=None):
     g = np.random.default_rng(seed)
     c = 50 * np.exp(np.cumsum(g.normal(mu, sd, n))) if c is None else np.asarray(c, float)
     o = c * (1 + g.normal(0, .003, len(c)))
-    return pd.DataFrame({"Open": o, "High": np.maximum(o, c) * 1.004, "Low": np.minimum(o, c) * .996, "Close": c, "Volume": 1.0}, index=pd.bdate_range("2015-01-01", periods=len(c)))
+    return pd.DataFrame({"Open": o, "High": np.maximum(o, c) * 1.004, "Low": np.minimum(o, c) * .996, "Close": c, "Volume": g.lognormal(0, .5, len(c))}, index=pd.bdate_range("2015-01-01", periods=len(c)))
 
 
 @pytest.mark.parametrize("rule", list(T.RULES))
 def test_grid_matches_slow_loop(rule):
     df, R = _df(), T.RULES[rule]
+    df["VR"] = (df["Volume"] / df["Volume"].rolling(20).mean().shift(1)).fillna(0)
     cb, cs, end = .001, .003, 1200
     g, r = T.grid(rule, df, end, cb, cs), T.fwd(df)
     ok = np.argwhere(np.isfinite(g))
@@ -85,13 +86,13 @@ def test_random_prices_rarely_pass_but_real_trends_do(monkeypatch):
     n = 0
     for s in range(12):
         monkeypatch.setattr(market, "history", lambda *a, s=s, **k: _df(seed=100 + s, n=1200))
-        n += T._read("AAPL", "ma", 99)["ok"]
+        n += T._read("AAPL", "ma", 149)["ok"]
     assert n <= 1
     g = np.random.default_rng(2)
     mu = np.repeat(np.where(np.arange(30) % 2, -.004, .005), 100)       # 真的有一段一段的趨勢
     monkeypatch.setattr(market, "history", lambda *a, **k: _df(c=50 * np.exp(np.cumsum(mu + g.normal(0, .008, 3000)))))
-    r = T._read("AAPL", "ma", 99)
-    assert r["ok"] and r["p"] <= .01 and r["new"]["me"]["cagr"] > r["new"]["hold"]["cagr"]
+    r = T._read("AAPL", "ma", 149)
+    assert r["ok"] and r["p"] <= T.LUCK and r["new"]["me"]["cagr"] > r["new"]["hold"]["cagr"]
 
 
 def test_costs_and_errors(monkeypatch):
@@ -101,3 +102,30 @@ def test_costs_and_errors(monkeypatch):
         T.read("AAPL", "ma")
     with pytest.raises(ValueError):
         T.read("AAPL", "x")
+
+
+def test_macd_matches_textbook_and_volume_rule():
+    df = _df()
+    c = df["Close"]
+    dif = c.ewm(span=12, adjust=False).mean() - c.ewm(span=26, adjust=False).mean()
+    want = (dif > dif.ewm(span=9, adjust=False).mean()).to_numpy()
+    R = T.RULES["macd"]
+    ((_, _, m),) = list(T.positions("macd", df, (list(R["A"]).index(12), list(R["B"]).index(26))))
+    assert (m[60:, 0] == want[60:]).all() and not m[:60].any()
+    df["VR"] = 1.0
+    B = list(T.RULES["vol"]["B"])
+    ((_, _, lo),), ((_, _, hi),) = (list(T.positions("vol", df, (3, B.index(q)))) for q in (1.0, 1.5))
+    assert lo.any() and not hi.any()
+
+
+def test_shuffle_moves_volume_with_its_day():
+    df = _df()
+    df["VR"] = (df["Close"] / df["Close"].shift(1)).fillna(1)
+    s = T.shuffled(df, np.random.default_rng(0))
+    assert np.allclose(s["VR"][1:], (s["Close"] / s["Close"].shift(1))[1:])
+
+
+def test_volume_rule_needs_volume(monkeypatch):
+    monkeypatch.setattr(market, "history", lambda *a, **k: _df().assign(Volume=0))
+    with pytest.raises(ValueError, match="成交量"):
+        T._read("TWD=X", "vol", 9)

@@ -168,6 +168,11 @@ async def main(only):
             await pg.wait_for_selector(".wh-map", timeout=90000)
             await pg.wait_for_timeout(1500)
             await shot(pg, "50-timing")
+        if want("52-momo"):
+            await cmd(pg, "動能輪動", 3000)
+            await pg.wait_for_selector(".mo-l", timeout=60000)
+            await pg.wait_for_timeout(1500)
+            await shot(pg, "52-momo")
         if want("48-home"):
             await cmd(pg, "今天", 8000)
             await shot(pg, "48-home")

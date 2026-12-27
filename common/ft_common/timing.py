@@ -16,7 +16,6 @@ import pandas as pd
 from . import etfcmp, five, market, twmarket
 
 YEARS, MIN_DAYS, SEAL, SHUF = 20, 1000, .2, 199
-LUCK = .01                              # 有 5 種規則可以輪流試，所以門檻是 5% ÷ 5
 TRADES = 5                              # 前 80% 裡至少要完整買賣這麼多次，才算一組有效的數字
 _run = threading.Lock()
 _ma = np.arange
@@ -28,7 +27,11 @@ RULES = {
     "kd": {"name": "KD", "a": "買：K 值低於", "b": "賣：K 值高於", "A": _ma(5, 51), "B": _ma(50, 96), "say": lambda a, b: f"K 值低於 {a} 就買，高於 {b} 就賣", "what": "K 值看收盤價在最近 9 天裡偏高還是偏低。這是「跌深了買、漲多了賣」的做法。"},
     "rsi": {"name": "RSI", "a": "買：RSI 低於", "b": "賣：RSI 高於", "A": _ma(15, 51), "B": _ma(50, 91), "say": lambda a, b: f"14 日 RSI 低於 {a} 就買，高於 {b} 就賣", "what": "RSI 比較最近漲的力道和跌的力道。這是「跌深了買、漲多了賣」的做法。"},
     "boll": {"name": "布林通道", "a": "天數", "b": "寬度（幾倍震盪）", "A": _ma(10, 61), "B": np.round(np.arange(1, 3.01, .1), 1), "say": lambda a, b: f"跌破 {a} 天、{b:g} 倍的下緣就買，漲過上緣就賣", "what": "用平均價加減平常的震盪畫出上下兩條線，跌出下緣算便宜、漲出上緣算貴。"},
+    "macd": {"name": "MACD", "a": "快線天數", "b": "慢線天數", "A": _ma(3, 31), "B": _ma(10, 101, 2), "say": lambda a, b: f"MACD（{a}, {b}, 9）的快線在訊號線上面就抱著，掉到下面就賣", "what": "MACD 看兩條平均價的距離是在拉開還是縮小。拉開就抱著，開始縮小就離開。"},
+    "vol": {"name": "爆量突破", "a": "買：創幾天新高", "b": "買：成交量是平常幾倍", "A": _ma(5, 251, 5), "B": np.round(np.arange(.8, 3.01, .1), 1), "say": lambda a, b: f"收盤創 {a} 天新高、而且成交量是前 20 天平均的 {b:g} 倍以上才買，創 20 天新低就賣",
+            "what": "漲過前面的最高點，而且當天特別多人買賣，才跟上。想看「有量的突破比較可靠」是不是真的。"},
 }
+LUCK = .05 / len(RULES)                 # 有幾種規則可以輪流試，門檻就除以幾
 
 
 def costs(sym: str) -> tuple[float, float, str]:
@@ -71,6 +74,24 @@ def positions(rule: str, df: pd.DataFrame, only: tuple[int, int] | None = None):
         for i in rows:
             up = c > s.rolling(int(A[i])).max().shift(1).to_numpy()
             yield i, cols, _hold(np.where(up[:, None], 1, np.where(lows, -1, 0)).astype(np.int8))
+    elif rule == "macd":                                               # EMA 可以相減：柱狀體＝快線那份 − 慢線那份，所以每個天數只要算一次
+        spans = sorted({*A[list(rows)].tolist(), *B[cols].tolist()})
+        e = pd.DataFrame({w: df["Close"].ewm(span=w, adjust=False).mean() for w in spans})
+        z = (e - e.ewm(span=9, adjust=False).mean()).to_numpy()
+        at = {w: k for k, w in enumerate(spans)}
+        slow = z[:, [at[w] for w in B[cols].tolist()]]
+        for i in rows:
+            ok = B[cols] > A[i]
+            if ok.any():
+                m = z[:, at[int(A[i])]][:, None] > slow[:, ok]
+                m[:60] = False                                         # 前面還不穩定
+                yield i, cols[ok], m
+    elif rule == "vol":
+        s, x = df["Close"], df["VR"].to_numpy(float)[:, None] >= B[cols] - 1e-9
+        low = (c < s.rolling(20).min().shift(1).to_numpy())[:, None]
+        for i in rows:
+            up = (c > s.rolling(int(A[i])).max().shift(1).to_numpy())[:, None]
+            yield i, cols, _hold(np.where(up & x, 1, np.where(low, -1, 0)).astype(np.int8))
     elif rule == "boll":
         s = df["Close"]
         for i in rows:
@@ -136,11 +157,16 @@ def shuffled(df: pd.DataFrame, rng) -> pd.DataFrame:
     c = df["Close"].to_numpy(float)
     prev = np.r_[c[0], c[:-1]]
     x = np.column_stack([df[k].to_numpy(float) / prev for k in ("Open", "High", "Low", "Close")])
-    x[1:] = x[1:][rng.permutation(len(x) - 1)]
+    ix = rng.permutation(len(x) - 1)
+    x[1:] = x[1:][ix]
     nc = c[0] * np.cumprod(np.r_[1.0, x[1:, 3]])
     y = x * np.r_[c[0], nc[:-1]][:, None]
     y[0] = x[0] * c[0]
-    return pd.DataFrame(y, columns=["Open", "High", "Low", "Close"], index=df.index)
+    out = pd.DataFrame(y, columns=["Open", "High", "Low", "Close"], index=df.index)
+    if "VR" in df:                                                     # 那天的量是平常幾倍，跟著那天的漲跌一起搬
+        v = df["VR"].to_numpy(float)
+        out["VR"] = np.r_[v[0], v[1:][ix]]
+    return out
 
 
 def _path(pos: np.ndarray, r: np.ndarray, cb: float, cs: float) -> np.ndarray:
@@ -170,8 +196,14 @@ def _read(sym: str, rule: str, shuf: int = SHUF) -> dict:
     df = market.history(sym, "max", "1d")
     if df is None or not len(df):
         raise ValueError("抓不到這檔的歷史價格")
+    vol = df["Volume"].astype(float).fillna(0) if "Volume" in df else pd.Series(0.0, index=df.index)
     df = df[["Open", "High", "Low", "Close"]].astype(float).dropna()
     df = df[(df > 0).all(axis=1)]
+    if rule == "vol":
+        v = vol.reindex(df.index)
+        if (v > 0).mean() < .9:
+            raise ValueError("這檔沒有完整的成交量資料，不能測「爆量突破」")
+        df["VR"] = (v / v.rolling(20).mean().shift(1)).replace([np.inf, -np.inf], 0).fillna(0)
     df.index = pd.DatetimeIndex(df.index).tz_localize(None).normalize()
     df = df[~df.index.duplicated(keep="last")]
     df = df[df.index >= df.index[-1] - pd.DateOffset(years=YEARS)]
@@ -211,7 +243,7 @@ def _read(sym: str, rule: str, shuf: int = SHUF) -> dict:
     say = lambda i: R["say"](R["A"][i[0]].item(), R["B"][i[1]].item())  # noqa: E731
     o, w = part["old"], part["new"]
     f = lambda v: f"{v:+.1f}%"  # noqa: E731
-    gates = [{"name": "不像是碰巧", "ok": p <= LUCK, "text": f"把漲跌順序打亂 {shuf} 次，亂數裡的第一名有 {p * 100:.1f}% 的機會跟這裡的第一名一樣好（因為有 5 種規則可以輪流試，要 1% 以下才算過）"},
+    gates = [{"name": "不像是碰巧", "ok": p <= LUCK, "text": f"把漲跌順序打亂 {shuf} 次，亂數裡的第一名有 {p * 100:.1f}% 的機會跟這裡的第一名一樣好（因為有 {len(RULES)} 種規則可以輪流試，要 {LUCK * 100:.1f}% 以下才算過）"},
              {"name": "附近的數字也有用", "ok": near >= .8 * len(around), "text": f"旁邊 {len(around)} 組數字裡，有 {near} 組的「賺的對比震盪」比一直抱著好（八成以上才算過）。全部 {int(ok.sum()):,} 組裡是 {beat:.0f}%"},
              {"name": "以前賺得比一直抱著多", "ok": o["me"]["cagr"] > o["hold"]["cagr"], "text": f"平均每年 {f(o['me']['cagr'])}，一直抱著 {f(o['hold']['cagr'])}"},
              {"name": "沒看過的那段也賺比較多", "ok": w["me"]["cagr"] > w["hold"]["cagr"], "text": f"平均每年 {f(w['me']['cagr'])}，一直抱著 {f(w['hold']['cagr'])}"}]

@@ -1640,3 +1640,11 @@ body.clean .side-back, body.clean .side-mode { flex: none; min-height: 34px; pad
   body.clean.side-full .side-body { padding: 0 max(16px, calc((100% - 1040px) / 2)); }
   body.clean.side-full .side-body .md { font-size: 15px; line-height: 1.7; }
 }
+
+/* 動能輪動 */
+.mo-find input { flex: 1; min-width: 0; max-width: 520px; } .mo-opt { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 8px 16px; } .mo-sel { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.mo-sel select { min-height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--fill, #1c2127); color: var(--text); font: inherit; }
+.mo-r { display: grid; grid-template-columns: minmax(0, 1fr) auto 92px; gap: 12px; padding: 6px 0; border-top: 1px solid var(--row-line, var(--line)); align-items: baseline; } .mo-r small { color: var(--muted); text-align: right; }
+.mo-l { display: grid; grid-template-columns: 64px 1fr 64px; gap: 10px; align-items: center; padding: 3px 0; } .mo-l i { height: 10px; } .mo-l em { display: block; height: 100%; border-radius: 3px; } .mo-l b { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; } .mo-l.on span, .mo-l.on b { font-weight: 700; }
+.linkish { background: none; border: 0; padding: 4px 0; color: var(--accent, var(--cyan)); font: inherit; font-weight: 600; cursor: pointer; }
+@media (max-width: 820px) { .mo-sel select, .linkish { min-height: 40px; } }
