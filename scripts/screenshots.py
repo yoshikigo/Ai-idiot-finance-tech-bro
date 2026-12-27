@@ -122,6 +122,14 @@ async def main(only):
         if want("28-rotation"):
             await cmd(pg, "輪動 美股", 5000)
             await shot(pg, "28-rotation")
+        if want("45-vprofile"):
+            await cmd(pg, "分價量 2330", 5000)
+            await shot(pg, "45-vprofile")
+            await pg.evaluate("S.panes[0].vp = false")
+        if want("46-overlay"):
+            await cmd(pg, "疊圖 2330 0050 含息大盤 NVDA", 6000)
+            await shot(pg, "46-overlay")
+            await pg.evaluate("S.panes[0].cmp = ''")
         if want("33-etfcmp"):
             await cmd(pg, "ETF比較 0050 0056 00878 VOO", 5000)
             await shot(pg, "33-etfcmp")

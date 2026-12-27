@@ -180,6 +180,28 @@ function kcRegister() {
     },
   });
 
+  // 分價量：靠右的橫條，越長成交越多；最大量那一格加一條橫虛線
+  k.registerOverlay({
+    name: "ftVol", totalStep: 2, lock: true, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
+    createPointFigures: ({ overlay, yAxis, bounding }) => {
+      const e = overlay.extendData; if (!e || !yAxis || !bounding) return [];
+      const top = Math.max(...e.bins.map((b) => b.share)), W = bounding.width * 0.24, out = [];
+      for (const b of e.bins) {
+        const y1 = yAxis.convertToPixel(b.hi), y2 = yAxis.convertToPixel(b.lo), w = W * b.share / top;
+        if (w < 0.5) continue;
+        out.push({ type: "rect", attrs: { x: bounding.width - w, y: y1 + 0.5, width: w, height: Math.max(1, y2 - y1 - 1) }, styles: { style: "fill", color: e.color + (b.share === top ? "b0" : b.area ? "55" : "26") }, ignoreEvent: true });
+      }
+      const y = yAxis.convertToPixel(e.poc);
+      out.push({ type: "line", attrs: { coordinates: [{ x: 0, y }, { x: bounding.width, y }] }, styles: { color: e.color, size: 1, style: "dashed", dashedValue: [5, 4] }, ignoreEvent: true });
+      return out;
+    },
+    createYAxisFigures: ({ overlay, yAxis }) => {
+      const e = overlay.extendData; if (!e || !yAxis) return [];
+      return [{ type: "text", attrs: { x: 0, y: yAxis.convertToPixel(e.poc), text: nf(e.poc, pxd(e.poc)), align: "left", baseline: "middle" },
+        styles: { color: "#fff", backgroundColor: e.color, paddingLeft: 4, paddingRight: 4, paddingTop: 2, paddingBottom: 2, size: 11, borderRadius: 2 } }];
+    },
+  });
+
   // 一條線（比價）
   k.registerOverlay({
     name: "ftPath", totalStep: 2, lock: true, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
@@ -191,7 +213,7 @@ function kcRegister() {
     createYAxisFigures: ({ overlay, yAxis, bounding }) => {
       const e = overlay.extendData; if (!e || !yAxis || !e.pts.length) return [];
       const v = e.pts[e.pts.length - 1][1];
-      return [{ type: "text", attrs: { x: 0, y: yAxis.convertToPixel(v), text: nf(v, pxd(v)), align: "left", baseline: "middle" },
+      return [{ type: "text", attrs: { x: 0, y: yAxis.convertToPixel(v), text: e.label || nf(v, pxd(v)), align: "left", baseline: "middle" },
         styles: { color: "#fff", backgroundColor: e.color, paddingLeft: 4, paddingRight: 4, paddingTop: 2, paddingBottom: 2, size: 11, borderRadius: 2 } }];
     },
   });
@@ -418,11 +440,17 @@ function kcKronos(st, d) {
   const vals = [...p90, ...p10].map((x) => x[1]).concat(bars.flatMap((b) => [b.h, b.l]));
   kcExtend(st, Math.min(...vals), Math.max(...vals), kcBarsAhead(st, bars[bars.length - 1].t));
 }
-function kcPeer(st, pts, color) {
+function kcPeer(st, pts, color, label, gid = "ft") {
   const P = pts.map((r) => [kcTs(r.time), r.close]);
-  st.kc.createOverlay({ name: "ftPath", groupId: "ft", lock: true, points: [{ timestamp: P[0][0], value: P[0][1] }], extendData: { pts: P, color } });
+  st.kc.createOverlay({ name: "ftPath", groupId: gid, lock: true, points: [{ timestamp: P[0][0], value: P[0][1] }], extendData: { pts: P, color, label } });
   const vals = P.map((x) => x[1]);
   kcExtend(st, Math.min(...vals), Math.max(...vals), 0);
+}
+
+function kcVolume(st, d) {
+  st.kc.removeOverlay({ groupId: "vp" });
+  const last = st.data[st.data.length - 1];
+  st.kc.createOverlay({ name: "ftVol", groupId: "vp", lock: true, zLevel: -1, points: [{ timestamp: last.timestamp, value: last.close }], extendData: { bins: d.bins, poc: d.poc, color: isLight() ? "#5b6ee0" : "#7d8cf0" } });
 }
 
 /* markers: {time:"YYYY-MM-DD", position, color, shape, text, evs?} — placed on that bar's high/low */

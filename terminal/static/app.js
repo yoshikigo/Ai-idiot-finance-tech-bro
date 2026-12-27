@@ -68,7 +68,7 @@ const KIT_WORD = { "技術": "tech", "技術面": "tech", "技術分析": "tech"
 const MON_FNS = ["WEI", "TW", "TWETF", "FX", "CMDTY", "CRYPTO", "RATES", "MAG7"];
 const MON_TITLE = { TRACK: "策略追蹤", SECTOR: "產業分布", TWFX: "台幣匯率", MACRO: "美國總經（FRED）", TWMACRO: "台灣總經", LEDGER: "分析紀錄與檢討", EVENTS: "重大事件", FOCUS: "今日焦點", SC: "供應鏈地圖", HOLD: "我的持股", WEI: "全球指數", TW: "台股焦點", TWETF: "熱門 ETF", FX: "外匯", CMDTY: "商品", CRYPTO: "加密貨幣", RATES: "利率／債券", MAG7: "美股科技", W: "自選清單", HELP: "說明", ETFM: "台股 ETF 總覽", FUNDS: "基金搜尋", WORLD: "世界事件（God's Eye View）", LAB: "策略研究", DATA: "資料庫目錄", COMPOUND: "定期定額複利預測", BREADTH: "市場健康度", TREND: "趨勢選股（Minervini）", DIGEST: "每日摘要", ETFCMP: "ETF 比較", ALERTS: "手機提醒", POSSIZE: "部位大小計算機", CHIPS: "籌碼溫度", WEATHER: "市場天氣", TERMS: "名詞小字典" };
 const AI_CMDS = { TA: "tradingagents", HF: "hedgefund", QLIB: "qlib", QL: "qlib", RL: "finrl", FINRL: "finrl", FG: "fingpt", FINGPT: "fingpt", TFM: "timesfm", TIMESFM: "timesfm", KR: "kronos", KRONOS: "kronos", LY: "laya", ASK: "ask", SET: "settings", DCA: "dca" };
-const ZH_CMD = { "巨鯨": "WHALE", "巨鯨監控": "WHALE", "鯨魚": "WHALE", "大戶": "WHALE", "現貨流入": "SPOT", "現貨流向": "SPOT", "淨流入": "SPOT", "現貨流入流出": "SPOT", "名詞": "TERMS", "字典": "TERMS", "名詞小字典": "TERMS", "測驗": "QUIZ", "市場天氣": "WEATHER", "天氣": "WEATHER", "法人輪動": "FLOW", "資金輪動": "FLOW", "法人買賣": "FLOW", "資金流向": "FLOW", "歷史規律": "PATTERN", "規律": "PATTERN", "事件研究": "PATTERN", "月份規律": "PATTERN", "月份": "PATTERN", "五窮六絕": "PATTERN", "籌碼溫度": "CHIPS", "外資期貨": "CHIPS", "部位大小": "POSSIZE", "部位": "POSSIZE", "倉位": "POSSIZE", "買多少": "POSSIZE", "手機提醒": "ALERTS", "提醒": "ALERTS", "經濟溫度": "MACRO", "美國經濟": "MACRO", "台灣經濟": "TWMACRO", "ETF比較": "ETFCMP", "比較": "ETFCMP", "恐懼貪婪": "CRYPTO", "恐懼與貪婪": "CRYPTO", "資金費率": "CRYPTO", "每日摘要": "DIGEST", "摘要": "DIGEST", "新聞摘要": "DIGEST", "市場健康度": "BREADTH", "健康度": "BREADTH", "市場廣度": "BREADTH", "廣度": "BREADTH", "趨勢選股": "TREND", "MINERVINI": "TREND", "趨勢樣板": "TREND", "複利": "COMPOUND", "複利預測": "COMPOUND", "複利試算": "COMPOUND", "定期定額預測": "COMPOUND", "時光機": "TIME", "回放": "TIME", "回到過去": "TIME", "輪動": "ROT", "產業輪動": "ROT", "輪動圖": "ROT", "追蹤": "TRACK", "策略追蹤": "TRACK", "模擬追蹤": "TRACK", "產業": "SECTOR", "產業分布": "SECTOR", "類股": "SECTOR", "美股產業": "SECTOR", "台股產業": "SECTOR", "台灣總經": "TWMACRO", "台經": "TWMACRO", "國內總經": "TWMACRO", "景氣燈號": "TWMACRO", "燈號": "TWMACRO", "景氣": "TWMACRO", "總經": "MACRO", "經濟": "MACRO", "美國總經": "MACRO", "FRED": "MACRO", "紀錄": "LEDGER", "分析紀錄": "LEDGER", "歷史紀錄": "LEDGER", "檢討": "LEDGER", "準確度": "LEDGER", "大事": "EVENTS", "重大事件": "EVENTS", "大事記": "EVENTS", "焦點": "FOCUS", "今日焦點": "FOCUS", "每日焦點": "FOCUS", "盤後": "FOCUS", "供應鏈": "SC", "產業鏈": "SC", "產業地圖": "SC", "供應鏈地圖": "SC",
+const ZH_CMD = { "分價量": "VP", "價量分布": "VP", "成交分布": "VP", "支撐壓力": "VP", "疊圖": "CMP", "走勢疊圖": "CMP", "疊加": "CMP", "走勢比較": "CMP", "巨鯨": "WHALE", "巨鯨監控": "WHALE", "鯨魚": "WHALE", "大戶": "WHALE", "現貨流入": "SPOT", "現貨流向": "SPOT", "淨流入": "SPOT", "現貨流入流出": "SPOT", "名詞": "TERMS", "字典": "TERMS", "名詞小字典": "TERMS", "測驗": "QUIZ", "市場天氣": "WEATHER", "天氣": "WEATHER", "法人輪動": "FLOW", "資金輪動": "FLOW", "法人買賣": "FLOW", "資金流向": "FLOW", "歷史規律": "PATTERN", "規律": "PATTERN", "事件研究": "PATTERN", "月份規律": "PATTERN", "月份": "PATTERN", "五窮六絕": "PATTERN", "籌碼溫度": "CHIPS", "外資期貨": "CHIPS", "部位大小": "POSSIZE", "部位": "POSSIZE", "倉位": "POSSIZE", "買多少": "POSSIZE", "手機提醒": "ALERTS", "提醒": "ALERTS", "經濟溫度": "MACRO", "美國經濟": "MACRO", "台灣經濟": "TWMACRO", "ETF比較": "ETFCMP", "比較": "ETFCMP", "恐懼貪婪": "CRYPTO", "恐懼與貪婪": "CRYPTO", "資金費率": "CRYPTO", "每日摘要": "DIGEST", "摘要": "DIGEST", "新聞摘要": "DIGEST", "市場健康度": "BREADTH", "健康度": "BREADTH", "市場廣度": "BREADTH", "廣度": "BREADTH", "趨勢選股": "TREND", "MINERVINI": "TREND", "趨勢樣板": "TREND", "複利": "COMPOUND", "複利預測": "COMPOUND", "複利試算": "COMPOUND", "定期定額預測": "COMPOUND", "時光機": "TIME", "回放": "TIME", "回到過去": "TIME", "輪動": "ROT", "產業輪動": "ROT", "輪動圖": "ROT", "追蹤": "TRACK", "策略追蹤": "TRACK", "模擬追蹤": "TRACK", "產業": "SECTOR", "產業分布": "SECTOR", "類股": "SECTOR", "美股產業": "SECTOR", "台股產業": "SECTOR", "台灣總經": "TWMACRO", "台經": "TWMACRO", "國內總經": "TWMACRO", "景氣燈號": "TWMACRO", "燈號": "TWMACRO", "景氣": "TWMACRO", "總經": "MACRO", "經濟": "MACRO", "美國總經": "MACRO", "FRED": "MACRO", "紀錄": "LEDGER", "分析紀錄": "LEDGER", "歷史紀錄": "LEDGER", "檢討": "LEDGER", "準確度": "LEDGER", "大事": "EVENTS", "重大事件": "EVENTS", "大事記": "EVENTS", "焦點": "FOCUS", "今日焦點": "FOCUS", "每日焦點": "FOCUS", "盤後": "FOCUS", "供應鏈": "SC", "產業鏈": "SC", "產業地圖": "SC", "供應鏈地圖": "SC",
   "持股": "HOLD", "我的持股": "HOLD", "庫存": "HOLD", "登入": "HOLD", "走勢": "GP", "K線": "GP", "線圖": "GP", "盤中": "GIP", "概況": "DES", "資料": "DES", "新聞": "N", "財報": "FA",
   "自選": "W", "台股": "TW", "全球": "WEI", "世界": "WORLD", "事件": "WORLD", "上帝視角": "WORLD", "地緣": "WORLD", "指數": "WEI", "美股": "MAG7", "外匯": "FX", "匯率": "TWFX", "台幣": "TWFX", "台幣匯率": "TWFX", "換匯": "TWFX", "商品": "CMDTY", "原物料": "CMDTY",
   "利率": "RATES", "加密": "CRYPTO", "說明": "HELP", "幫助": "HELP", "研究": "LAB", "策略": "LAB", "回測": "LAB", "選股": "LAB", "策略研究": "LAB", "資料庫": "DATA", "目錄": "DATA", "基金": "FUND", "熱門ETF": "TWETF", "ETF排行": "ETF",
@@ -270,6 +270,19 @@ async function run(raw) {
   const head = alias(t[0]);
   const tail = t.slice(1);
 
+  if (head === "CMP" || (t.length > 1 && alias(t[t.length - 1]) === "CMP")) {   // 「疊圖 2330 0050 大盤」：第一個是主角
+    const secs = [];
+    for (const x of (head === "CMP" ? tail : t.slice(0, -1)).join(" ").split(/[,，、\s]+/).filter(Boolean)) { const s = await resolveSec(x); if (!s || isFund(s)) { flash(`找不到「${x}」`); return; } if (!secs.includes(s)) secs.push(s); }
+    if (secs.length > CMP_MAX) flash(`最多疊 ${CMP_MAX} 檔，後面的先不放`);
+    const sec = secs[0] || S.panes[target].sec || "2330.TW";
+    return setPane(target, { fn: "GP", sec, cmp: secs.length > 1 ? secs.slice(1, CMP_MAX).join(",") : cmpDef(sec) });
+  }
+  if (head === "VP" || (t.length > 1 && alias(t[t.length - 1]) === "VP")) {
+    const w = (head === "VP" ? tail : t.slice(0, -1)).join(" ");
+    const sec = w ? await resolveSec(w) : S.panes[target].sec || "2330.TW";
+    if (!sec || isFund(sec)) { flash(`找不到「${w}」`); return; }
+    return setPane(target, { fn: "GP", sec, vp: true });
+  }
   if (head === "HELP" || head === "?") return setPane(target, { fn: "HELP" });
   if (head === "W" && !tail.length) return setPane(target, { fn: "W" });
   if (head === "WHALE") return setPane(target, { fn: "CRYPTO", cxV: "whale" });
@@ -1053,6 +1066,74 @@ function drawBeta(card, d) {
   });
 }
 
+/* ---------- 分價量：成交量集中在哪些價位（橫條畫在走勢圖右側，下面是說明） */
+function drawVp(card, d) {
+  const n = (d.ai && d.ai.notes) || {}, r = d.record, sg = (v) => (v > 0 ? "+" : "") + v.toFixed(1) + "%";
+  card.replaceChildren(...[
+    h("div", { class: "five-hd" }, h("h4", {}, "分價量"), h("span", { class: "five-d" }, d.label), h("span", { class: "muted" }, `${d.range_name}，${d.from} 到 ${d.as_of}`), h("span", { class: "grow" }), ...cardAsk("vprofile", d, card, drawVp)),
+    h("p", {}, "圖右邊的橫條，越長代表那個價位成交越多。顏色比較深的是成交密集區，虛線是成交最多的價位。"),
+    aiNote(n.summary),
+    h("div", { class: "five-list" }, ...d.items.map((it) => cardRow(it, n[it.key]))),
+    r ? h("div", { class: "five-bt" }, h("h5", {}, "真的會撐住、會壓住嗎？"), h("p", { class: "five-vd" }, r.text), aiNote(n.record),
+      h("p", { class: "muted" }, `${r.since} 以來，每天只用當時往前一年的分價量，看之後 ${r.horizon} 個交易日（約 1 個月）：`),
+      h("div", { class: "hold-scroll" }, h("table", { class: "five-tb kd-tb" }, h("thead", {}, h("tr", {}, h("th", {}, "當時的位置"), h("th", {}, "上漲比例"), h("th", {}, "漲跌中位數"), h("th", {}, "和平常比"))),
+        h("tbody", {}, ...r.rows.map((x) => h("tr", {}, h("td", {}, h("b", {}, x.name)), h("td", {}, x.up_rate == null ? "—" : Math.round(x.up_rate * 100) + "%"), h("td", {}, x.median == null ? "—" : sg(x.median)), h("td", { class: "muted" }, x.note))),
+          h("tr", {}, h("td", {}, "平常（所有日子）"), h("td", {}, Math.round(r.base.up_rate * 100) + "%"), h("td", {}, sg(r.base.median)), h("td", {}, "")))))) : h("p", { class: "five-ft" }, "歷史不夠長，沒辦法檢查以前有沒有用。"),
+    n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai),
+    h("p", { class: "five-ft" }, "這是估計值：日線沒有每一筆的成交價，所以把每天的成交量平均分給當天最低到最高之間。價格已還原配息，會和券商 App 差一點。換一個期間，結果就會不同。不是買賣建議。")].filter(Boolean));
+}
+
+/* ---------- 走勢疊圖：其他標的從同一天、同一個起點畫在走勢圖上 */
+const CMP_MAX = 5;                                   // 主角＋最多 4 檔
+function cmpDef(sec) {
+  const tw = /\.TWO?$/.test(sec) || /^\^TWO?II/.test(sec), cr = /-(USD|TWD|USDT)(\.BITO)?$/.test(sec);
+  return (tw ? ["0050.TW", "^TWII-TR"] : cr ? ["BTC-USD", "ETH-USD"] : ["SPY", "QQQ"]).filter((x) => x !== sec).join(",");
+}
+const cmpList = (p) => (p.cmp || "").split(",").filter((x) => x && x !== p.sec).slice(0, CMP_MAX - 1);
+const cmpCol = (k) => kcEmaColors()[k % 5];         // 不能用均線那組，會分不出來
+function cmpChips(i, bar, p) {
+  const list = cmpList(p), go = (v) => { S.panes[i].cmp = v.join(","); savePanes(); renderPane(i); };
+  const msg = h("span", { class: "five-err", role: "status" });
+  const inp = h("input", { type: "text", placeholder: "加一檔：0050、大盤、NVDA", "aria-label": "加一檔疊上來比" });
+  const form = h("form", { onsubmit: async (e) => { e.preventDefault(); msg.textContent = "";
+    if (!inp.value.trim()) return;
+    if (list.length >= CMP_MAX - 1) { msg.textContent = "最多疊 4 檔，先拿掉一檔"; return; }
+    const s = await resolveSec(inp.value);
+    if (!s || isFund(s)) { msg.textContent = `找不到「${inp.value}」`; return; }
+    if (s === p.sec || list.includes(s)) { msg.textContent = "已經在圖上了"; return; }
+    go([...list, s]); } }, inp, h("button", { class: "btn ghost", type: "submit" }, "加入"));
+  bar.append(...list.map((s, k) => h("button", { type: "button", class: "ec-chip", "data-s": s, title: "拿掉這一檔", "aria-label": `拿掉 ${s}`, onclick: () => go(list.filter((x) => x !== s)) },
+    h("i", { class: "dca-dot", style: `background:${cmpCol(k)}` }), h("b", {}, ecCode(s)), h("em", {}), h("span", { "aria-hidden": "true" }, " ✕"))), form, msg);
+}
+function cmpPaint(st, bar, d) {
+  const main = d.rows[0].symbol;
+  const byT = new Set(st.data.map((b) => b.timestamp));
+  d.q.s.split(",").slice(1).forEach((s, k) => {
+    const r = d.rows.find((x) => x.symbol === s); if (!r || s === main) return;
+    const pts = d.t.map((t, q) => ({ time: t, close: d.base * (1 + d.ret[s][q] / 100) })).filter((x) => byT.has(kcTs(x.time)));
+    if (pts.length > 1) kcPeer(st, pts, cmpCol(k), pct(r.ret, 1), "cmp");
+    const chip = [...bar.querySelectorAll(".ec-chip")].find((c) => c.dataset.s === s);
+    if (chip) { chip.querySelector("b").textContent = r.name; const em = chip.querySelector("em"); em.textContent = pct(r.ret, 1); em.className = cls(r.ret); }
+  });
+}
+function drawOverlay(card, d) {
+  const n = (d.ai && d.ai.notes) || {}, m = d.rows[0], ord = d.q.s.split(","), pp = (v) => (v > 0 ? "+" : "") + v.toFixed(1);
+  card.replaceChildren(...[
+    h("div", { class: "five-hd" }, h("h4", {}, "從同一天開始比"), h("span", { class: "muted" }, `${d.range_name}，${d.from} 到 ${d.as_of}`), h("span", { class: "grow" }), ...cardAsk("overlay", d, card, drawOverlay)),
+    h("p", {}, `圖上的線都從 ${m.name} 的起點出發。線在上面，代表這段期間漲得比較多；右邊的數字是漲跌幅，不是股價。`),
+    ...d.points.slice(0, d.rows.length > 2 ? 1 : 2).map((x) => h("p", { class: "five-note" }, x)), aiNote(n.summary),
+    ...d.late.map((x) => h("p", { class: "five-vd" }, `${x.name} 到 ${x.from} 才有價格，所以大家都從那天開始比。`)),
+    d.missing.length ? h("p", { class: "five-vd" }, `抓不到價格，沒有放進來：${d.missing.join("、")}`) : null,
+    h("div", { class: "hold-scroll" }, h("table", { class: "five-tb pt-tb" }, h("thead", {}, h("tr", {}, h("th", {}, "標的"), h("th", {}, "漲跌幅"), h("th", { title: "主角減掉它，單位是百分點" }, `${m.name}多漲`), h("th", { title: "主角的線在它上面的時間比例" }, "主角領先時間"), h("th", { title: "這段期間從高點到低點最多跌多少" }, "最大跌幅"), h("th", { title: "近一年每天（跨市場用每週）漲跌的相關係數，1 代表完全一起漲跌" }, "同步程度"))),
+      h("tbody", {}, ...d.rows.map((r) => h("tr", { class: r.main ? "on" : "" }, h("td", {}, r.main ? null : h("i", { class: "dca-dot", style: `background:${cmpCol(ord.indexOf(r.symbol) - 1)}` }), h("b", {}, r.name), r.main ? "（主角，K 線）" : ""),
+        h("td", { class: cls(r.ret) }, pct(r.ret, 1)), h("td", { class: r.main ? "" : cls(r.gap) }, r.main ? "—" : pp(r.gap)), h("td", {}, r.main ? "—" : Math.round(r.ahead) + "%"), h("td", {}, pct(r.mdd, 1)),
+        h("td", {}, r.main ? "—" : r.corr == null ? "資料太少" : `${r.corr.toFixed(2)} ${r.sync}`)))))),
+    aiNote(n.gap), aiNote(n.sync), ...d.hint.map((x) => h("p", { class: "muted" }, x)),
+    d.record ? h("div", { class: "five-bt" }, h("h5", {}, "現在領先，接下來會繼續領先嗎？"), h("p", { class: "five-vd" }, d.record.text), aiNote(n.record)) : null,
+    n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai),
+    h("p", { class: "five-ft" }, "換一個期間，起點就不同，名次也常常會換。股票和 ETF 的價格已還原配息，沒有扣稅和手續費。想比殖利率、中途跌多深，用「ETF比較」。不是買賣建議。")].filter(Boolean));
+}
+
 async function renderGP(i, body, p) {
   body.classList.add("chart");
   const intraday = p.fn === "GIP";
@@ -1083,12 +1164,23 @@ async function renderGP(i, body, p) {
     onclick: () => { S.panes[i].five = !fiveOn(p); renderPane(i); } }, "五指標"),
     h("button", { class: emaOn(p) ? "on ema-btn" : "ema-btn", title: "EMA 現象：排列、方向、乖離、交叉（天數在「指標 ▾」選）", onclick: () => { S.panes[i].ema = !emaOn(p); refreshEma(i); } }, "EMA"),
     h("button", { class: kdOn(p) ? "on" : "", title: "K 值說明：在哪一區、以前各區之後怎樣、等 K 值掉下來再買有沒有比較好", onclick: () => { S.panes[i].kd = !kdOn(p); renderPane(i); } }, "K 值"),
+    h("button", { class: p.vp ? "on" : "", title: "分價量：成交量集中在哪些價位，常被當成支撐、壓力（附歷史檢查）", onclick: () => { S.panes[i].vp = !p.vp; savePanes(); renderPane(i); } }, "分價量"),
+    h("button", { class: p.cmp ? "on" : "", title: "疊圖：把大盤或其他標的疊上來，從同一天開始比漲跌幅", onclick: () => { S.panes[i].cmp = p.cmp ? "" : cmpDef(p.sec); savePanes(); renderPane(i); } }, "疊圖"),
     h("button", { class: p.beta ? "on" : "", title: "Beta 估計：這檔跟著大盤動多少", onclick: () => { S.panes[i].beta = !p.beta; renderPane(i); } }, "Beta"));
   const tools = kcToolbar(i, () => (S.charts.get(i) || {}).kc);
   const box = h("div", { class: "chart-box kc-box" });
   body.append(head, ranges, tools, box);
+  const cmpBar = !intraday && p.cmp ? h("div", { class: "cmp-bar" }) : null;
+  if (cmpBar) { body.insertBefore(cmpBar, tools); cmpChips(i, cmpBar, p); }
+  let vpData = null, cmpData = null;
   if (!intraday) {
-    if (emaOn(p) || kdOn(p) || p.beta || fiveOn(p)) body.classList.add("with-five");
+    if (emaOn(p) || kdOn(p) || p.beta || p.vp || p.cmp || fiveOn(p)) body.classList.add("with-five");
+    if (p.cmp) { const c = h("section", { class: "five plain", "aria-label": "走勢疊圖" }, h("div", { class: "loading" }, "計算漲跌幅"));
+      cmpData = api(`/api/overlay?${new URLSearchParams({ s: [p.sec, ...cmpList(p)].join(","), n: cur[1] })}`); body.append(c);
+      cmpData.then((d) => drawOverlay(c, d)).catch((e) => { c.innerHTML = `<div class="hint">疊圖：${esc(e.message)}</div>`; }); }
+    if (p.vp) { const c = h("section", { class: "five plain", "aria-label": "分價量" }, h("div", { class: "loading" }, "計算分價量"));
+      vpData = api(`/api/vprofile?${new URLSearchParams({ s: p.sec, n: cur[1] })}`); body.append(c);
+      vpData.then((d) => drawVp(c, d)).catch((e) => { c.innerHTML = `<div class="hint">分價量：${esc(e.message)}</div>`; }); }
     body.append(h("div", { class: "ema-slot" }, emaOn(p) ? emaCard(p.sec) : null));
     if (kdOn(p)) body.append(kdCard(p.sec));
     if (p.beta) body.append(betaCard(p.sec));
@@ -1106,6 +1198,9 @@ async function renderGP(i, body, p) {
       <span class="chg ${cls(q && q.pct)}">${q ? (q.chg > 0 ? "+" : "") + nf(q.chg, pxd(last)) + " (" + pct(q.pct) + ")" : ""}</span>
       <span class="meta">區間 <span class="${cls(rchg)}">${pct(rchg)}</span> · 高 ${nf(Math.max(...rows.map((r) => r.high)), pxd(last))} · 低 ${nf(Math.min(...rows.map((r) => r.low)), pxd(last))}${q && q.lots != null ? " · 量 " + nf(q.lots, 0) + " 張" : ""}${q && q.currency ? " · " + q.currency : ""}${q && q.indicative ? " · 試算價" : ""}</span>`;
     kcCreate(i, box, rows, { sec: p.sec, interval: cur[2], intraday });
+    const st0 = (S.charts.get(i) || {}).kc, live = () => st0 && (S.charts.get(i) || {}).kc === st0;
+    if (vpData) vpData.then((d) => { if (live()) kcVolume(st0, d); }).catch(() => {});
+    if (cmpData) cmpData.then((d) => { if (live()) cmpPaint(st0, cmpBar, d); }).catch(() => {});
     if (p.fc && !intraday) overlayForecast(i, p.sec, p.fc, legend);
     if (p.kr && !intraday) { const kl = h("span", { class: "legend kr-legend" }); ranges.append(kl); overlayKronos(i, p.sec, p.kr, kl); }
     if (XPEER[p.sec] && p.peer !== false) { const pl = h("span", { class: "legend peer-legend" }); ranges.append(pl); overlayPeer(i, p.sec, cur, rows, pl); }
@@ -1914,6 +2009,8 @@ function renderHelp(i, body) {
     <tr><td>籌碼溫度（籌碼溫度 美股、籌碼溫度 加密）</td><td>期貨大戶押哪一邊、選擇權 Put/Call 比，附歷史檢查</td></tr>
     <tr><td>部位大小 2330</td><td>最多願意賠多少、跌多少認賠 → 最多買多少</td></tr>
     <tr><td>手機提醒</td><td>從高點跌很多、景氣燈號變色、ETF 溢價過高時，透過 Hermes 傳到 LINE／Signal</td></tr>
+    <tr><td>分價量 2330</td><td>成交量集中在哪些價位，常被當成支撐、壓力；附「真的會撐住嗎」歷史檢查</td></tr>
+    <tr><td>疊圖 2330 0050 大盤</td><td>把最多 4 檔疊在同一張走勢圖，從同一天開始比漲跌幅</td></tr>
     <tr><td>ETF比較 0050 0056 VOO</td><td>2～12 檔從同一天開始比：總報酬、只看股價、殖利率、中途最大跌幅</td></tr>
     <tr><td>市場健康度、趨勢選股（趨勢選股 2330）</td><td>全部上市櫃股票有多少站上均線、創新高；Minervini 八條件選股，可查單一股票、和隨機選股比</td></tr>
     <tr><td>策略研究（LAB）、選股 營收連續成長…</td><td>FinLab 式研究：用中文描述想法讓 AI 建策略，或用內建策略／自己寫條件（例 營收年增率 &gt; 20、new_high(ma(月營收, 3), 12)），回測年化報酬、夏普、最大回撤、每年／每月報酬、今天的選股名單</td></tr>
