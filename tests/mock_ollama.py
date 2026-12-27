@@ -43,6 +43,12 @@ def answer(messages, json_mode=False):
     text = full[-4000:]
     if "寫出這次分析的最後結論" in full:
         return "（模擬）結論：先觀察。" + ("營收年增 12%（出處：月營收資料）。" if "寫作技能，請照做" in full else "營收很好。")
+    if "看懂「策略進化」" in full:
+        return json.dumps({"summary": "（模擬）像學生考試，一次只改一個讀書方法。", "change": "（模擬）這次拿掉一條規則，成績沒有變差。", "remind": "（模擬）被退回很多次是正常的。"}, ensure_ascii=False)
+    if "一次只改一個地方" in full:
+        seq = [{"op": "add_condition", "value": "收盤價 > ma(收盤價, 120)", "why": "（模擬）只買長期往上走的股票。"}, {"op": "rebalance", "value": "W", "why": "（模擬）換得勤一點，比較跟得上變化。"},
+               {"op": "remove_condition", "index": 0, "why": "（模擬）規則越少，越不容易只是背答案。"}, {"op": "top_n", "value": 15, "why": "（模擬）多買幾檔，風險比較分散。"}]
+        return json.dumps(seq[sum(full.count(x) for x in ("：沒過", "：過了")) % len(seq)], ensure_ascii=False)
     if "台股量化研究助理" in full:
         bad = "這個 JSON 有錯" not in full and "測試重試" in full
         return json.dumps({"name": "營收成長＋投信買超（模擬）", "description": "（模擬）",

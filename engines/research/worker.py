@@ -21,7 +21,7 @@ from fastapi import HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from ft_common.engine import Ctx, Engine, serve, table
-from ft_common.research import ai, backtest, breadth, collect, expr, fields as F, flow, presets, store, track, trend, trendlog, validate
+from ft_common.research import ai, backtest, breadth, collect, evolve, expr, fields as F, flow, presets, store, track, trend, trendlog, validate
 
 SCHEMA = [
     {"name": "mode", "label": "策略來源", "type": "select", "default": "preset",
@@ -302,6 +302,51 @@ async def tracks_action(tid: str, req: Request):
         return await run_in_threadpool(track.action, tid, b.get("action") or "refresh") or {"deleted": tid}
     except FileNotFoundError as e:
         raise HTTPException(404, "沒有這個追蹤") from e
+
+
+def _evo(fn, *a):
+    try:
+        return fn(*a)
+    except FileNotFoundError as e:
+        raise HTTPException(404, "沒有這個進化紀錄") from e
+    except (ValueError, KeyError) as e:                             # SpecError、ExprError 都是 ValueError
+        raise HTTPException(400, str(e).strip("'")) from e
+
+
+@app.get("/evolve")
+def evolve_list():
+    return [{k: v for k, v in evolve.view(e).items() if k in ("id", "name", "created", "status", "pending", "busy", "track")} |
+            {"gens": len(e["gens"]), "tries": len(e["tries"]), "final": (e["final"] or {}).get("ok")} for e in evolve.every()]
+
+
+@app.post("/evolve")
+async def evolve_create(req: Request):
+    b = await req.json()
+    return await run_in_threadpool(_evo, evolve.create, b.get("spec") or {}, str(b.get("name") or ""))
+
+
+@app.get("/evolve/{eid}")
+def evolve_get(eid: str):
+    return _evo(lambda: evolve.view(evolve.load(eid)))
+
+
+@app.post("/evolve/{eid}")
+async def evolve_act(eid: str, req: Request):
+    b = await req.json()
+    a, llm = b.get("action"), b.get("llm") or {}
+    if a == "delete":
+        await run_in_threadpool(_evo, evolve.delete, eid)
+        return {"deleted": eid}
+    if a == "explain":
+        return await run_in_threadpool(_evo, evolve.explain, eid, llm)
+    if a in ("approve", "decline"):
+        return await run_in_threadpool(_evo, evolve.decide, eid, a == "approve")
+    if a == "track":
+        return await run_in_threadpool(_evo, evolve.start_track, eid)
+    if a not in ("step", "final"):
+        raise HTTPException(400, "不認得這個動作")
+    await run_in_threadpool(_evo, *((evolve.step, eid, llm, 5 if b.get("n") == 5 else 1) if a == "step" else (evolve.final, eid)))
+    return evolve_get(eid)
 
 
 @app.post("/check")

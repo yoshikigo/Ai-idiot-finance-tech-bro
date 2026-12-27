@@ -396,8 +396,8 @@ async def api_research(path: str, req: Request):
     url = ENGINES.get("research")
     if not url:
         raise HTTPException(404, "沒有設定 research 引擎")
-    if path not in ("catalog", "series", "backtest", "screen", "ai", "check", "collector", "validate", "tracks") \
-            and not re.fullmatch(r"tracks/[\w-]{6,40}", path):
+    if path not in ("catalog", "series", "backtest", "screen", "ai", "check", "collector", "validate", "tracks", "evolve") \
+            and not re.fullmatch(r"tracks/[\w-]{6,40}|evolve/E\d{1,6}", path):
         raise HTTPException(404, "unknown research endpoint")
     try:
         async with httpx.AsyncClient(timeout=900) as c:
@@ -405,7 +405,7 @@ async def api_research(path: str, req: Request):
                 r = await c.get(f"{url}/{path}", params=dict(req.query_params))
             else:
                 body = await req.json()
-                if path == "ai":
+                if path == "ai" or path.startswith("evolve/"):
                     body["llm"] = llm_block(load_settings())
                 r = await c.post(f"{url}/{path}", json=body)
     except httpx.HTTPError as e:

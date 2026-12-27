@@ -1604,3 +1604,14 @@ body.clean .ec-chip { background: var(--fill); border: 0; }
 .hm-lg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--muted); }
 .hm-n { margin: 4px 0; padding: 0; list-style: none; } .hm-n button { display: block; width: 100%; padding: 8px 0; border: 0; border-top: 1px solid var(--row-line, var(--line)); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; min-height: 38px; } .hm-n button:hover { color: var(--link, var(--accent, #0a84ff)); }
 @media (max-width: 820px) { .hm-g { columns: auto; } .hm-b { margin-bottom: 10px; } .hm-r { min-height: 44px; } .hm-go { min-height: 38px; } }
+
+/* 策略進化 */
+.evo-bar { display: flex; gap: 3px; margin: 10px 0; border-radius: 12px; overflow: hidden; font-size: 13px; font-weight: 600; } .evo-bar > div { padding: 8px 10px; background: var(--fill, #1c2127); min-width: 0; } .evo-bar small { display: block; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.evo-bar .seal { background: repeating-linear-gradient(45deg, var(--fill, #1c2127) 0 6px, transparent 6px 12px); }
+.evo-r { margin: 4px 0 10px; padding-left: 20px; overflow-wrap: anywhere; }
+.evo-p { margin: 12px 0; padding: 12px 14px; border-radius: 14px; background: var(--fill, #1c2127); } .evo-p h5 { margin: 0 0 4px; font-size: 15px; }
+.evo-g p { display: flex; gap: 10px; margin: 6px 0; } .evo-g p > b { flex: none; width: 36px; } .evo-g small { display: block; color: var(--muted); font-size: 13px; }
+:is(.evo-g, .evo-t) b.ok { color: var(--ok); } :is(.evo-g, .evo-t) b.bad { color: var(--muted); }
+.evo-t { padding: 8px 0; border-top: 1px solid var(--row-line, var(--line)); } .evo-t summary { display: flex; justify-content: space-between; gap: 12px; cursor: pointer; min-height: 28px; } .evo-t summary span { min-width: 0; overflow-wrap: anywhere; } .evo-t summary b { white-space: nowrap; }
+.evo-c { white-space: normal !important; overflow-wrap: anywhere; min-width: 180px; }
+@media (max-width: 820px) { .evo-bar { font-size: 12px; } .evo-bar > div { padding: 8px 6px; } .evo-t summary { min-height: 40px; align-items: center; } }
