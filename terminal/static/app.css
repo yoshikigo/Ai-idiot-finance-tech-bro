@@ -1559,3 +1559,15 @@ body.clean .ec-chip { background: var(--fill); border: 0; }
 /* 可信度檢查：白話總結 */
 .vp-list { list-style: none; margin: 8px 0; padding: 0; } .vp-list li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); } .vp-list li:last-child { border: 0; }
 .vp-list b { display: block; font-weight: 600; font-size: 15px; } .vp-i { flex: none; min-width: 44px; text-align: center; font-size: 13px; padding: 2px 0; border-radius: 7px; border: 1px solid var(--line-2); } .vp-i.ok { border-color: #30a14e; } .vp-i.bad { border-color: #d9822b; }
+
+/* 加密貨幣：巨鯨監控、現貨流入流出、各幣恐懼貪婪 */
+.cx h5, .five.rot .five-bt h5 { margin: 20px 0 6px; font-size: 15px; font-weight: 600; }
+.cx-ls { display: flex; height: 30px; margin: 10px 0 14px; border-radius: 9px; overflow: hidden; gap: 2px; }
+.cx-ls i { display: flex; align-items: center; justify-content: center; min-width: 64px; font-style: normal; font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; }
+.cx-ls .up { background: rgba(var(--up-rgb), .32); } .cx-ls .down { background: rgba(var(--down-rgb), .32); }
+.cx-tb { max-width: 900px; } .cx-tb td { font-variant-numeric: tabular-nums; }
+.cx-c { min-height: 32px; padding: 0 6px; margin: 0 -6px; border: 0; background: none; color: var(--accent, #0a84ff); font: inherit; font-weight: 600; cursor: pointer; }
+.cx-f { position: relative; width: 120px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #5e5ce655, #8e8e9355 50%, #ff9f0a55); }
+.cx-f i { position: absolute; top: -4px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; }
+@media (max-width: 820px) { .cx .five-row summary { grid-template-columns: 1fr auto 14px; } .cx-f { width: 72px; } .cx-c { min-height: 40px; } }
+@media (min-width: 821px) { .cx.five.plain .five-row summary { grid-template-columns: 120px 1fr auto 14px; } }

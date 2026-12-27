@@ -1,4 +1,4 @@
-"""加密市場溫度：恐懼與貪婪指數（Alternative.me）、BTC／ETH 永續合約的資金費率和未平倉金額（OKX）。都是公開資料、不用金鑰。
+"""加密市場溫度：恐懼與貪婪指數（Alternative.me、CoinMarketCap，加上自己算的各幣分數）、BTC／ETH 永續合約的資金費率和未平倉金額（OKX）。都是公開資料、不用金鑰。
 
 每個來源分開抓，一個抓不到不影響其他的。
 """
@@ -6,12 +6,17 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import json
+import os
+import time
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from . import five, market
+from . import five, market, spotflow
 
+CMC = "https://pro-api.coinmarketcap.com/public-api/v3/fear-and-greed/latest"   # 官方的免金鑰版，次數限制很緊
 FNG_URL = "https://api.alternative.me/fng/"
 OKX = "https://www.okx.com/api/v5"
 COINS = ("BTC", "ETH")
@@ -121,6 +126,43 @@ def _fng() -> dict:
             "old": (dt.datetime.now(dt.timezone.utc).date() - dt.date.fromisoformat(d)).days > 2}
 
 
+def _cmc_file() -> Path:
+    return Path(os.environ.get("FT_DATA", "/data")) / "cmc_fng.json"
+
+
+_cmc_try = [0.0]
+
+
+def _cmc(now: float | None = None) -> dict:
+    """CoinMarketCap 的恐懼與貪婪指數。免金鑰版很快就會到上限，所以 6 小時最多問一次、失敗隔 1 小時再試；歷史從裝好那天開始自己記。"""
+    if market.FAKE:
+        return {"value": 38, "zone": "恐懼", "date": dt.date.today().isoformat(), "ago": {"昨天": 41, "上週": 47}, "old": False}
+    now = now or time.time()
+    try:
+        d = json.loads(_cmc_file().read_text())
+    except (OSError, ValueError):
+        d = {"at": 0, "days": {}}
+    if now - d["at"] > 6 * 3600 and now - _cmc_try[0] > 3600:
+        _cmc_try[0] = now
+        try:
+            x = _get(CMC, {})["data"]
+            z = {k.lower(): v for k, v in ZONES.items()}[str(x["value_classification"]).lower()]
+            d["days"][str(x["update_time"])[:10]] = [int(x["value"]), z]
+            d["at"] = now
+            _cmc_file().parent.mkdir(parents=True, exist_ok=True)
+            _cmc_file().write_text(json.dumps(d, ensure_ascii=False))
+        except Exception as e:  # noqa: BLE001 — 有舊的就用舊的
+            if not d["days"]:
+                raise ValueError("CoinMarketCap 免金鑰的次數用完了，晚點會自動再試") from e
+    if not d["days"]:
+        raise ValueError("CoinMarketCap 免金鑰的次數用完了，晚點會自動再試")
+    k = max(d["days"])
+    v, z = d["days"][k]
+    t = dt.date.fromisoformat(k)
+    ago = {n: d["days"][q][0] for n, g in (("昨天", 1), ("上週", 7), ("上個月", 30)) if (q := (t - dt.timedelta(days=g)).isoformat()) in d["days"]}
+    return {"value": v, "zone": z, "date": k, "ago": ago, "old": (dt.datetime.fromtimestamp(now, dt.timezone.utc).date() - t).days > 2}
+
+
 def _funding(coin: str) -> dict:
     rows = market.cached(f"okxf:{coin}", 600, lambda: _funding_rows(coin))
     if len(rows) < 30:
@@ -152,10 +194,12 @@ def read(_sym: str = "BTC") -> dict:
             r["errors"].append(f"{name}：{str(e) if isinstance(e, ValueError) else type(e).__name__}"[:120])
             return None
     r["fng"] = part("恐懼與貪婪指數", _fng)
+    r["cmc"] = part("CoinMarketCap 指數", _cmc)
+    r["own"] = part("各幣恐懼貪婪", lambda: spotflow.fear(market.cached("fng", 3600, _fng_rows) if r["fng"] else None))
     for c in COINS:
         r["coins"][c] = {"funding": part(f"{c} 資金費率", lambda c=c: _funding(c)), "oi": part(f"{c} 未平倉", lambda c=c: _oi(c))}
-    if not r["fng"] and not any(x["funding"] or x["oi"] for x in r["coins"].values()):
-        raise ValueError("三個來源現在都連不上，稍後再試")
+    if not r["fng"] and not (r["own"] or {}).get("rows") and not any(x["funding"] or x["oi"] for x in r["coins"].values()):
+        raise ValueError("這些來源現在都連不上，稍後再試")
     r["as_of"] = r["fng"]["date"] if r["fng"] else dt.date.today().isoformat()
     return five._clean(r)  # noqa: SLF001
 
@@ -166,7 +210,7 @@ AI_SYSTEM = (
     "未平倉金額是還沒結清的合約總額。請用繁體中文（台灣用語）、像跟朋友聊天一樣解釋，可以用生活化的比喻；專有名詞要馬上解釋。\n"
     "規則：\n1. 分區照給的寫，不可以改。\n2. 只能用提供的數字，照抄，不要自己算新的數字。\n3. 不可以叫人買或賣，不可以預測漲跌，也不可以說恐懼時就是機會。\n"
     "4. 不要編造原因，資料裡沒有。\n5. 未平倉變多不能說成看漲，每一張合約都同時有人做多、有人做空。\n6. 回測說看不出差別，就要老實講。\n7. 中間有沒有變化，要看給的最低和最高，不可以只看幾個時間點就說一直都一樣。\n"
-    '只輸出 JSON：{"summary":"2～3 句，現在整體氣氛","fng":"1～2 句，恐懼與貪婪指數","funding":"1～2 句，資金費率","oi":"1～2 句，未平倉","remind":"1 句，新手最容易誤會什麼"}，沒有資料的那項就不要寫')
+    '只輸出 JSON：{"summary":"2～3 句，現在整體氣氛","fng":"1～2 句，恐懼與貪婪指數","own":"1～2 句，各幣的分數有沒有不一樣","funding":"1～2 句，資金費率","oi":"1～2 句，未平倉","remind":"1 句，新手最容易誤會什麼"}，沒有資料的那項就不要寫')
 
 
 def facts(r: dict) -> str:
@@ -176,6 +220,10 @@ def facts(r: dict) -> str:
                  + f"；近一年最低 {f['min']['value']}（{f['min']['date']}）、最高 {f['max']['value']}（{f['max']['date']}）")
         if f["record"]:
             L.append("以前準不準：" + f["record"]["text"])
+    if r.get("cmc"):
+        L.append(f"另一家 CoinMarketCap 的指數 {r['cmc']['value']}（{r['cmc']['zone']}）")
+    if (r.get("own") or {}).get("rows"):
+        L.append("各幣自己的分數（和自己過去一年比）：" + "、".join(f"{x['coin']} {x['value']:.0f}（{x['zone']}）" for x in r["own"]["rows"]))
     for c, x in r["coins"].items():
         if x["funding"]:
             u = x["funding"]
@@ -190,5 +238,5 @@ def key(r: dict) -> str:
 
 
 def explain(r: dict, llm: dict) -> dict:
-    ks = ["summary", *(["fng"] if r["fng"] else []), *[k for k in ("funding", "oi") if any(x[k] for x in r["coins"].values())], "remind"]
+    ks = ["summary", *(["fng"] if r["fng"] else []), *(["own"] if (r.get("own") or {}).get("rows") else []), *[k for k in ("funding", "oi") if any(x[k] for x in r["coins"].values())], "remind"]
     return {**five.ask_notes(llm, AI_SYSTEM, facts(r), ks, "0 7 30 100"), "key": key(r), "as_of": r["as_of"]}

@@ -130,6 +130,12 @@ async def main(only):
             await pg.locator("[aria-label='加密市場溫度']").evaluate("e => e.scrollIntoView()")
             await pg.wait_for_timeout(500)
             await shot(pg, "34-cryptomood")
+        if want("43-whales"):
+            await cmd(pg, "巨鯨", 4000)
+            await shot(pg, "43-whales")
+        if want("44-spotflow"):
+            await cmd(pg, "現貨流入", 4000)
+            await shot(pg, "44-spotflow")
         if want("42-terms"):
             await cmd(pg, "名詞 殖利率", 2500)
             await shot(pg, "42-terms")

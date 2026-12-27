@@ -107,6 +107,8 @@ def test_one_source_down(monkeypatch):
     assert r["fng"] is None and r["coins"]["BTC"]["funding"] and "恐懼與貪婪指數" in r["errors"][0] and "恐懼與貪婪指數" not in M.facts(r)
     monkeypatch.setattr(M, "_funding", lambda c: 1 / 0)
     monkeypatch.setattr(M, "_oi", lambda c: 1 / 0)
+    assert M.read()["own"]["rows"]                                                  # 還有各幣自己的分數可看
+    monkeypatch.setattr(M.spotflow, "fear", lambda f: 1 / 0)
     with pytest.raises(ValueError):
         M.read()
     market._cache.clear()
