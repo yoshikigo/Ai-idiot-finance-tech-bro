@@ -153,3 +153,48 @@ def test_pain_index_and_time_under_water():
     r = C.pain(pd.Series([100., 90, 80], index=i[:3]))
     assert r["under_open"] and r["under_days"] == 20
     assert C.pain(pd.Series([1., 2, 3], index=i[:3]))["ulcer"] == 0
+
+
+def _walk(seed, n=260, sd=.01):
+    return np.random.default_rng(seed).normal(0, sd, n)
+
+
+def _s(r, name="x"):
+    return pd.Series(100 * np.cumprod(1 + np.asarray(r)), index=pd.bdate_range(end="2026-12-24", periods=len(r)), name=name)
+
+
+def test_pair_sync_and_bad_days():
+    m = _walk(1)
+    d = C.pair(_s(m), _s(m * 2 + _walk(2, sd=.001)), _s(m), False)
+    assert d["corr"] > .98 and d["label"] == "幾乎是同一籃" and d["ratio"] == pytest.approx(2, abs=.05) and d["wild"] == 1
+    assert d["bad"]["n"] == 25 and d["bad"]["both"] == 25 and d["unit"] == "天"
+    d = C.pair(_s(m), _s(_walk(3)), _s(m), False)
+    assert abs(d["corr"]) < .2 and d["label"] == "有分散到" and d["bad"]["both"] < 20
+    assert C.pair(_s(m), _s(-m), None, False)["label"] == "常常相反"
+    assert C.pair(_s(m[:40]), _s(m[:40]), None, False) is None
+
+
+def test_time_zones_do_not_fake_diversification():
+    """美股的漲跌隔天才反映在台股：用每天比會以為有分散，用每週比才看得出來。"""
+    m = _walk(4, 520)
+    us, tw = _s(m), _s(np.r_[0, m[:-1]])
+    assert abs(C.pair(us, tw, None, False)["corr"]) < .2
+    w = C.pair(us, tw, None, True)
+    assert w["corr"] > .6 and w["unit"] == "週"
+
+
+def test_baskets_need_every_pair_in_sync():
+    k = lambda a, b: frozenset((a, b))  # noqa: E731
+    assert C.baskets(list("abc"), {k("a", "b"): .95, k("b", "c"): .95, k("a", "c"): .8}) == [["a", "b"], ["c"]]
+    assert C.baskets(list("ab"), {k("a", "b"): .5}) == [["a"], ["b"]]
+
+
+def test_overlap_text(set_px):
+    m = _walk(5)
+    f = lambda r: pd.DataFrame({"Adj": _s(r), "Close": _s(r)})  # noqa: E731
+    px = {"0050.TW": f(m), "006208.TW": f(m + _walk(6, sd=.0005)), "00679B.TW": f(_walk(7))}
+    rows = [{"symbol": s, "name": None} for s in px]
+    o = C.overlap(px, rows, pd.Timestamp("2025-01-01"), lambda s: pd.DataFrame())
+    assert "0050、006208 幾乎一起漲跌" in o["text"] and "3 檔合起來，大約只有 2 籃" in o["text"] and len(o["pairs"]) == 3
+    assert "0050 最差的 25 天裡，有 25 天兩檔一起跌" in o["pairs"][0]["text"]
+    assert C.overlap(px, rows[:1], pd.Timestamp("2025-01-01"), None) is None

@@ -256,6 +256,7 @@ async function run(raw) {
   if (!t.length) return;
   let target = S.focus;
   if (/^[1-4]$/.test(t[0]) && t.length > 1) { target = +t[0] - 1; t = t.slice(1); }
+  if (/^etf$/i.test(t[0]) && t[1] === "比較") t = ["ETFCMP", ...t.slice(2)];   // 「ETF 比較 0050 006208」中間有空格也可以
   if (["TERMS", "QUIZ"].includes(alias(t[0]))) return setPane(target, { fn: "TERMS", tmQ: t.slice(1).join(" "), tmQuiz: alias(t[0]) === "QUIZ" });   // 「名詞 籌碼」不能被工具箱搶走
   // 工具箱：「技術 2330」「NVDA 選擇權」「情報」
   const kw = KIT_WORD[t[0]] || KIT_WORD[t[0].toUpperCase()] || (t.length > 1 && (KIT_WORD[t[t.length - 1]] || KIT_WORD[t[t.length - 1].toUpperCase()]));
@@ -4305,6 +4306,15 @@ async function renderEtfCmp(i, body, p) {
     holder.replaceChildren(card); drawEtfCmp(card, d);
   } catch (e) { holder.innerHTML = `<div class="errbox">${esc(e.message)}</div>`; }
 }
+function ecOverlap(o, note) {
+  const row = (p) => h("tr", {}, h("td", { class: "tr-r" }, h("b", {}, ecCode(p.a)), " 和 ", h("b", {}, ecCode(p.b)), h("small", {}, p.text)),
+    h("td", {}, h("span", { class: "ov-bar", role: "img", "aria-label": `同步程度 ${p.corr.toFixed(2)}` }, h("i", { style: `width:${Math.max(0, p.corr) * 100}%` })), h("b", {}, p.corr.toFixed(2))));
+  const table = (ps) => h("div", { class: "hold-scroll" }, h("table", { class: "five-tb ov-tb" }, h("thead", {}, h("tr", {}, h("th", {}, "哪兩檔"), h("th", { title: "相關係數：1 完全同步，0 各走各的，-1 相反" }, "同步程度"))), h("tbody", {}, ...ps.map(row))));
+  return h("div", { class: "five-bt", "aria-label": "撞籃檢查" }, ...[h("h5", {}, "撞籃檢查：買這幾檔，真的有分散嗎？"), h("p", {}, o.text), aiNote(note), o.pairs.length ? table(o.pairs.slice(0, 6)) : null,
+    o.pairs.length > 6 ? h("details", { class: "jr-list" }, h("summary", {}, `看其他 ${o.pairs.length - 6} 組`), table(o.pairs.slice(6))) : null,
+    o.short.length ? h("p", { class: "muted" }, `一起有價格的時間太短，沒有比：${o.short.slice(0, 4).join("；")}${o.short.length > 4 ? "…" : ""}`) : null,
+    h("p", { class: "muted" }, "1 代表幾乎一起漲跌，0 代表各走各的，負的代表常常相反。至少用近一年的資料算；台股、美股、加密貨幣收盤時間不同，所以跨市場改用每週漲跌比。同步不代表漲跌幅一樣，也不代表裡面的股票一樣；平常不同步的，大跌時也可能一起跌。")].filter(Boolean));
+}
 const ecLong = (n) => (n < 60 ? `${n} 天` : `${nf(n / 30.4, 0)} 個月`);
 function drawEtfCmp(card, d, st = { hi: "", dd: false }) {
   const n = (d.ai && d.ai.notes) || {}, order = d.q.s.split(","), col = (s) => EC_COL[order.indexOf(s) % EC_COL.length];
@@ -4324,7 +4334,7 @@ function drawEtfCmp(card, d, st = { hi: "", dd: false }) {
     h("div", { class: "hold-scroll" }, h("table", { class: "five-tb br-tb ec-tb" }, h("thead", {}, h("tr", {}, h("th", {}, "標的"), h("th", { title: "假設配息全部再買回去" }, "總報酬"), h("th", { title: "不算配息，股價本身的漲跌" }, "只看股價"),
       h("th", { title: "近 12 個月配息 ÷ 現在股價" }, "殖利率"), h("th", { title: "這段期間從高點到低點最多跌多少" }, "最大跌幅"), h("th", { title: "把跌多深和跌多久一起算，越低越好抱" }, "胃痛指數"), h("th", { title: "跌下來之後，最久過了多久才回到前一個高點" }, "最久沒回高點"), h("th", { title: "現在離這段期間最高點多遠" }, "離高點"))), h("tbody", {}, ...d.rows.map(row)))),
     d.rows.some((r) => r.partial) ? h("p", { class: "muted" }, "＊上市不到一年，殖利率不是完整一年的數字。") : null,
-    aiNote(n.yield), aiNote(n.drop), n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai),
+    aiNote(n.yield), aiNote(n.drop), d.overlap ? ecOverlap(d.overlap, n.basket) : null, n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai),
     h("div", { class: "five-bt" }, h("h5", {}, "怎麼看這張表"),
       h("p", {}, h("b", {}, "先看總報酬。"), "它把股價漲跌和配息都算進去，才是真正賺了多少。"),
       h("p", {}, h("b", {}, "殖利率高不等於賺得多。"), "配息的錢是從 ETF 裡拿出來的，除息那天股價會跟著扣掉。股價跌了，殖利率反而會變高。"),

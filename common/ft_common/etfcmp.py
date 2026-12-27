@@ -71,6 +71,91 @@ def _long(days: int) -> str:
     return f"{days} 天" if days < 60 else f"{days / 30.4:.0f} 個月"
 
 
+# ------------------------------------------------------------------ 撞籃檢查：買這幾檔，真的有分散嗎
+SAME, ALIKE, SOME = .9, .7, .4
+
+
+def _look(c: float) -> str:
+    return "幾乎是同一籃" if c >= SAME else "很像" if c >= ALIKE else "有一點分散" if c >= SOME else "有分散到" if c > -SOME else "常常相反"
+
+
+def _market(s: str) -> str:
+    return "tw" if twmarket.is_tw(s) else "crypto" if s.endswith(("-USD", "-TWD", "-USDT")) else "us"
+
+
+def pair(a: pd.Series, b: pd.Series, bench: pd.Series | None, weekly: bool) -> dict | None:
+    """兩檔的報酬有多同步，以及大盤最差的那 10% 日子有沒有一起跌。weekly：收盤時間不同的市場用週報酬，不然會因為時差看起來不同步。"""
+    x = pd.concat([a, b] + ([bench] if bench is not None else []), axis=1, join="inner").dropna()
+    if weekly:
+        x = x.resample("W-FRI").last().dropna()
+    r = x.pct_change().dropna()
+    if len(r) < (26 if weekly else 60) or (r.iloc[:, :2].std() == 0).any():
+        return None
+    p, q = r.iloc[:, 0], r.iloc[:, 1]
+    c, big = float(p.corr(q)), p.std() / q.std()
+    out = {"corr": c, "label": _look(c), "n": len(r), "unit": "週" if weekly else "天", "from": str(x.index[0].date()), "ratio": float(max(big, 1 / big)), "wild": 0 if big >= 1 else 1, "bad": None}
+    if bench is not None:
+        k = max(5, len(r) // 10)
+        w = r[r.iloc[:, 2] <= r.iloc[:, 2].nsmallest(k).iloc[-1]].head(len(r))
+        out["bad"] = {"n": len(w), "both": int(((w.iloc[:, 0] < 0) & (w.iloc[:, 1] < 0)).sum()), "a": float(w.iloc[:, 0].mean() * 100), "b": float(w.iloc[:, 1].mean() * 100)}
+    return out
+
+
+def baskets(names: list[str], corr: dict) -> list[list[str]]:
+    """彼此都幾乎同步的放同一籃（同一籃裡任兩檔都要 ≥ SAME）。"""
+    out: list[list[str]] = []
+    for s in names:
+        for g in out:
+            if all(corr.get(frozenset((s, t)), 0) >= SAME for t in g):
+                g.append(s)
+                break
+        else:
+            out.append([s])
+    return out
+
+
+def overlap(px: dict, good: list[dict], start: pd.Timestamp, get) -> dict | None:
+    syms = [r["symbol"] for r in good]
+    if len(syms) < 2:
+        return None
+    adj = {s: px[s]["Adj"][px[s].index >= start] for s in syms}
+    nm = {r["symbol"]: _nm(r) for r in good}
+    bench: dict = {}
+
+    def bm(s):
+        if s not in bench:
+            p = px[s] if s in px else get(s)
+            bench[s] = p["Adj"][p.index >= start].rename("bench") if len(p) else None
+        return bench[s]
+    pairs, corr, short = [], {}, []
+    for i, a in enumerate(syms):
+        for b in syms[i + 1:]:
+            mk = {_market(a), _market(b)}
+            tw = mk == {"tw"}
+            d = pair(adj[a], adj[b], bm("0050.TW" if tw else "SPY"), len(mk) > 1)
+            if d is None:
+                short.append(f"{nm[a]} 和 {nm[b]}")
+                continue
+            corr[frozenset((a, b))] = d["corr"]
+            text = d["label"]
+            if d["corr"] >= ALIKE and d["ratio"] >= 1.5:
+                text += f"，但 {nm[(a, b)[d['wild']]]} 的震盪是另一檔的 {d['ratio']:.1f} 倍"
+            if d["bad"]:
+                text += f"。{'0050' if tw else 'S&P 500'} 最差的 {d['bad']['n']} {d['unit']}裡，有 {d['bad']['both']} {d['unit']}兩檔一起跌"
+            pairs.append({"a": a, "b": b, "an": nm[a], "bn": nm[b], **d, "text": text + "。"})
+    if not pairs:
+        return {"pairs": [], "baskets": [], "short": short, "text": "這幾檔同時有價格的日子太少，還看不出有沒有撞籃。"}
+    pairs.sort(key=lambda r: -r["corr"])
+    known = [s for s in syms if any(s in k for k in corr)]
+    g = baskets(known, corr)
+    dup = [x for x in g if len(x) > 1]
+    if dup:
+        text = "；".join("、".join(nm[s] for s in x) for x in dup) + f" 幾乎一起漲跌，算同一籃。這 {len(known)} 檔合起來，大約只有 {len(g)} 籃。"
+    else:
+        text = f"沒有哪兩檔幾乎一模一樣。最像的是 {pairs[0]['an']} 和 {pairs[0]['bn']}（同步程度 {pairs[0]['corr']:.2f}，{pairs[0]['label']}）。"
+    return {"pairs": pairs, "baskets": [[nm[s] for s in x] for x in g], "short": short, "text": text}
+
+
 def _note(r: dict) -> str | None:
     if r["jump"]:
         return f"{r['jump']} 的價格一天變動超過 25%，可能是分割或資料沒調整好，這一檔的數字先不要相信"
@@ -150,8 +235,9 @@ def _read(symbols: list[str], rng: str) -> dict:
             points.append(f"過程最不難熬的是 {_nm(calm)}（胃痛指數 {calm['ulcer']:.1f}），最難熬的是 {_nm(hard)}（{hard['ulcer']:.1f}），"
                           f"它最久有 {_long(hard['under_days'])}沒回到前一個高點{'，而且現在還沒回去' if hard['under_open'] else ''}。")
     cur = sorted({_cur(s) for s in px})
+    ov = overlap(px, good, min(pd.Timestamp(want), pd.Timestamp(today - dt.timedelta(days=365))), get)
     return five._clean({"symbol": ",".join(symbols), "q": {"s": ",".join(symbols), "n": rng}, "range": rng, "range_name": RANGES[rng],  # noqa: SLF001
-                        "from": str(adj.index[0].date()), "as_of": str(adj.index[-1].date()), "days": len(adj), "rows": rows, "points": points, "missing": missing,
+                        "from": str(adj.index[0].date()), "as_of": str(adj.index[-1].date()), "days": len(adj), "rows": rows, "points": points, "overlap": ov, "missing": missing,
                         "limit": [{"symbol": s, "listed": str(px[s].index[0].date())} for s in limit], "currencies": cur, "t": [str(x.date()) for x in keep.index],
                         "ret": {s: [round((v / adj[s].iloc[0] - 1) * 100, 2) for v in keep[s]] for s in px}, "dd": {s: [round(v, 2) for v in dd[s]] for s in px}})
 
@@ -170,8 +256,8 @@ AI_SYSTEM = (
     "你在教完全沒有投資經驗的新手看懂「ETF 比較」：總報酬是假設配息全部再買回去的結果，只看股價是不算配息的漲跌，殖利率是近 12 個月配息除以現在股價，"
     "最大跌幅是中途從高點跌到低點最多跌多少，胃痛指數把跌多深和跌多久一起算（越低越好抱，和賺多少無關）。請用繁體中文（台灣用語）、像跟朋友聊天一樣解釋，可以用生活化的比喻；專有名詞要馬上解釋。\n"
     "規則：\n1. 只能用提供的數字，照抄，不要自己算新的數字。\n2. 不可以叫人買或賣，不可以說哪一檔比較好、比較適合誰，不可以預測。\n"
-    "3. 不要編造漲跌的原因，資料裡沒有。\n4. 殖利率高不等於賺得多，要講清楚。\n5. 標明資料可能有問題的那檔不要拿來說。\n"
-    '只輸出 JSON：{"summary":"2～3 句，這幾檔整體怎麼樣","yield":"1～2 句，殖利率和總報酬為什麼不一樣，用這裡的例子","drop":"1～2 句，用胃痛指數和沒回到前高的時間，說抱著的感覺","remind":"1 句，新手最容易誤會什麼"}')
+    "3. 不要編造漲跌的原因，資料裡沒有。\n4. 殖利率高不等於賺得多，要講清楚。\n5. 標明資料可能有問題的那檔不要拿來說。\n6. 同步程度接近 1 代表幾乎一起漲跌，買兩檔等於買一檔；有沒有撞籃照給的寫，不可以改。\n"
+    '只輸出 JSON：{"summary":"2～3 句，這幾檔整體怎麼樣","yield":"1～2 句，殖利率和總報酬為什麼不一樣，用這裡的例子","drop":"1～2 句，用胃痛指數和沒回到前高的時間，說抱著的感覺","basket":"1～2 句，這幾檔放在一起有沒有分散到","remind":"1 句，新手最容易誤會什麼"}')
 
 
 def facts(r: dict) -> str:
@@ -179,6 +265,9 @@ def facts(r: dict) -> str:
     for x in r["rows"]:
         L.append(f"{_nm(x)}：總報酬 {x['total']:+.1f}%、只看股價 {x['price']:+.1f}%、殖利率 " + ("查不到" if x["yield"] is None else f"{x['yield']:.1f}%（{x['freq']}）")
                  + f"、中途最大跌幅 {abs(x['mdd']):.1f}%、現在離這段高點 {abs(x['now_dd']):.1f}%、胃痛指數 {x['ulcer']:.1f}、最久 {_long(x['under_days'])}沒回到前高" + (f"。注意：{x['note']}" if x["note"] else ""))
+    if r.get("overlap"):
+        L.append("撞籃檢查：" + r["overlap"]["text"])
+        L += [f"{p['an']} 和 {p['bn']}：同步程度 {p['corr']:.2f}，{p['text']}" for p in r["overlap"]["pairs"][:6]]
     return "\n".join([*L, *r["points"]])
 
 
@@ -187,4 +276,4 @@ def key(r: dict) -> str:
 
 
 def explain(r: dict, llm: dict) -> dict:
-    return {**five.ask_notes(llm, AI_SYSTEM, facts(r), ["summary", "yield", "drop", "remind"], "12"), "key": key(r), "as_of": r["as_of"]}
+    return {**five.ask_notes(llm, AI_SYSTEM, facts(r), ["summary", "yield", "drop", "basket", "remind"], "1 12"), "key": key(r), "as_of": r["as_of"]}
