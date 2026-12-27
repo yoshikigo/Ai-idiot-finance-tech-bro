@@ -29,6 +29,7 @@ import time
 import numpy as np
 import pandas as pd
 
+from .. import stratlab
 from . import backtest as B, expr, fields as F
 
 NUM = re.compile(r"(?<![\w.])(-?\d+(?:\.\d+)?)(?![\w.])")
@@ -532,5 +533,6 @@ def run(spec: dict, params: list[str] | None = None, n: int | None = None) -> di
         trials = [v for row in out["scan"]["sharpe"] for v in row if v is not None]
     out["deflated"] = deflated_sharpe(strat, trials)
     out["verdict"] += stat_notes(bs, out["deflated"])
+    out["plain"] = stratlab.plain(out)
     out["seconds"] = round(time.time() - t0, 1)
     return B.py(out)

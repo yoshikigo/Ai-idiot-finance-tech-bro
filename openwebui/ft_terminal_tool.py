@@ -422,7 +422,7 @@ class Tools:
         """
         一句話測試策略，第 2 步：使用者看過條件並同意後才呼叫。回測、期望值、隨機選股、蒙地卡羅，由程式判斷過不過。把結果原樣給使用者看，不要改數字，沒通過時不要說「其實還不錯」。
         :param strategy_id: 編號，例如 "S3"
-        :return: 五個關卡的結果；開頭是 PENDING 就告訴使用者還在測，稍後再呼叫一次
+        :return: 每個關卡的結果；開頭是 PENDING 就告訴使用者還在測，稍後再呼叫一次
         """
         await self._status(__event_emitter__, f"測試 {strategy_id}（可能要幾分鐘）")
         out = await self._get("lab/test", {"id": strategy_id, "wait": 480}, timeout=600, post=True)

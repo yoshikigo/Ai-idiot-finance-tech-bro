@@ -9,6 +9,8 @@ import datetime as dt
 import json
 import os
 import re
+import time
+import uuid
 from pathlib import Path
 
 import httpx
@@ -18,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, Res
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import alerts, beta, brief, chips, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, pattern, rotation, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, possize, sectors, supplychain, twmacro, twmarket, weather, world, zhtw
+from ft_common import alerts, beta, brief, chips, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, pattern, rotation, stratlab, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, possize, sectors, supplychain, twmacro, twmarket, weather, world, zhtw
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -409,7 +411,33 @@ async def api_research(path: str, req: Request):
         raise HTTPException(503, f"策略研究引擎離線（systemctl --user status ft-research）：{e}") from e
     if "json" not in r.headers.get("content-type", ""):
         raise HTTPException(r.status_code, r.text[:300])
-    return JSONResponse(r.json(), status_code=r.status_code)
+    out = r.json()
+    if path == "validate" and r.status_code == 200 and out.get("plain"):      # 留著給「請 AI 用白話解釋」用，AI 看到的數字不經過瀏覽器
+        vid = uuid.uuid4().hex[:16]
+        _VALID[vid] = {k: out.get(k) for k in ("spec", "random", "split", "mc", "scan")}
+        for k in list(_VALID)[:-20]:
+            _VALID.pop(k, None)
+        out["q"] = {"id": vid}
+    return JSONResponse(out, status_code=r.status_code)
+
+
+_VALID: dict[str, dict] = {}
+
+
+@app.post("/api/validate/ai")
+async def api_validate_ai(req: Request):
+    """可信度檢查的白話解釋。只送這個策略的條件和檢查結果，沒有任何人的持股。"""
+    _ev_body_check(req)
+    va = _VALID.get(str((await req.json()).get("id") or ""))
+    if not va:
+        raise HTTPException(404, "這份檢查結果已經過期，請重新檢查一次")
+    llm = ollama.resolve(llm_block(load_settings()), "ask")
+    try:
+        return {**await run_in_threadpool(stratlab.explain, va, llm), "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "stale": False}
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(502, f"本機 AI 沒有回應：{type(e).__name__}") from e
 
 
 # ---- 市場健康度、趨勢選股：研究引擎算好，這裡加上 AI 註解

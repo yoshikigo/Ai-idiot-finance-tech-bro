@@ -5464,6 +5464,15 @@ function histSvg(hist, mark) {
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">${bars}${mk}<text x="0" y="${H - 2}" fill="var(--dim)" font-size="10">${x0.toFixed(1)}</text><text x="${W}" y="${H - 2}" fill="var(--dim)" font-size="10" text-anchor="end">${x1.toFixed(1)}　隨機選股的夏普值分布</text></svg>`;
 }
 
+function drawValPlain(card, v) {
+  const p = v.plain, n = (v.ai && v.ai.notes) || {};
+  card.replaceChildren(...[h("div", { class: "five-hd" }, h("h4", {}, "白話總結"), h("span", { class: "grow" }), ...(v.q ? cardAsk("validate", v, card, (c, x) => { v.ai = x.ai; drawValPlain(c, v); }) : [])),
+    h("p", { class: "five-note" }, p.text), aiNote(n.summary),
+    h("ul", { class: "vp-list" }, ...p.items.map((x) => h("li", {}, h("span", { class: "vp-i" + (x.ok === null ? "" : x.ok ? " ok" : " bad") }, x.ok === null ? "提醒" : x.ok ? "過" : "沒過"), h("div", {}, h("b", {}, x.name), h("span", { class: "muted" }, x.text))))),
+    aiNote(n.luck), aiNote(n.change), aiNote(n.worst), n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(v.ai),
+    p.names ? h("p", { class: "five-ft" }, `試著改【】裡的數字：${p.names}。每個數字往上、往下各調兩級，看成績還在不在。`) : null].filter(Boolean));
+}
+
 function labValidate(i, box, st) {
   const v = st.val;
   const stale = v && st.valHash !== JSON.stringify(st.spec);
@@ -5472,6 +5481,7 @@ function labValidate(i, box, st) {
     h("button", { class: "btn", disabled: st.busy ? true : null, onclick: () => labValidateRun(i) }, v ? "重新檢查" : "▶ 開始檢查")));
   if (!v) { box.append(h("div", { class: "empty" }, st.busy ? st.busy : "按「開始檢查」：隨機選股檢定、樣本內外比較、前兩個參數的掃描與樣本外前進。")); return; }
   if (stale) box.append(h("div", { class: "hint warn", style: "margin-bottom:6px" }, "策略改過了，下面是改之前的結果，請重新檢查。"));
+  if (v.plain) { const pc = h("section", { class: "five plain val-plain", "aria-label": "白話總結" }); drawValPlain(pc, v); box.append(pc, h("div", { class: "lab-sec" }, "詳細數字")); }
   const rt = v.random, rs = rt.strategy, rr = rt.random;
   box.append(h("ul", { class: "val-verdict" }, ...v.verdict.map((x) => h("li", { class: x.startsWith("✓") ? "ok" : x.startsWith("✗") ? "bad" : "" }, x))));
   box.append(h("div", { class: "mcards" },

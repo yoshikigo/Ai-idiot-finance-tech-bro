@@ -82,9 +82,80 @@ def tested_recently(spec: dict, days: int = 90) -> int:
     return len({_same(x["spec"]) for x in _load()["items"].values() if x.get("result") and x["result"]["at"] >= since} - {_same(spec)})
 
 
+# ------------------------------------------------------------------ 換個數字還有效嗎（參數敏感度＋樣本外前進）
+CN = "零一二三四五六七八九十"
+
+
+def tweak(sc: dict | None) -> dict:
+    """sc＝參數掃描（validate.scan）。兩件事都要過：周圍的數字也不差、每年只用以前的資料挑數字仍然有賺。"""
+    sc = sc or {}
+    try:
+        i, k = sc["current"]
+        me, near = sc["sharpe"][i][k], sc["neighbour"][i][k]
+    except (KeyError, IndexError, TypeError):
+        me = near = None
+    names = "、".join(p["label"] for p in sc.get("params") or [])
+    if me is None or near is None:
+        a = {"ok": False, "text": "沒有算完，看不出來"}
+    elif me <= 0:
+        a = {"ok": False, "text": f"用現在的數字，夏普值就只有 {me:.2f}，本身沒有賺頭"}
+    elif sc.get("spike"):
+        a = {"ok": False, "text": f"數字稍微一改就變差：現在 {me:.2f}，旁邊平均只有 {near:.2f}，可能只是剛好碰到"}
+    else:
+        a = {"ok": True, "text": f"數字改一點也沒有變差：現在 {me:.2f}，旁邊平均 {near:.2f}"}
+    wf = sc.get("walk_forward") or {}
+    o = wf.get("oos") or {}
+    if o.get("sharpe") is None or o.get("cagr") is None:
+        b = {"ok": False, "text": "資料不到 4 年，沒辦法考沒看過的年份"}
+    else:
+        good, y = o["cagr"] > 0 and o["sharpe"] > 0, wf["folds"]
+        win = sum((f["test_ret"] or 0) > 0 for f in y)
+        b = {"ok": good, "text": f"每年只用以前的資料挑數字，再考沒看過的那一年：{len(y)} 年裡 {win} 年賺錢，平均每年 {o['cagr']:+.1f}%"}
+    return {"near": a, "forward": b, "names": names, "ok": a["ok"] and b["ok"]}
+
+
+def plain(va: dict) -> dict:
+    """可信度檢查頁最上面的白話總結。"""
+    rt, sp, mc = va.get("random") or {}, va.get("split") or {}, va.get("mc") or {}
+    p, tw = rt.get("p_value"), tweak(va.get("scan")) if va.get("scan") else None
+    a, z = (sp.get("in") or {}).get("sharpe"), (sp.get("out") or {}).get("sharpe")
+    it = [{"name": "不是亂選也能做到", "ok": p is not None and p <= .05, "text": "沒有算出來" if p is None else f"亂選股票有 {p * 100:.0f}% 的機會做得一樣好（5% 以下才算過）"},
+          {"name": "後半段沒有失效", "ok": None not in (a, z) and z > 0 and not sp.get("faded"), "text": "資料太短，看不出來" if None in (a, z) else f"夏普值前段 {a}、後段 {z}（越高越好）"}]
+    if tw:
+        it += [{"name": "換個數字還有效", **tw["near"]}, {"name": "考沒看過的年份還有賺", **tw["forward"]}]
+    if mc.get("end"):
+        it.append({"name": "運氣差的時候", "ok": None, "text": f"100 萬放 {mc['years']} 年，運氣差剩 {mc['end']['p5'] * 100:.0f} 萬；中途跌超過 30% 的機率 {mc['dd_over']['30']:.0f}%"})
+    t = [x for x in it if x["ok"] is not None]
+    bad = [x["name"] for x in t if not x["ok"]]
+    head = f"{CN[len(t)]}項都過了。這代表過去的成績不太像碰巧，不代表以後一定會賺。" if not bad else f"{CN[len(t)]}項裡有 {len(bad)} 項沒過：{'、'.join(bad)}。過去的成績不能當真，先不要照著做。"
+    return {"items": it, "text": head, "names": tw["names"] if tw else ""}
+
+
+AI_SYSTEM = (
+    "你在教完全沒有投資經驗的新手看懂「策略可信度檢查」：一個選股方法過去賺錢，要檢查是真的有用，還是碰巧。"
+    "夏普值是賺的錢對比震盪，越高越好。請用繁體中文（台灣用語）、像跟朋友聊天一樣解釋，可以用生活化的比喻；專有名詞要馬上解釋。\n"
+    "規則：\n1. 過或沒過照給的寫，不可以改，也不可以說「其實還不錯」。\n2. 只能用提供的數字，照抄，不要自己算新的數字。\n3. 不可以叫人買或賣，不可以預測。\n"
+    "4. 全部都過也不代表以後會賺，要講清楚。\n5. 不要編造原因，也不要建議怎麼改數字來過關。\n"
+    '只輸出 JSON：{"summary":"2～3 句，整體來說可不可信","luck":"1～2 句，是不是碰巧","change":"1～2 句，換數字和沒看過的年份代表什麼，沒有資料就留空字串","worst":"1 句，運氣差的時候","remind":"1 句，新手最容易誤會什麼"}')
+
+
+def facts(va: dict) -> str:
+    p, s = plain(va), va.get("spec") or {}
+    L = ["選股條件：" + "；".join(s.get("conditions") or []), "整體：" + p["text"]]
+    L += [f"{x['name']}：{'' if x['ok'] is None else '過，' if x['ok'] else '沒過，'}{x['text']}" for x in p["items"]]
+    if p["names"]:
+        L.append(f"試著改的數字：{p['names']}")
+    return "\n".join([*L, "回測只包含現在還在上市櫃的公司，結果會偏樂觀。"])
+
+
+def explain(va: dict, llm: dict) -> dict:
+    from . import five
+    return five.ask_notes(llm, AI_SYSTEM, facts(va), ["summary", "luck", "change", "worst", "remind"], "5")
+
+
 # ------------------------------------------------------------------ 程式判斷
 def judge(m: dict, va: dict, others: int = 0) -> dict:
-    """m＝回測的 metrics、va＝可信度檢查。→ 五個關卡（全過才算通過）＋提醒。"""
+    """m＝回測的 metrics、va＝可信度檢查。→ 六個關卡（全過才算通過）＋提醒。"""
     rt, sp, mc, e = va.get("random") or {}, va.get("split") or {}, va.get("mc") or {}, m.get("expectancy") or {}
     p, lim, g, w = rt.get("p_value"), .01 if others + 1 >= MANY else .05, [], []
 
@@ -98,6 +169,8 @@ def judge(m: dict, va: dict, others: int = 0) -> dict:
     a, z = (sp.get("in") or {}).get("sharpe"), (sp.get("out") or {}).get("sharpe")
     gate("後半段沒有失效", None not in (a, z) and z > 0 and not sp.get("faded"),
          "資料太短，看不出來" if None in (a, z) else f"夏普值（賺的對比震盪，越高越好）前段 {a}、後段 {z}")
+    tw = tweak(va.get("scan"))
+    gate("換個數字還有效", tw["ok"], f"{tw['near']['text']}。{tw['forward']['text']}")
     if e.get("ex_top") is not None and e["value"] > 0 and e["ex_top"] <= 0:
         w.append(f"獲利只靠少數幾筆：拿掉賺最多的 {e['top']} 筆就變成賠錢")
     if (o := (mc.get("dd_over") or {}).get("30")) is not None and o >= 30:
@@ -127,7 +200,7 @@ def draft_text(x: dict, rebal: dict) -> str:
 def result_text(x: dict) -> str:
     r, s = x["result"], x["spec"]
     m, mc = r["metrics"], r.get("mc") or {}
-    L = [f"【{x['id']}】{s['name']}：{'✅ 五關全過' if r['judge']['ok'] else '❌ 沒有通過'}", f"用 {m['start'][:4]}～{m['end'][:4]} 年的資料測試（已扣手續費和稅）", ""]
+    L = [f"【{x['id']}】{s['name']}：{'✅ ' + CN[len(r['judge']['gates'])] + '關全過' if r['judge']['ok'] else '❌ 沒有通過'}", f"用 {m['start'][:4]}～{m['end'][:4]} 年的資料測試（已扣手續費和稅）", ""]
     L += [f"{'✅' if g['ok'] else '❌'} {g['name']}：{g['text']}" for g in r["judge"]["gates"]]
     if mc.get("end"):
         L += ["", f"100 萬放 {mc['years']} 年，1000 種可能：運氣差剩 {mc['end']['p5'] * 100:.0f} 萬、普通 {mc['end']['p50'] * 100:.0f} 萬、運氣好 {mc['end']['p95'] * 100:.0f} 萬",

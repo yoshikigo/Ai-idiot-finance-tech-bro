@@ -554,7 +554,7 @@ async def lab_draft(req: Request, q: str = "", plain: bool = False, format: str 
 
 async def _lab_run(x: dict):
     bt = await _lab("POST", "backtest", {"spec": x["spec"]})
-    va = await _lab("POST", "validate", {"spec": x["spec"], "params": None}, 1800)
+    va = await _lab("POST", "validate", {"spec": x["spec"], "params": "auto"}, 1800)
     j = stratlab.judge(bt["metrics"], va, await asyncio.to_thread(stratlab.tested_recently, bt["spec"]))
     if (w := (bt.get("weather") or {}).get("warn")):
         j["warn"].append(w)
@@ -591,7 +591,7 @@ async def lab_track(req: Request, id: str = "", plain: bool = False, format: str
 async def _lab_track(sid: str, plain: bool, fmt: str):
     x = _pick(sid)
     if x["stage"] == "draft":
-        raise HTTPException(409, f"{x['id']} 還沒測試。先測試，五關全過才能追蹤。")
+        raise HTTPException(409, f"{x['id']} 還沒測試。先測試，全部過關才能追蹤。")
     if x["stage"] == "tracking":
         return _out(f"{x['id']} 已經在追蹤了，問「我的策略表現怎樣」就能看結果。", plain, None, fmt)
     if not x["result"]["judge"]["ok"]:

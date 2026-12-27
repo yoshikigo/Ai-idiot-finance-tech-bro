@@ -1555,3 +1555,7 @@ body.clean .ec-chip { background: var(--fill); border: 0; }
 .ov-tb { max-width: 760px; } .ov-tb td small { display: block; color: var(--muted); font-size: 13px; line-height: 1.5; white-space: normal; } .ov-tb td:last-child { white-space: nowrap; width: 130px; }
 .ov-bar { display: inline-block; vertical-align: middle; width: 64px; height: 6px; margin-right: 8px; border-radius: 3px; background: var(--line-2); overflow: hidden; } .ov-bar i { display: block; height: 100%; background: var(--accent, #0a84ff); }
 @media (max-width: 620px) { .ov-bar { display: none; } .ov-tb td:last-child { width: 64px; } }
+
+/* 可信度檢查：白話總結 */
+.vp-list { list-style: none; margin: 8px 0; padding: 0; } .vp-list li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); } .vp-list li:last-child { border: 0; }
+.vp-list b { display: block; font-weight: 600; font-size: 15px; } .vp-i { flex: none; min-width: 44px; text-align: center; font-size: 13px; padding: 2px 0; border-radius: 7px; border: 1px solid var(--line-2); } .vp-i.ok { border-color: #30a14e; } .vp-i.bad { border-color: #d9822b; }
