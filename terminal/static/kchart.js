@@ -202,6 +202,32 @@ function kcRegister() {
     },
   });
 
+  // 選擇權牆：靠右的橫條（每個履約價 Call、Put 接在一起），上下最大的牆加橫虛線
+  k.registerOverlay({
+    name: "ftWall", totalStep: 2, lock: true, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
+    createPointFigures: ({ overlay, yAxis, bounding }) => {
+      const e = overlay.extendData; if (!e || !yAxis || !bounding || !e.bars.length) return [];
+      const top = Math.max(...e.bars.map((b) => b.c + b.p)), W = bounding.width * 0.24, out = [];
+      const ys = e.bars.map((b) => yAxis.convertToPixel(b.k)), gap = ys.length > 1 ? Math.abs(ys[0] - ys[ys.length - 1]) / (ys.length - 1) : 6, H = Math.max(1, Math.min(9, gap - 1));
+      e.bars.forEach((b, q) => {
+        if (ys[q] < 0 || ys[q] > bounding.height) return;
+        let x = bounding.width;
+        for (const [v, col] of [[b.c, e.colors[0]], [b.p, e.colors[1]]]) {
+          const w = W * v / top; x -= w;
+          if (w >= 0.5) out.push({ type: "rect", attrs: { x, y: ys[q] - H / 2, width: w, height: H }, styles: { style: "fill", color: col + "99" }, ignoreEvent: true });
+        }
+      });
+      for (const l of e.lines) { const y = yAxis.convertToPixel(l.v);
+        out.push({ type: "line", attrs: { coordinates: [{ x: 0, y }, { x: bounding.width, y }] }, styles: { color: l.color, size: 1, style: "dashed", dashedValue: [5, 4] }, ignoreEvent: true }); }
+      return out;
+    },
+    createYAxisFigures: ({ overlay, yAxis }) => {
+      const e = overlay.extendData; if (!e || !yAxis) return [];
+      return e.lines.map((l) => ({ type: "text", attrs: { x: 0, y: yAxis.convertToPixel(l.v), text: nf(l.v, pxd(l.v)), align: "left", baseline: "middle" },
+        styles: { color: "#fff", backgroundColor: l.color, paddingLeft: 4, paddingRight: 4, paddingTop: 2, paddingBottom: 2, size: 11, borderRadius: 2 } }));
+    },
+  });
+
   // 一條線（比價）
   k.registerOverlay({
     name: "ftPath", totalStep: 2, lock: true, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
@@ -451,6 +477,14 @@ function kcVolume(st, d) {
   st.kc.removeOverlay({ groupId: "vp" });
   const last = st.data[st.data.length - 1];
   st.kc.createOverlay({ name: "ftVol", groupId: "vp", lock: true, zLevel: -1, points: [{ timestamp: last.timestamp, value: last.close }], extendData: { bins: d.bins, poc: d.poc, color: isLight() ? "#5b6ee0" : "#7d8cf0" } });
+}
+
+const kcWallColors = () => (isLight() ? ["#0f7c8c", "#8b3fd1"] : ["#2aa3ad", "#a566e8"]);   // Call、Put；不用紅綠，那是漲跌
+function kcWalls(st, d) {
+  st.kc.removeOverlay({ groupId: "wall" });
+  const last = st.data[st.data.length - 1], colors = kcWallColors();
+  st.kc.createOverlay({ name: "ftWall", groupId: "wall", lock: true, zLevel: -1, points: [{ timestamp: last.timestamp, value: last.close }],
+    extendData: { bars: d.bars, colors, lines: [d.call && { v: d.call.strike, color: colors[0] }, d.put && { v: d.put.strike, color: colors[1] }].filter(Boolean) } });
 }
 
 /* markers: {time:"YYYY-MM-DD", position, color, shape, text, evs?} — placed on that bar's high/low */

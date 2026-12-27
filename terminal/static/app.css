@@ -1576,9 +1576,9 @@ body.clean .ec-chip { background: var(--fill); border: 0; }
 .cmp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; } body.clean .cmp-bar { padding: 6px 16px; }
 .cmp-bar form { display: flex; gap: 6px; } .cmp-bar input { width: 210px; min-height: 32px; padding: 4px 12px; font: inherit; font-size: 14px; background: var(--fill, #1c2127); border: 0; border-radius: 999px; color: var(--text); }
 .cmp-bar em { font-style: normal; margin-left: 6px; font-variant-numeric: tabular-nums; } .cmp-bar .ec-chip b { font-weight: 500; }
-.five.plain:is([aria-label="分價量"], [aria-label="走勢疊圖"]) td:first-child { white-space: nowrap; }
+.five.plain:is([aria-label="分價量"], [aria-label="走勢疊圖"], [aria-label="選擇權牆"]) td:first-child { white-space: nowrap; }
 @media (max-width: 820px) { .cmp-bar form { flex: 1 1 100%; } .cmp-bar input { flex: 1; width: auto; min-height: 40px; font-size: 16px; } .cmp-bar .ec-chip { min-height: 38px; }
-  .five.plain[aria-label="分價量"] .five-row summary { grid-template-columns: 1fr auto 14px; } }
+  .five.plain:is([aria-label="分價量"], [aria-label="選擇權牆"]) .five-row summary { grid-template-columns: 1fr auto 14px; } }
 
 /* 自訂到價提醒 */
 .alp-f { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; } .alp-f :is(input, select) { min-height: 38px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--fill, #0b0b0b); color: var(--text); font: inherit; font-size: 16px; }
