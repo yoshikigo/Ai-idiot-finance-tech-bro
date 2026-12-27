@@ -5941,7 +5941,7 @@ function homeRisk(box, d) {
   const eye = h("button", { type: "button", class: "hm-go", "aria-pressed": String(hide), onclick: () => { try { localStorage.setItem("ft.homeHide", hide ? "0" : "1"); } catch (e) {} homeRisk(box, d); } }, hide ? "顯示金額" : "隱藏金額");
   box.replaceChildren(h("div", { class: "hm-h" }, h("h4", {}, "你的風險"), h("span", { class: "hm-hs" }, eye, h("button", { type: "button", class: "hm-go", onclick: () => run("持股") }, "看全部"))),
     ...(!rows.length ? [homeNone("還沒有持股紀錄。到「持股」新增後，這裡會顯示。")] : [
-      h("div", { class: "hm-big" }, h("b", {}, m(v), h("small", {}, " 元")), h("span", { class: cls(d.total.day) }, `最近一天 ${d.total.day > 0 ? "+" : ""}${m(d.total.day)}（${pct(d.total.day_pct)}）`)),
+      h("div", { class: "hm-big" }, h("b", {}, m(v), h("small", {}, " 元")), h("span", { class: cls(d.total.pnl), title: "現在的市值減掉買進成本，還沒賣掉所以叫未實現。和「持股」頁同一個數字" }, `未實現損益 ${d.total.pnl > 0 ? "+" : ""}${m(d.total.pnl)}（${pct(d.total.ret)}）`)),
       h("div", { class: "hm-w", role: "img", "aria-label": rows.slice(0, 5).map((r) => `${r.name || r.symbol} ${nf(r.weight, 0)}%`).join("、") }, ...rows.slice(0, 5).map((r, k) => h("i", { style: `width:${r.weight}%;background:${EC_COL[k]}` }))),
       h("div", { class: "hm-lg" }, ...rows.slice(0, 5).map((r, k) => h("span", {}, h("i", { class: "dca-dot", style: `background:${EC_COL[k]}` }), `${ecCode(r.symbol)} ${nf(r.weight, 0)}%`))),
       h("p", {}, h("b", {}, "如果持股一起跌 20%"), `，大約會少 ${m(v * 0.2)} 元。先想想這個數字你受不受得了。`),
