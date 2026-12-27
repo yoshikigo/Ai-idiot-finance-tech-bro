@@ -6,7 +6,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from . import funds, market, twmarket
+from . import funds, market, twindex, twmarket
 
 FUND_PREFIX = "FUND:"
 
@@ -31,6 +31,8 @@ def resolve(term: str) -> str | None:
         return None
     if t.upper().startswith(FUND_PREFIX):
         return FUND_PREFIX + t[len(FUND_PREFIX):]
+    if (x := twindex.ALIAS.get(t.upper())):
+        return x
     from .engine import normalize_symbol
     if re.fullmatch(r"[A-Za-z0-9.\-=^ ]+", t):
         sym = normalize_symbol(t)
@@ -46,7 +48,7 @@ def resolve(term: str) -> str | None:
     return None
 
 
-INDEX_NAMES = {"^TWII": "加權指數", "^TWOII": "櫃買指數", "^GSPC": "S&P 500", "^DJI": "道瓊", "^IXIC": "Nasdaq",
+INDEX_NAMES = {"^TWII": "加權指數", "^TWOII": "櫃買指數", **twindex.NAMES, "^GSPC": "S&P 500", "^DJI": "道瓊", "^IXIC": "Nasdaq",
                "^SOX": "費城半導體", "^VIX": "VIX", "^N225": "日經 225", "^HSI": "恆生", "^KS11": "KOSPI",
                "TWD=X": "美元/台幣", "JPY=X": "美元/日圓", "GC=F": "黃金", "CL=F": "WTI 原油", "^TNX": "美 10 年殖利率",
                "BTC-USD": "比特幣", "ETH-USD": "以太幣"}

@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, Res
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import alerts, beta, brief, chips, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, pattern, rotation, stratlab, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, possize, sectors, supplychain, twmacro, twmarket, weather, world, zhtw
+from ft_common import alerts, beta, brief, chips, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, pattern, rotation, stratlab, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, possize, sectors, supplychain, twindex, twmacro, twmarket, weather, world, zhtw
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -62,7 +62,7 @@ DEFAULT_SETTINGS = {
 MONITORS = {
     "WEI": ("全球股市指數", ["^GSPC", "^DJI", "^IXIC", "^SOX", "^RUT", "^VIX", "^TWII", "^N225", "^HSI", "000001.SS",
                          "^KS11", "^STOXX50E", "^GDAXI", "^FTSE", "^FCHI", "^BSESN", "^AXJO"]),
-    "TW": ("台股焦點", ["^TWII", "^TWOII", "0050.TW", "2330.TW", "2317.TW", "2454.TW", "2308.TW", "2382.TW", "3711.TW",
+    "TW": ("台股焦點", ["^TWII", "^TWOII", "^TWII-TR", "^TWOII-TR", "0050.TW", "2330.TW", "2317.TW", "2454.TW", "2308.TW", "2382.TW", "3711.TW",
                     "2881.TW", "2882.TW", "2891.TW", "2303.TW", "2412.TW", "3231.TW", "6669.TW", "2603.TW", "3661.TW"]),
     "TWETF": ("台股熱門 ETF", ["0050.TW", "006208.TW", "0056.TW", "00878.TW", "00919.TW", "00929.TW", "00713.TW",
                             "00940.TW", "00692.TW", "00850.TW", "00881.TW", "00631L.TW", "00632R.TW", "00679B.TWO",
@@ -76,7 +76,7 @@ MONITORS = {
                             "ASML", "MU", "INTC", "QCOM"]),
 }
 
-NAMES = {"^TWOII": "櫃買指數", "^GSPC": "S&P 500", "^DJI": "道瓊工業", "^IXIC": "Nasdaq", "^SOX": "費城半導體", "^RUT": "羅素 2000",
+NAMES = {**twindex.NAMES, "^GSPC": "S&P 500", "^DJI": "道瓊工業", "^IXIC": "Nasdaq", "^SOX": "費城半導體", "^RUT": "羅素 2000",
          "^VIX": "VIX", "^TWII": "加權指數", "^N225": "日經 225", "^HSI": "恆生", "000001.SS": "上證",
          "^KS11": "KOSPI", "^STOXX50E": "Euro Stoxx 50", "^GDAXI": "DAX", "^FTSE": "FTSE 100", "^FCHI": "CAC 40",
          "^BSESN": "Sensex", "^AXJO": "ASX 200", "TWD=X": "USD/TWD", "JPY=X": "USD/JPY", "EURUSD=X": "EUR/USD",
@@ -246,7 +246,7 @@ def api_fa(s: str, freq: str = "yearly"):
 
 @app.get("/api/search")
 def api_search(q: str, funds_too: bool = True):
-    out = []
+    out = twindex.search(q)
     try:
         out += twmarket.search(q, 10)
     except Exception:  # noqa: BLE001

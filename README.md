@@ -436,6 +436,7 @@ TradingAgents 每個代理人都看得到；投資大師每位大師；FinGPT �
 | 指令 | 功能 |
 |---|---|
 | `台積電`、`2330`、`2330 走勢`、`NVDA`、`^TWII` | K 線走勢（中文名稱、代號、Yahoo 代號都可以） |
+| `加權指數`、`櫃買指數`、`含息大盤`、`櫃買含息` | 台股大盤走勢；含息版（`^TWII-TR`、`^TWOII-TR`）把配息算進去，適合拿來和 ETF 比 |
 | `<標的> 盤中`／`概況`／`新聞`／`財報` | 分時、基本資料、新聞、財報（英文代碼 GIP／DES／N／FA 也可） |
 | `ETF`、`0056 概況` | ETF 總覽、ETF 資料頁 |
 | `基金 安聯 台灣科技` | 基金搜尋 → 淨值走勢與報酬 |
@@ -528,6 +529,7 @@ curl -XPOST localhost:8130/api/agent/analyze -H 'content-type: application/json'
 | ETF 成分股、基金淨值 | 投信投顧公會、集保結算所開放資料 |
 | 三大法人、融資券、估值、月營收、季財報 | 證交所、櫃買、公開資訊觀測站 |
 | K 線、海外市場、美股財報、交叉匯率 | Yahoo Finance（yfinance，延遲報價） |
+| 櫃買指數（2005 起）、加權／櫃買含息報酬指數（2003／2006 起）、Yahoo 開高低缺漏的台股 | 證交所、櫃買中心，經 [FinMind](https://finmindtrade.com/) 整理；抓不到時用磁碟上最近一次的資料 |
 | 美股官方申報 | SEC EDGAR（需設定 `FT_SEC_USER_AGENT`） |
 | 美國總經、Fed 淨流動性 | FRED（St. Louis Fed） |
 | FOMC 聲明、紀要、SEP | federalreserve.gov |

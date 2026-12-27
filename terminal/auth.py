@@ -482,7 +482,7 @@ FX_SYM = {"USD": "TWD=X", "JPY": "JPYTWD=X", "EUR": "EURTWD=X"}
 def _currency(sym: str, q: dict) -> str:
     if q.get("currency"):
         return str(q["currency"]).upper()
-    if sym.endswith((".TW", ".TWO")) or sym in ("^TWII",):
+    if sym.endswith((".TW", ".TWO")) or sym.startswith(("^TWII", "^TWOII")):
         return "TWD"
     if sym.endswith(".T"):
         return "JPY"

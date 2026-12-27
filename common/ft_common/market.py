@@ -15,6 +15,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from . import twindex
+
 FAKE = os.environ.get("FT_FAKE_DATA", "") in ("1", "true", "yes")
 
 _cache: dict[str, tuple[float, Any]] = {}
@@ -189,11 +191,15 @@ def history(sym: str, period: str = "1y", interval: str = "1d", start: str | Non
             return _fake_history(sym, s, e, interval)
         if sym in TWX_MARKETS:
             return _twx_history(sym, period, interval, start, end)
+        if sym in twindex.INDEX:
+            return twindex.history(sym, period, interval, start, end)
         t = _yf().Ticker(sym)
         if start:
             df = t.history(start=start, end=end, interval=interval, auto_adjust=True)
         else:
             df = t.history(period=period, interval=interval, auto_adjust=True)
+        if len(df) and interval == "1d" and sym.endswith((".TW", ".TWO")):
+            df = twindex.fill_ohl(sym.split(".")[0], df)
         df = clean_ohlcv(df) if len(df) else df
         return fix_splits(df) if interval in ("1d", "1wk") and sym.endswith((".TW", ".TWO")) else df
 
@@ -227,13 +233,16 @@ def fix_splits(df: pd.DataFrame) -> pd.DataFrame:
 def raw_history(sym: str, start: str) -> pd.DataFrame:
     """未還原的日線：Close／Low／High（Yahoo 已調整分割、未調整配息）、Adj（還原權息）、Split（當天的分割倍數，沒有＝0）。"""
     def load():
-        if FAKE or sym in TWX_MARKETS:
+        if FAKE or sym in TWX_MARKETS or sym in twindex.INDEX:
             df = history(sym, start=start)
+            if sym in twindex.INDEX:
+                df = df.tz_localize(None)
             return pd.DataFrame({"Close": df["Close"], "Low": df["Low"], "High": df["High"], "Adj": df["Close"], "Split": 0.0})
         df = _yf().Ticker(sym).history(start=start, interval="1d", auto_adjust=False, actions=True)
         if not len(df):
             return df
         df = df.dropna(subset=["Close"])
+        df[["High", "Low"]] = df[["High", "Low"]].where(lambda x: x > 0)  # Yahoo 有些天的最低價是 0
         out = pd.DataFrame({"Close": df["Close"], "Low": df["Low"].fillna(df["Close"]), "High": df["High"].fillna(df["Close"]),
                             "Adj": df["Adj Close"].fillna(df["Close"]) if "Adj Close" in df else df["Close"],
                             "Split": df["Stock Splits"] if "Stock Splits" in df else 0.0})
@@ -243,11 +252,11 @@ def raw_history(sym: str, start: str) -> pd.DataFrame:
 
 
 def clean_ohlcv(df: pd.DataFrame) -> pd.DataFrame:
-    """Yahoo sometimes returns a half-filled bar (today's TW row with Volume but Close=NaN, or a NaN Open):
+    """Yahoo sometimes returns a half-filled bar (today's TW row with Volume but Close=NaN, or a NaN / zero Open or Low):
     drop rows without a close, fill the other prices from the close and missing volume with 0."""
     df = df[["Open", "High", "Low", "Close", "Volume"]].dropna(subset=["Close"]).copy()
     for c in ("Open", "High", "Low"):
-        df[c] = df[c].fillna(df["Close"])
+        df[c] = df[c].where(df[c] > 0).fillna(df["Close"]) if (df["Close"] > 0).all() else df[c].fillna(df["Close"])
     df["Volume"] = df["Volume"].fillna(0)
     return df
 
@@ -260,12 +269,23 @@ def download(symbols: list[str], start: str, end: str | None = None) -> dict[str
         for s in symbols:
             out[s] = _fake_history(s, dt.date.fromisoformat(start), e)
         return out
+    for s in [s for s in symbols if s in twindex.INDEX]:
+        try:
+            df = history(s, start=start, end=end).tz_localize(None)
+            if len(df):
+                out[s] = df
+        except Exception:  # noqa: BLE001 — 一個指數抓不到不影響其他的
+            pass
+    symbols = [s for s in symbols if s not in twindex.INDEX]
+    if not symbols:
+        return out
     data = _yf().download(symbols, start=start, end=end, auto_adjust=True, group_by="ticker",
                           progress=False, threads=True)
     for s in symbols:
         try:
             df = data[s] if isinstance(data.columns, pd.MultiIndex) else data
             df = df[["Open", "High", "Low", "Close", "Volume"]].dropna()
+            df = clean_ohlcv(df)
             if len(df):
                 out[s] = fix_splits(df) if s.endswith((".TW", ".TWO")) else df
         except KeyError:
@@ -304,6 +324,8 @@ def quotes(symbols: list[str]) -> list[dict]:
             if sym in TWX_MARKETS:
                 row["currency"] = "TWD"
                 row["exchange"] = {"max": "MAX", "bito": "BitoPro"}[TWX_MARKETS[sym][0]]
+            elif sym in twindex.INDEX:
+                row.update(currency="TWD", name=twindex.NAMES[sym])
             elif not FAKE:
                 try:
                     fi = _yf().Ticker(sym).fast_info
@@ -355,6 +377,8 @@ def info(sym: str) -> dict:
                     "longBusinessSummary": "Synthetic company used in FT_FAKE_DATA demo mode.",
                     "fullTimeEmployees": int(rng.integers(100, 80000)), "exchange": "DEMO",
                     "quoteType": "EQUITY"}
+        if sym in twindex.INDEX:
+            return {"symbol": sym, "longName": twindex.NAMES[sym], "exchange": "台股指數", "currency": "TWD", "quoteType": "INDEX"}
         raw = _yf().Ticker(sym).get_info() or {}
         return {k: raw.get(k) for k in INFO_KEYS if raw.get(k) is not None}
     return cached(f"i:{sym}", 3600, load)
@@ -388,6 +412,7 @@ NEWS_PROXY = {  # symbol → (ETF whose Yahoo news covers it, English search wor
     "^GSPC": ("SPY", "S&P 500 stocks"), "^DJI": ("DIA", "Dow Jones stocks"), "^IXIC": ("QQQ", "Nasdaq stocks"),
     "^NDX": ("QQQ", "Nasdaq 100"), "^SOX": ("SOXX", "semiconductor stocks"), "^RUT": ("IWM", "Russell 2000"),
     "^VIX": ("VIXY", "VIX volatility"), "^TWII": ("EWT", "Taiwan stocks TAIEX"), "^TWOII": ("EWT", "Taiwan stocks"),
+    "^TWII-TR": ("EWT", "Taiwan stocks TAIEX"), "^TWOII-TR": ("EWT", "Taiwan stocks"),
     "^N225": ("EWJ", "Nikkei 225"), "^HSI": ("FXI", "Hang Seng"), "000001.SS": ("FXI", "Shanghai Composite"),
     "^KS11": ("EWY", "KOSPI Korea stocks"), "^STOXX50E": ("FEZ", "Euro Stoxx 50"), "^GDAXI": ("EWG", "DAX Germany stocks"),
     "^FTSE": ("EWU", "FTSE 100"), "^FCHI": ("EWQ", "CAC 40"), "^BSESN": ("INDA", "Sensex India stocks"),
