@@ -159,7 +159,13 @@ async def main(only):
         if want("38-chips"):
             await cmd(pg, "籌碼溫度 台股", 5000)
             await shot(pg, "38-chips")
+        if want("47-calendar"):
+            await cmd(pg, "行事曆", 6000)
+            await shot(pg, "47-calendar")
         if want("36-alerts"):
+            await pg.evaluate("""async () => { const H = {'content-type': 'application/json', 'x-ft': '1'};
+              for (const x of [['0050', 'below', 40], ['2330', 'ma_down', 240], ['NVDA', 'move', 8]])
+                await fetch('/api/alerts/price', {method: 'POST', headers: H, body: JSON.stringify({s: x[0], kind: x[1], v: x[2]})}); }""")
             await cmd(pg, "手機提醒", 5000)
             await shot(pg, "36-alerts")
         if want("35-econtemp"):

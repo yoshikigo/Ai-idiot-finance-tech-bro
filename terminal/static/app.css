@@ -1579,3 +1579,15 @@ body.clean .ec-chip { background: var(--fill); border: 0; }
 .five.plain:is([aria-label="分價量"], [aria-label="走勢疊圖"]) td:first-child { white-space: nowrap; }
 @media (max-width: 820px) { .cmp-bar form { flex: 1 1 100%; } .cmp-bar input { flex: 1; width: auto; min-height: 40px; font-size: 16px; } .cmp-bar .ec-chip { min-height: 38px; }
   .five.plain[aria-label="分價量"] .five-row summary { grid-template-columns: 1fr auto 14px; } }
+
+/* 自訂到價提醒 */
+.alp-f { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; } .alp-f :is(input, select) { min-height: 38px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--fill, #0b0b0b); color: var(--text); font: inherit; font-size: 16px; }
+.alp-f input:first-child { width: 220px; } .alp-f input:not(:first-child) { width: 110px; } .alp-h { margin: 18px 0 4px; }
+.alp-r { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--row-line, var(--line)); } .alp-r > div { flex: 1; min-width: 0; } .alp-r small { display: block; color: var(--muted); font-size: 13px; } .alp-r > span { white-space: nowrap; }
+/* 財報與除息行事曆 */
+.cal-d { display: grid; grid-template-columns: 84px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--row-line, var(--line)); }
+.cal-t b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; } .cal-t small { display: block; color: var(--muted); font-size: 12px; }
+.cal-r { display: flex; gap: 10px; align-items: flex-start; padding: 3px 0; line-height: 1.5; } .cal-r small { display: block; color: var(--muted); font-size: 13px; }
+.cal-k { flex: none; min-width: 40px; padding: 1px 8px; border-radius: 999px; text-align: center; font-size: 12px; line-height: 20px; background: var(--fill, #1c2127); color: var(--text-2, var(--text)); } .cal-k.ex { background: var(--accent-fill, #0974df); color: #fff; }
+.cal-s { padding: 0; border: 0; background: none; color: var(--link, var(--accent, #0a84ff)); font: inherit; font-weight: 600; cursor: pointer; } .cal-e { margin-left: 6px; padding: 0 7px; border: 1px dashed var(--line-2); border-radius: 999px; color: var(--muted); font-size: 12px; }
+@media (max-width: 820px) { .alp-f input:first-child { width: 100%; } .alp-f select { flex: 1; } .cal-d { grid-template-columns: 66px 1fr; gap: 8px; } .cal-s { min-height: 28px; } }

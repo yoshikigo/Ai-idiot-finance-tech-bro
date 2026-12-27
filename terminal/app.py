@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import math
 import os
 import re
 import time
@@ -20,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, Res
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import alerts, beta, brief, chips, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, pattern, rotation, stratlab, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, possize, sectors, spotflow, supplychain, twindex, twmacro, twmarket, weather, whales, world, zhtw, overlay, vprofile
+from ft_common import alerts, beta, brief, chips, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, pattern, rotation, stratlab, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, possize, sectors, spotflow, supplychain, twindex, twmacro, twmarket, weather, whales, world, zhtw, overlay, vprofile, divcal
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -1171,22 +1172,27 @@ def _card_file(kind: str, r: dict) -> Path:
 
 
 def _card_read(kind: str, s: str, n: str | None = None) -> dict:
-    if kind in ("etfcmp", "overlay"):
+    if kind == "divcal" and not s.strip():
+        s = ",".join((load_settings().get("watchlist") or [])[:60])
+    if kind in ("etfcmp", "overlay", "divcal"):
         names = [x for x in re.split(r"[,，、\s]+", s.strip()) if x]
-        top = (etfcmp if kind == "etfcmp" else overlay).MAX_N
+        top = {"etfcmp": etfcmp.MAX_N, "overlay": overlay.MAX_N, "divcal": 60}[kind]
         if len(names) > top:
             raise HTTPException(400, f"最多比較 {top} 檔")
         got = {x: context.resolve(x) for x in names}
         bad = [x for x, v in got.items() if not v or v.startswith("FUND:")]
-        if bad:
+        if bad and kind != "divcal":
             raise HTTPException(400, f"找不到「{'、'.join(bad)[:80]}」（基金不能放進來比）")
+        got = {x: v for x, v in got.items() if x not in bad}
         s = ",".join(got.values())
-    sym = s if kind in ("rotation", "etfcmp", "overlay", "cryptomood", "econtemp", "chips", "weather", "whales", "spotflow") else context.resolve(s) or s.upper()
+    sym = s if kind in ("rotation", "etfcmp", "overlay", "divcal", "cryptomood", "econtemp", "chips", "weather", "whales", "spotflow") else context.resolve(s) or s.upper()
     try:
         if kind == "etfcmp":
             return etfcmp.read(sym.split(","), n or "ytd")
         if kind == "overlay":
             return overlay.read(sym.split(","), n or "1y")
+        if kind == "divcal":
+            return divcal.read(sym.split(","))
         if kind == "vprofile":
             return vprofile.read(sym, n or "1y")
         if kind == "cryptomood":
@@ -1216,7 +1222,7 @@ def _card(kind: str, s: str, n: str | None = None) -> dict:
     try:
         ai = json.loads(_card_file(kind, r).read_text())
         if ai.get("as_of") == r["as_of"]:
-            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key, "kd": kd.key, "rotation": rotation.key, "time": timemachine.key, "etfcmp": etfcmp.key, "cryptomood": cryptomood.key, "econtemp": econtemp.key, "chips": chips.key, "weather": weather.key, "whales": whales.key, "spotflow": spotflow.key, "vprofile": vprofile.key, "overlay": overlay.key, "evstudy": pattern.evstudy.key, "season": pattern.season.key}[kind](r)
+            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key, "kd": kd.key, "rotation": rotation.key, "time": timemachine.key, "etfcmp": etfcmp.key, "cryptomood": cryptomood.key, "econtemp": econtemp.key, "chips": chips.key, "weather": weather.key, "whales": whales.key, "spotflow": spotflow.key, "vprofile": vprofile.key, "overlay": overlay.key, "divcal": divcal.key, "evstudy": pattern.evstudy.key, "season": pattern.season.key}[kind](r)
             r["ai"] = {**zhtw.walk(ai), "stale": ai.get("key") != key}
     except (OSError, ValueError):
         pass
@@ -1231,7 +1237,7 @@ async def _card_ai(kind: str, req: Request) -> dict:
     r = await run_in_threadpool(_card_read, kind, str(b.get("s") or ""), str(b.get("n") or "") or None)
     llm = ollama.resolve(llm_block(load_settings()), "ask")
     try:
-        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta, "kd": kd, "rotation": rotation, "time": timemachine, "etfcmp": etfcmp, "cryptomood": cryptomood, "econtemp": econtemp, "chips": chips, "weather": weather, "whales": whales, "spotflow": spotflow, "vprofile": vprofile, "overlay": overlay, "evstudy": pattern.evstudy, "season": pattern.season}[kind].explain, r, llm)
+        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta, "kd": kd, "rotation": rotation, "time": timemachine, "etfcmp": etfcmp, "cryptomood": cryptomood, "econtemp": econtemp, "chips": chips, "weather": weather, "whales": whales, "spotflow": spotflow, "vprofile": vprofile, "overlay": overlay, "divcal": divcal, "evstudy": pattern.evstudy, "season": pattern.season}[kind].explain, r, llm)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except Exception as e:  # noqa: BLE001
@@ -1338,6 +1344,17 @@ async def api_vprofile_ai(req: Request):
     return await _card_ai("vprofile", req)
 
 
+@app.get("/api/divcal")
+def api_divcal(s: str = ""):
+    """財報與除息行事曆：接下來 45 天（s 空白＝自選清單）。"""
+    return _card("divcal", s)
+
+
+@app.post("/api/divcal/ai")
+async def api_divcal_ai(req: Request):
+    return await _card_ai("divcal", req)
+
+
 @app.get("/api/overlay")
 def api_overlay(s: str, n: str = "1y"):
     """走勢疊圖：s＝逗號分隔，第一檔是主角，最多再加 4 檔；從同一天的同一個起點比漲跌幅。"""
@@ -1401,6 +1418,37 @@ async def api_alerts_set(req: Request):
         return {"config": alerts.configure(b.get("rules") or {}, list(got.values()))}
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
+
+
+@app.post("/api/alerts/price")
+async def api_alerts_price(req: Request):
+    """新增一個自訂到價提醒：{s, kind, v}。先抓一次價格，記下現在在門檻的哪一邊。"""
+    _ev_body_check(req)
+    b = await req.json()
+    q = str(b.get("s") or "").strip()
+    sym = await run_in_threadpool(context.resolve, q) if q else None
+    if not sym or sym.startswith("FUND:"):
+        raise HTTPException(400, f"找不到「{q[:40]}」" if q else "先填要看哪一檔")
+    try:
+        v = None if b.get("v") in (None, "") else float(b["v"])
+        if v is not None and not math.isfinite(v):
+            raise ValueError
+    except (TypeError, ValueError):
+        raise HTTPException(400, "數字看不懂") from None
+    try:
+        return await run_in_threadpool(alerts.add_price, sym, str(b.get("kind") or ""), v)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(502, f"抓不到 {sym} 的價格，等一下再試") from e
+
+
+@app.delete("/api/alerts/price/{pid}")
+def api_alerts_price_del(pid: str, req: Request):
+    _ev_body_check(req)
+    if not alerts.del_price(pid):
+        raise HTTPException(404, "找不到這個提醒")
+    return {"ok": True}
 
 
 @app.post("/api/agent/alerts/pull")
@@ -1872,7 +1920,7 @@ async def _public_gate(request: Request, call_next):
         return resp
     if not await run_in_threadpool(auth.current_user, request):
         return JSONResponse({"detail": "請先登入"}, status_code=401)
-    if path in ("/api/settings", "/api/alerts") and request.method != "GET":
+    if (path == "/api/settings" or path.startswith("/api/alerts")) and request.method != "GET":
         return JSONResponse({"detail": "設定只能從本機／tailnet 修改"}, status_code=403)
     resp = await call_next(request)
     resp.headers.setdefault("X-Frame-Options", "DENY")

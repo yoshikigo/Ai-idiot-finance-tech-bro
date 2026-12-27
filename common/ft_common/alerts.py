@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import logging
 import os
@@ -23,6 +24,11 @@ RULES = {"drop": ("從高點跌很多", f"離近一年最高點跌超過 {'、'.
          "light": ("景氣燈號變色", "國發會景氣對策信號換了一種燈"),
          "us": ("美國經濟進出警戒區", "芝加哥聯準銀行活動指數（三個月平均）進入或離開「衰退警戒」「可能過熱」"),
          "premium": ("ETF 溢價過高", f"規模前 {TOP} 大的台股 ETF，市價比淨值貴 {PREM_ON:g}% 以上")}
+PRICE_MAX = 20
+KINDS = {  # 種類：(說明, 數字的單位, 可以填的範圍)
+    "above": ("漲到", "元", (0, 1e9)), "below": ("跌到", "元", (0, 1e9)), "move": ("一天漲跌超過", "%", (1, 50)),
+    "ma_up": ("站上均線", "日", (5, 240)), "ma_down": ("跌破均線", "日", (5, 240)), "high": ("創一年新高", "", None), "low": ("創一年新低", "", None)}
+BACK = .01                         # 回到另一邊 1% 以上，才重新開始等（避免在門檻附近上上下下一直吵）
 DEFAULT = {"rules": {k: True for k in RULES}, "symbols": ["0050.TW", "VOO"]}
 _lock = threading.Lock()
 
@@ -37,7 +43,8 @@ def _load() -> dict:
     except (OSError, ValueError):
         d = {}
     c = d.get("config") or {}
-    d["config"] = {"rules": {k: bool((c.get("rules") or {}).get(k, True)) for k in RULES}, "symbols": c.get("symbols") if isinstance(c.get("symbols"), list) else list(DEFAULT["symbols"])}
+    d["config"] = {"rules": {k: bool((c.get("rules") or {}).get(k, True)) for k in RULES}, "symbols": c.get("symbols") if isinstance(c.get("symbols"), list) else list(DEFAULT["symbols"]),
+                   "price": [x for x in c.get("price") or [] if isinstance(x, dict) and x.get("kind") in KINDS]}
     d.setdefault("state", {})
     d.setdefault("log", [])
     return d
@@ -57,9 +64,102 @@ def configure(rules: dict, symbols: list[str]) -> dict:
         raise ValueError(f"最多看 {MAX_SYMS} 檔")
     with _lock:
         d = _load()
-        d["config"] = {"rules": {k: bool(rules.get(k, True)) for k in RULES}, "symbols": symbols}
+        d["config"] = {**d["config"], "rules": {k: bool(rules.get(k, True)) for k in RULES}, "symbols": symbols}
         _save(d)
     return d["config"]
+
+
+# ------------------------------------------------------------------ 自訂到價提醒
+def _num(v: float) -> str:
+    return f"{v:,.2f}".rstrip("0").rstrip(".") if abs(v) >= 1 else f"{v:.6g}"
+
+
+def describe(p: dict) -> str:
+    n, v = KINDS[p["kind"]][0], p.get("v")
+    return {"above": f"漲到 {_num(v or 0)} 以上", "below": f"跌到 {_num(v or 0)} 以下", "move": f"一天漲或跌超過 {v or 0:g}%", "ma_up": f"站上 {v or 0:g} 日均線", "ma_down": f"跌破 {v or 0:g} 日均線"}.get(p["kind"], n)
+
+
+def _price(p: dict, old: dict | None):
+    from . import market
+    s = market.history(p["s"], "2y")["Close"].astype(float).dropna()
+    if len(s) < 2:
+        raise ValueError("歷史價格太少")
+    c, d, k, v = float(s.iloc[-1]), s.index[-1], p["kind"], p.get("v")
+    day, chg = f"{d:%Y-%m-%d}", float(s.iloc[-1] / s.iloc[-2] - 1) * 100
+    old = old or {}
+    if old.get("stop"):
+        return old, "可能做過分割，這個提醒停用了。請刪掉再重新設定價位", None
+    if old.get("day") and k in ("above", "below"):   # 分割後以前的價格會整段重算；價位沒有跟著改就會誤報
+        ref = s[[f"{x:%Y-%m-%d}" == old["day"] for x in s.index]]
+        if len(ref) and not .8 < float(ref.iloc[0]) / old["c"] < 1.25:
+            return {**old, "stop": True}, "可能做過分割，這個提醒停用了。請刪掉再重新設定價位", (
+                f"⚠️ {_label(p['s'])} 的歷史價格整段變了，可能做過分割，所以「{describe(p)}」先停用。\n請到 FT 終端的「手機提醒」刪掉，再用新的價格重設一次。")
+    now, on, off, what = f"收盤 {_num(c)}（{d:%m/%d}）", False, True, ""
+    if k == "above":
+        on, off, what = c >= v, c < v * (1 - BACK), f"漲到你設的 {_num(v)}"
+    elif k == "below":
+        on, off, what = c <= v, c > v * (1 + BACK), f"跌到你設的 {_num(v)}"
+    elif k == "move":
+        now += f"，當天 {chg:+.1f}%"
+        on, what = abs(chg) >= v and old.get("hit") != day, f"一天{'漲' if chg > 0 else '跌'}了 {abs(chg):.1f}%，超過你設的 {v:g}%"
+    elif k in ("ma_up", "ma_down"):
+        n = int(v)
+        if len(s) < n:
+            raise ValueError(f"歷史不到 {n} 天，算不出均線")
+        m = float(s.iloc[-n:].mean())
+        now += f"，{n} 日均線 {_num(m)}"
+        on, off, what = (c > m, c < m * (1 - BACK), f"站上 {n} 日均線（{_num(m)}）") if k == "ma_up" else (c < m, c > m * (1 + BACK), f"跌破 {n} 日均線（{_num(m)}）")
+    else:
+        y = s.iloc[-253:-1]
+        if len(y) < 200:
+            raise ValueError("上市不滿一年，還不能比一年高低點")
+        e = float(y.max() if k == "high" else y.min())
+        now += f"，之前一年最{'高' if k == 'high' else '低'} {_num(e)}"
+        on, off, what = (c > e, c < e * .95, "創一年新高") if k == "high" else (c < e, c > e * 1.05, "創一年新低")
+    was = bool(old.get("on"))
+    new = {"on": False if k == "move" else on or (was and not off), "day": day, "c": c, **({"hit": day if on else old.get("hit")} if k == "move" else {})}
+    # 第一次看（剛設好）只記下現在在哪一邊，不提醒；不然設「漲到 100」時已經 120 就會馬上響
+    if not old or not on or (k != "move" and was):
+        return new, now, None
+    tail = {"above": "只是通知到價，先看看當初設這個價位的理由。", "below": "只是通知到價，先看看當初設這個價位的理由。", "move": "先看看有沒有新聞，不用急著做決定。",
+            "ma_up": "均線附近常常上上下下，一次突破不代表會一直漲。", "ma_down": "均線附近常常上上下下，一次跌破不代表會一直跌。"}.get(k, "創新高或新低只說明現在的位置，猜不到接下來會怎樣。")
+    return new, now, f"🎯 {_label(p['s'])} {what}。{now}\n{tail}"
+
+
+def add_price(sym: str, kind: str, v: float | None) -> dict:
+    if kind not in KINDS:
+        raise ValueError("不認得這種提醒")
+    rng = KINDS[kind][2]
+    if rng is None:
+        v = None
+    else:
+        if v is None or v <= 0 or not rng[0] <= v <= rng[1]:
+            raise ValueError("價位要大於 0" if kind in ("above", "below") else f"數字要在 {rng[0]:g} 到 {rng[1]:g} 之間")
+        v = int(v) if kind.startswith("ma") else float(v)
+    p = {"s": sym, "kind": kind, "v": v}
+    p["id"] = hashlib.sha1(json.dumps([sym, kind, v]).encode()).hexdigest()[:10]
+    st, now, _ = _price(p, None)                                    # 抓不到價格就不讓它設，不然以後永遠不會響
+    with _lock:
+        d = _load()
+        if any(x["id"] == p["id"] for x in d["config"]["price"]):
+            raise ValueError("這個提醒已經設過了")
+        if len(d["config"]["price"]) >= PRICE_MAX:
+            raise ValueError(f"最多 {PRICE_MAX} 個，先刪掉不用的")
+        d["config"]["price"].append(p)
+        d["state"][f"price:{p['id']}"] = st
+        _save(d)
+    return {**p, "now": now, "already": st["on"]}
+
+
+def del_price(pid: str) -> bool:
+    with _lock:
+        d = _load()
+        keep = [x for x in d["config"]["price"] if x["id"] != pid]
+        hit = len(keep) < len(d["config"]["price"])
+        d["config"]["price"] = keep
+        d["state"].pop(f"price:{pid}", None)
+        _save(d)
+    return hit
 
 
 # ------------------------------------------------------------------ 四種檢查：(舊狀態) → (新狀態, 現況文字, 提醒文字 或 None)
@@ -133,6 +233,8 @@ def _premium(old: dict | None):
 
 
 def _checks(cfg: dict):
+    for p in cfg["price"]:
+        yield f"price:{p['id']}", "price", f"{_label(p['s'])} {describe(p)}", lambda old, p=p: _price(p, old)
     if cfg["rules"]["drop"]:
         for s in cfg["symbols"]:
             yield f"drop:{s}", "drop", _label(s), lambda old, s=s: _drop(s, old)
@@ -185,5 +287,8 @@ def status() -> dict:
     _, rows, _ = evaluate(d)
     for r in rows:
         r.pop("msg", None)
-    return {"config": d["config"], "rules": [{"key": k, "name": n, "what": w} for k, (n, w) in RULES.items()], "rows": rows, "log": d["log"][:20], "pulled": d.get("pulled"),
+        if r["rule"] == "price":
+            r["id"] = r["key"].split(":")[1]
+            r["on"] = bool((d["state"].get(r["key"]) or {}).get("on"))
+    return {"config": d["config"], "rules": [{"key": k, "name": n, "what": w} for k, (n, w) in RULES.items()], "kinds": [{"key": k, "name": n, "unit": u} for k, (n, u, _) in KINDS.items()], "price_max": PRICE_MAX, "rows": rows, "log": d["log"][:20], "pulled": d.get("pulled"),
             "stale": bool(d.get("pulled")) and pd.Timestamp.now() - pd.Timestamp(d["pulled"]) > pd.Timedelta(hours=30)}
