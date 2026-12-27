@@ -2451,6 +2451,25 @@ function renderPipe(box, pipe, status) {
 
 function confirmDel(id) { return window.confirm ? window.confirm(`刪除紀錄 ${id}？`) : true; }
 
+const cellColor = (s) => (/看多|正面|^\+/.test(s) ? "up" : /看空|負面|^-\d/.test(s) ? "down" : "");
+/* 最後一欄是長文字的表（例如大師的理由）：擠在窄窄的一欄會把每列撐得很高，改成一筆一段，短欄位排一行、長文字放下面 */
+function longTable(t) {
+  const L = t.columns.length - 1, txt = (v) => String(v ?? "").trim();
+  if (L < 2 || !t.rows.some((r) => txt(r[L]).length > 80)) return null;
+  const many = new Set(t.rows.map((r) => txt(r[0]))).size > 1;          // 只有一檔就不用每段都寫代號
+  let prev = null;
+  return h("div", { class: "res-notes" }, ...t.rows.flatMap((r) => {
+    const why = txt(r[L]), hd = many && r[0] !== prev ? h("h5", {}, txt(r[0])) : null; prev = r[0];
+    const p = h("p", { class: "rn-why" }, why);
+    const btn = why.length > 110 ? h("button", { type: "button", class: "rn-more", "aria-expanded": "false", onclick: () => {
+      const on = p.classList.toggle("open"); btn.textContent = on ? "收起" : "看全文"; btn.setAttribute("aria-expanded", String(on)); } }, "看全文") : null;
+    if (!btn) p.classList.add("open");
+    return [hd, h("div", { class: "rn" },
+      h("div", { class: "rn-hd" }, h("b", {}, txt(r[1])), ...r.slice(2, L).map((v, k) => (txt(v) && txt(v) !== "—" ? h("span", { class: k ? "muted" : "rn-sig " + cellColor(txt(v)) }, k ? `${t.columns[k + 2]} ` : "", k ? h("em", {}, txt(v)) : txt(v)) : null))),
+      why && why !== "—" ? p : null, btn)];
+  }).filter(Boolean));
+}
+
 function renderResult(el, r) {
   if (r.decision) el.append(decisionCard(r.decision, false));
   if (r.signal) el.append(h("div", { style: "margin:6px 0" }, "結論", h("span", { class: "signal " + sigClass(r.signal) }, r.signal)));
@@ -2471,12 +2490,14 @@ function renderResult(el, r) {
     });
   }
   for (const t of r.tables || []) {
+    const notes = longTable(t);
+    if (notes) { el.append(h("div", { class: "res-block" }, h("h4", {}, t.title), notes)); continue; }
     const tbl = h("table", { class: "grid" });
     tbl.innerHTML = `<thead><tr>${t.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${
       t.rows.map((row) => `<tr>${row.map((v, k) => {
         const s = String(v ?? "");
         const long = s.length > 40;
-        const color = /看多|正面|^\+/.test(s) ? "up" : /看空|負面|^-\d/.test(s) ? "down" : "";
+        const color = cellColor(s);
         return `<td class="${long ? "wrap" : ""} ${k === 0 ? "sym" : ""} ${color}">${esc(s)}</td>`;
       }).join("")}</tr>`).join("")}</tbody>`;
     el.append(h("div", { class: "res-block" }, h("h4", {}, t.title), h("div", { class: "res-table" }, tbl)));
