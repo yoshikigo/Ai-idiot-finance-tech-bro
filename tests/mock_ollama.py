@@ -79,6 +79,8 @@ def answer(messages, json_mode=False):
     if "看懂「ETF 比較」" in full:
         return json.dumps({"summary": "（模擬）像幾個人同一天出發跑步，看誰跑得遠，也看誰中途跌倒最痛。", "yield": "（模擬）配息像從自己的存錢筒拿錢出來，拿得多不代表存得多。", "drop": "（模擬）中途跌得深，就像坐到一半突然急墜的雲霄飛車。", "basket": "（模擬）三個籃子如果綁在同一台車上，翻車時還是一起翻。",
                            "remind": "（模擬）殖利率高不等於賺得多。"}, ensure_ascii=False)
+    if "看懂「今天的一頁總覽」" in full:
+        return json.dumps({"summary": "（模擬）像出門前看一眼鏡子，今天沒有什麼特別要處理的。", "market": "（模擬）有的漲有的跌，像平常的菜市場。", "calendar": "（模擬）接下來幾天有人要發獎金。", "remind": "（模擬）沒事的日子不用硬要做什麼。"}, ensure_ascii=False)
     if "看懂「財報與除息行事曆」" in full:
         return json.dumps({"summary": "（模擬）像看學校行事曆，先知道哪天考試、哪天發獎金。", "ex": "（模擬）配息像把口袋裡的錢換到另一個口袋。", "earn": "（模擬）財報日像發成績單，考得好也可能有人失望。", "macro": "（模擬）有些日子全班都會受影響。",
                            "remind": "（模擬）除息不是多賺錢。"}, ensure_ascii=False)

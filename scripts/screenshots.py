@@ -159,6 +159,9 @@ async def main(only):
         if want("38-chips"):
             await cmd(pg, "籌碼溫度 台股", 5000)
             await shot(pg, "38-chips")
+        if want("48-home"):
+            await cmd(pg, "今天", 8000)
+            await shot(pg, "48-home")
         if want("47-calendar"):
             await cmd(pg, "行事曆", 6000)
             await shot(pg, "47-calendar")
@@ -226,4 +229,5 @@ async def main(only):
         print("errors:", errs)
         await b.close()
 
-asyncio.run(main(sys.argv[1:]))
+if __name__ == "__main__":
+    asyncio.run(main(sys.argv[1:]))
