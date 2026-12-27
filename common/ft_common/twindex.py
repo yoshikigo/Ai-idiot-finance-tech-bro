@@ -3,6 +3,7 @@
 - ^TWOII 櫃買指數：Yahoo 沒有歷史，這裡從 2005-01-03 開始；今天盤中那一根用證交所 MIS 即時報價。
 - ^TWII-TR、^TWOII-TR 加權／櫃買「含息」報酬指數：把配息算進去，拿來和還原價的 ETF 比才公平（2003、2006 年起）。
   官方每天只公布收盤，開高低用同一天不含息指數的比例換算。
+- rebuild：Yahoo 的台股在 2013 年以前常漏調整配息、混進錯價、或少了上市頭幾年；用官方原始價加除權息參考價重建。
 - fill_ohl：Yahoo 有些台股 ETF 在 2009～2010 年的開盤價、最低價是 0（0050、0051、0052、0057），用當天真正的開高低補回。
 """
 from __future__ import annotations
@@ -108,10 +109,8 @@ def history(sym: str, period: str = "1y", interval: str = "1d", start: str | Non
         df = df[df.index >= pd.Timestamp(dt.date.today() - dt.timedelta(days=DAYS[period]))]
     if end:
         df = df[df.index < pd.Timestamp(end)]
-    rule = {"1wk": "W-MON", "1mo": "MS", "3mo": "QS"}.get(interval)
-    if rule and len(df):
-        k = {"label": "left", "closed": "left"} if interval == "1wk" else {}
-        df = df.resample(rule, **k).agg({"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}).dropna()
+    if interval in ("1wk", "1mo", "3mo") and len(df):
+        df = resample(df, interval)
     df = df.copy()
     df.index = pd.DatetimeIndex(df.index).tz_localize("Asia/Taipei")
     return df
@@ -137,3 +136,75 @@ def fill_ohl(code: str, df: pd.DataFrame) -> pd.DataFrame:
     for c in ("Open", "High", "Low"):
         df[c] = df[c].where(~bad | raw[c].isna(), raw[c] * f)
     return df
+
+
+CUT = "2013-01-01"      # 這天以前的 Yahoo 台股日線不可靠；和官方原始價逐日比對，之後幾乎一致
+OLDEST = "1994-01-01"
+
+
+def _chain(raw: pd.DataFrame, div: dict) -> pd.Series:
+    """每天的還原倍數（最後一天＝1）。raw 要有 Close、Spread（官方漲跌價差）。
+    除權息日用官方參考價；沒有參考價、官方漲跌印 0 但價格跳了一截（2003 年以前的除權息、減資後恢復交易）就把那天的漲跌當 0；
+    其他日子若漲跌價差和前一天收盤對不起來，用「收盤－漲跌」當參考價。"""
+    prev = raw["Close"].shift(1)
+    r = raw["Close"] / prev
+    ref = (raw["Close"] - raw["Spread"]) / prev
+    k = pd.Series(1.0, index=raw.index)
+    k = k.mask((ref - 1).abs() > .004, ref)
+    k = k.mask((raw["Spread"] == 0) & ((r - 1).abs() > .004), r)
+    for d, v in div.items():
+        if d in k.index:
+            k[d] = v
+    k.iloc[0] = 1.0
+    f = k[::-1].cumprod()[::-1]             # 含當天的連乘；當天本身不用乘自己的倍數
+    return (f / k).astype(float)
+
+
+def rebuild(code: str, df: pd.DataFrame, since: str | None = None) -> pd.DataFrame:
+    """df：Yahoo 還原日線。把 2013 年以前（或 Yahoo 開始之前）的部分換成重建的；之後一個字都不動。接不起來就原樣還回去。"""
+    if not len(df):
+        return df
+    days = pd.DatetimeIndex(df.index).tz_localize(None).normalize()
+    cut = max(pd.Timestamp(CUT), days[0])
+    if days[-1] < cut + pd.Timedelta(days=45) or (since and pd.Timestamp(since) >= cut):
+        return df
+    end = (cut + pd.Timedelta(days=60)).date().isoformat()
+    try:
+        rows = _get("TaiwanStockPrice", code, OLDEST, end, ttl=30 * 86400)
+        if not rows:
+            return df
+        raw = pd.DataFrame(rows).rename(columns={"open": "Open", "max": "High", "min": "Low", "close": "Close", "Trading_Volume": "Volume", "spread": "Spread"})
+        raw.index = pd.DatetimeIndex(pd.to_datetime(raw["date"]))
+        raw = raw[COLS + ["Spread"]].astype(float)
+        raw = raw[(raw[COLS[:4]] > 0).all(axis=1)].sort_index()
+        raw = raw[~raw.index.duplicated(keep="last")]
+        if not len(raw) or raw.index[0] >= cut:
+            return df
+        div = {pd.Timestamp(x["date"]): float(x["after_price"]) / float(x["before_price"])
+               for x in _get("TaiwanStockDividendResult", code, OLDEST, end, ttl=30 * 86400)
+               if float(x.get("before_price") or 0) > 0 and float(x.get("after_price") or 0) > 0}
+    except Exception as e:  # noqa: BLE001 — 補不到就先用 Yahoo 的
+        log.info("rebuild %s: %s", code, e)
+        return df
+    f = _chain(raw, div)
+    y = pd.Series(df["Close"].to_numpy(), index=days)
+    a = (y / (raw["Close"] * f)).dropna()
+    a = a[a.index >= cut].head(20)
+    if len(a) < 10 or a.quantile(.9) / a.quantile(.1) - 1 > .02:
+        return df
+    f = f * float(a.median())
+    old = raw[raw.index < cut]
+    if since:
+        old = old[old.index >= pd.Timestamp(since)]
+    out = old[COLS[:4]].mul(f.reindex(old.index), axis=0)
+    out["Volume"] = old["Volume"]
+    out.index = pd.DatetimeIndex(out.index).tz_localize(getattr(df.index, "tz", None))
+    out = pd.concat([out, df[days >= cut][COLS]])
+    out.index.name = df.index.name
+    return out
+
+
+def resample(df: pd.DataFrame, interval: str) -> pd.DataFrame:
+    rule = {"1wk": "W-MON", "1mo": "MS", "3mo": "QS"}[interval]
+    k = {"label": "left", "closed": "left"} if interval == "1wk" else {}
+    return df.resample(rule, **k).agg({"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}).dropna()

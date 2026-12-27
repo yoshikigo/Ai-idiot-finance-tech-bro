@@ -193,6 +193,10 @@ def history(sym: str, period: str = "1y", interval: str = "1d", start: str | Non
             return _twx_history(sym, period, interval, start, end)
         if sym in twindex.INDEX:
             return twindex.history(sym, period, interval, start, end)
+        old_tw = sym.endswith((".TW", ".TWO")) and (start < twindex.CUT if start else period == "max") and not (end and end <= twindex.CUT)
+        if old_tw and interval in ("1wk", "1mo", "3mo"):  # 週線、月線由修好的日線合成
+            d = history(sym, period, "1d", start, end)
+            return twindex.resample(d, interval) if len(d) else d
         t = _yf().Ticker(sym)
         if start:
             df = t.history(start=start, end=end, interval=interval, auto_adjust=True)
@@ -201,7 +205,8 @@ def history(sym: str, period: str = "1y", interval: str = "1d", start: str | Non
         if len(df) and interval == "1d" and sym.endswith((".TW", ".TWO")):
             df = twindex.fill_ohl(sym.split(".")[0], df)
         df = clean_ohlcv(df) if len(df) else df
-        return fix_splits(df) if interval in ("1d", "1wk") and sym.endswith((".TW", ".TWO")) else df
+        df = fix_splits(df) if interval in ("1d", "1wk") and sym.endswith((".TW", ".TWO")) else df
+        return twindex.rebuild(sym.split(".")[0], df, start) if old_tw and interval == "1d" else df
 
     return cached(key, ttl, load)
 

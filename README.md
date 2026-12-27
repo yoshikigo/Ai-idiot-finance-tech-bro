@@ -529,7 +529,7 @@ curl -XPOST localhost:8130/api/agent/analyze -H 'content-type: application/json'
 | ETF 成分股、基金淨值 | 投信投顧公會、集保結算所開放資料 |
 | 三大法人、融資券、估值、月營收、季財報 | 證交所、櫃買、公開資訊觀測站 |
 | K 線、海外市場、美股財報、交叉匯率 | Yahoo Finance（yfinance，延遲報價） |
-| 櫃買指數（2005 起）、加權／櫃買含息報酬指數（2003／2006 起）、Yahoo 開高低缺漏的台股 | 證交所、櫃買中心，經 [FinMind](https://finmindtrade.com/) 整理；抓不到時用磁碟上最近一次的資料 |
+| 櫃買指數（2005 起）、加權／櫃買含息報酬指數（2003／2006 起）、Yahoo 開高低缺漏的台股、2013 年以前的台股日線（重建） | 證交所、櫃買中心，經 [FinMind](https://finmindtrade.com/) 整理；抓不到時用磁碟上最近一次的資料 |
 | 美股官方申報 | SEC EDGAR（需設定 `FT_SEC_USER_AGENT`） |
 | 美國總經、Fed 淨流動性 | FRED（St. Louis Fed） |
 | FOMC 聲明、紀要、SEP | federalreserve.gov |
