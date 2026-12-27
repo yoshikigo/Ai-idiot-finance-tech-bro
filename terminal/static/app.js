@@ -68,7 +68,7 @@ const KIT_WORD = { "技術": "tech", "技術面": "tech", "技術分析": "tech"
 const MON_FNS = ["WEI", "TW", "TWETF", "FX", "CMDTY", "CRYPTO", "RATES", "MAG7"];
 const MON_TITLE = { MOMO: "動能輪動測試", TRACK: "策略追蹤", SECTOR: "產業分布", TWFX: "台幣匯率", MACRO: "美國總經（FRED）", TWMACRO: "台灣總經", LEDGER: "分析紀錄與檢討", EVENTS: "重大事件", FOCUS: "今日焦點", SC: "供應鏈地圖", HOLD: "我的持股", WEI: "全球指數", TW: "台股焦點", TWETF: "熱門 ETF", FX: "外匯", CMDTY: "商品", CRYPTO: "加密貨幣", RATES: "利率／債券", MAG7: "美股科技", W: "自選清單", HELP: "說明", ETFM: "台股 ETF 總覽", FUNDS: "基金搜尋", WORLD: "世界事件（God's Eye View）", LAB: "策略研究", DATA: "資料庫目錄", COMPOUND: "定期定額複利預測", BREADTH: "市場健康度", TREND: "趨勢選股（Minervini）", DIGEST: "每日摘要", ETFCMP: "ETF 比較", ALERTS: "手機提醒", CAL: "財報與除息行事曆", HOME: "今天", EVOLVE: "策略進化", WHEN: "買賣時機測試", POSSIZE: "部位大小計算機", CHIPS: "籌碼溫度", WEATHER: "市場天氣", TERMS: "名詞小字典" };
 const AI_CMDS = { TA: "tradingagents", HF: "hedgefund", QLIB: "qlib", QL: "qlib", RL: "finrl", FINRL: "finrl", FG: "fingpt", FINGPT: "fingpt", TFM: "timesfm", TIMESFM: "timesfm", KR: "kronos", KRONOS: "kronos", LY: "laya", ASK: "ask", SET: "settings", DCA: "dca" };
-const ZH_CMD = { "動能輪動": "MOMO", "動能": "MOMO", "動能測試": "MOMO", "MACD交叉": "WHEN", "選擇權牆": "WALL", "期權牆": "WALL", "OI牆": "WALL", "時機": "WHEN", "買賣時機": "WHEN", "時機測試": "WHEN", "擇時": "WHEN", "均線交叉": "WHEN", "進化": "EVOLVE", "策略進化": "EVOLVE", "今天": "HOME", "首頁": "HOME", "總覽頁": "HOME", "一頁": "HOME", "一頁看完": "HOME", "行事曆": "CAL", "日曆": "CAL", "除息": "CAL", "除息日": "CAL", "財報日": "CAL", "配息日": "CAL", "到價提醒": "ALERTS", "到價": "ALERTS", "分價量": "VP", "價量分布": "VP", "成交分布": "VP", "支撐壓力": "VP", "疊圖": "CMP", "走勢疊圖": "CMP", "疊加": "CMP", "走勢比較": "CMP", "巨鯨": "WHALE", "巨鯨監控": "WHALE", "鯨魚": "WHALE", "大戶": "WHALE", "現貨流入": "SPOT", "現貨流向": "SPOT", "淨流入": "SPOT", "現貨流入流出": "SPOT", "名詞": "TERMS", "字典": "TERMS", "名詞小字典": "TERMS", "測驗": "QUIZ", "市場天氣": "WEATHER", "天氣": "WEATHER", "法人輪動": "FLOW", "資金輪動": "FLOW", "法人買賣": "FLOW", "資金流向": "FLOW", "歷史規律": "PATTERN", "規律": "PATTERN", "事件研究": "PATTERN", "月份規律": "PATTERN", "月份": "PATTERN", "五窮六絕": "PATTERN", "籌碼溫度": "CHIPS", "外資期貨": "CHIPS", "部位大小": "POSSIZE", "部位": "POSSIZE", "倉位": "POSSIZE", "買多少": "POSSIZE", "手機提醒": "ALERTS", "提醒": "ALERTS", "經濟溫度": "MACRO", "美國經濟": "MACRO", "台灣經濟": "TWMACRO", "ETF比較": "ETFCMP", "比較": "ETFCMP", "恐懼貪婪": "CRYPTO", "恐懼與貪婪": "CRYPTO", "資金費率": "CRYPTO", "每日摘要": "DIGEST", "摘要": "DIGEST", "新聞摘要": "DIGEST", "市場健康度": "BREADTH", "健康度": "BREADTH", "市場廣度": "BREADTH", "廣度": "BREADTH", "趨勢選股": "TREND", "MINERVINI": "TREND", "趨勢樣板": "TREND", "複利": "COMPOUND", "複利預測": "COMPOUND", "複利試算": "COMPOUND", "定期定額預測": "COMPOUND", "時光機": "TIME", "回放": "TIME", "回到過去": "TIME", "輪動": "ROT", "產業輪動": "ROT", "輪動圖": "ROT", "追蹤": "TRACK", "策略追蹤": "TRACK", "模擬追蹤": "TRACK", "產業": "SECTOR", "產業分布": "SECTOR", "類股": "SECTOR", "美股產業": "SECTOR", "台股產業": "SECTOR", "台灣總經": "TWMACRO", "台經": "TWMACRO", "國內總經": "TWMACRO", "景氣燈號": "TWMACRO", "燈號": "TWMACRO", "景氣": "TWMACRO", "總經": "MACRO", "經濟": "MACRO", "美國總經": "MACRO", "FRED": "MACRO", "紀錄": "LEDGER", "分析紀錄": "LEDGER", "歷史紀錄": "LEDGER", "檢討": "LEDGER", "準確度": "LEDGER", "大事": "EVENTS", "重大事件": "EVENTS", "大事記": "EVENTS", "焦點": "FOCUS", "今日焦點": "FOCUS", "每日焦點": "FOCUS", "盤後": "FOCUS", "供應鏈": "SC", "產業鏈": "SC", "產業地圖": "SC", "供應鏈地圖": "SC",
+const ZH_CMD = { "開倉停損": "BOX", "開倉": "BOX", "開倉線": "BOX", "停損線": "BOX", "停損": "BOX", "動能輪動": "MOMO", "動能": "MOMO", "動能測試": "MOMO", "MACD交叉": "WHEN", "選擇權牆": "WALL", "期權牆": "WALL", "OI牆": "WALL", "時機": "WHEN", "買賣時機": "WHEN", "時機測試": "WHEN", "擇時": "WHEN", "均線交叉": "WHEN", "進化": "EVOLVE", "策略進化": "EVOLVE", "今天": "HOME", "首頁": "HOME", "總覽頁": "HOME", "一頁": "HOME", "一頁看完": "HOME", "行事曆": "CAL", "日曆": "CAL", "除息": "CAL", "除息日": "CAL", "財報日": "CAL", "配息日": "CAL", "到價提醒": "ALERTS", "到價": "ALERTS", "分價量": "VP", "價量分布": "VP", "成交分布": "VP", "支撐壓力": "VP", "疊圖": "CMP", "走勢疊圖": "CMP", "疊加": "CMP", "走勢比較": "CMP", "巨鯨": "WHALE", "巨鯨監控": "WHALE", "鯨魚": "WHALE", "大戶": "WHALE", "現貨流入": "SPOT", "現貨流向": "SPOT", "淨流入": "SPOT", "現貨流入流出": "SPOT", "名詞": "TERMS", "字典": "TERMS", "名詞小字典": "TERMS", "測驗": "QUIZ", "市場天氣": "WEATHER", "天氣": "WEATHER", "法人輪動": "FLOW", "資金輪動": "FLOW", "法人買賣": "FLOW", "資金流向": "FLOW", "歷史規律": "PATTERN", "規律": "PATTERN", "事件研究": "PATTERN", "月份規律": "PATTERN", "月份": "PATTERN", "五窮六絕": "PATTERN", "籌碼溫度": "CHIPS", "外資期貨": "CHIPS", "部位大小": "POSSIZE", "部位": "POSSIZE", "倉位": "POSSIZE", "買多少": "POSSIZE", "手機提醒": "ALERTS", "提醒": "ALERTS", "經濟溫度": "MACRO", "美國經濟": "MACRO", "台灣經濟": "TWMACRO", "ETF比較": "ETFCMP", "比較": "ETFCMP", "恐懼貪婪": "CRYPTO", "恐懼與貪婪": "CRYPTO", "資金費率": "CRYPTO", "每日摘要": "DIGEST", "摘要": "DIGEST", "新聞摘要": "DIGEST", "市場健康度": "BREADTH", "健康度": "BREADTH", "市場廣度": "BREADTH", "廣度": "BREADTH", "趨勢選股": "TREND", "MINERVINI": "TREND", "趨勢樣板": "TREND", "複利": "COMPOUND", "複利預測": "COMPOUND", "複利試算": "COMPOUND", "定期定額預測": "COMPOUND", "時光機": "TIME", "回放": "TIME", "回到過去": "TIME", "輪動": "ROT", "產業輪動": "ROT", "輪動圖": "ROT", "追蹤": "TRACK", "策略追蹤": "TRACK", "模擬追蹤": "TRACK", "產業": "SECTOR", "產業分布": "SECTOR", "類股": "SECTOR", "美股產業": "SECTOR", "台股產業": "SECTOR", "台灣總經": "TWMACRO", "台經": "TWMACRO", "國內總經": "TWMACRO", "景氣燈號": "TWMACRO", "燈號": "TWMACRO", "景氣": "TWMACRO", "總經": "MACRO", "經濟": "MACRO", "美國總經": "MACRO", "FRED": "MACRO", "紀錄": "LEDGER", "分析紀錄": "LEDGER", "歷史紀錄": "LEDGER", "檢討": "LEDGER", "準確度": "LEDGER", "大事": "EVENTS", "重大事件": "EVENTS", "大事記": "EVENTS", "焦點": "FOCUS", "今日焦點": "FOCUS", "每日焦點": "FOCUS", "盤後": "FOCUS", "供應鏈": "SC", "產業鏈": "SC", "產業地圖": "SC", "供應鏈地圖": "SC",
   "持股": "HOLD", "我的持股": "HOLD", "庫存": "HOLD", "登入": "HOLD", "走勢": "GP", "K線": "GP", "線圖": "GP", "盤中": "GIP", "概況": "DES", "資料": "DES", "新聞": "N", "財報": "FA",
   "自選": "W", "台股": "TW", "全球": "WEI", "世界": "WORLD", "事件": "WORLD", "上帝視角": "WORLD", "地緣": "WORLD", "指數": "WEI", "美股": "MAG7", "外匯": "FX", "匯率": "TWFX", "台幣": "TWFX", "台幣匯率": "TWFX", "換匯": "TWFX", "商品": "CMDTY", "原物料": "CMDTY",
   "利率": "RATES", "加密": "CRYPTO", "說明": "HELP", "幫助": "HELP", "研究": "LAB", "策略": "LAB", "回測": "LAB", "選股": "LAB", "策略研究": "LAB", "資料庫": "DATA", "目錄": "DATA", "基金": "FUND", "熱門ETF": "TWETF", "ETF排行": "ETF",
@@ -295,6 +295,12 @@ async function run(raw) {
     if (!sec || isFund(sec)) { flash(`找不到「${w}」`); return; }
     if (!wallOk(sec)) flash("台股個股和 ETF 沒有這份資料，改看台股大盤");
     return setPane(target, { fn: "GP", sec: wallOk(sec) ? sec : "^TWII", wall: true, vp: false });
+  }
+  if (head === "BOX" || (t.length > 1 && alias(t[t.length - 1]) === "BOX")) {
+    const w = (head === "BOX" ? tail : t.slice(0, -1)).join(" ");
+    const sec = w ? await resolveSec(w) : S.panes[target].sec || "2330.TW";
+    if (!sec || isFund(sec)) { flash(`找不到「${w}」`); return; }
+    return setPane(target, { fn: "GP", sec, box: true });
   }
   if (head === "HELP" || head === "?") return setPane(target, { fn: "HELP" });
   if (head === "W" && !tail.length) return setPane(target, { fn: "W" });
@@ -1129,6 +1135,47 @@ function drawWall(card, d) {
     h("p", { class: "five-ft" }, `資料來源：${d.source}，每天更新，不是即時。只算 ${d.within} 天內到期、離現價 ${d.span}% 以內的。整數價位本來就比較多人選，牆也常被突破。這裡只數張數，沒有估計造市商會怎麼避險（GEX）。不是買賣建議。`)].filter(Boolean));
 }
 
+/* ---------- 開倉線與停損線：規則算的兩個價位，可以改成自己的；金額和改過的價位只留在瀏覽器 */
+function drawBox(card, d, i, lines) {
+  const K = "ft.box." + d.symbol, get = () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch (e) { return {}; } }, my = get();
+  const n = (d.ai && d.ai.notes) || {}, r = d.record, dp = d.close >= 10 ? 2 : 4, fx = (v) => String(+(+v).toFixed(dp)), c1 = (v) => pct(v, 1), again = (c, x) => drawBox(c, x, i, lines);
+  let loss = "5000"; try { loss = localStorage.getItem("ft.boxLoss") || loss; } catch (e) {}
+  const num = (label, v) => { const el = h("input", { type: "text", inputmode: "decimal", value: v }); return [el, h("label", { class: "cp-f" }, h("span", {}, label), h("span", { class: "cp-i" }, el))]; };
+  const [e1, f1] = num("開倉價", fx(my.entry || d.entry)), [e2, f2] = num("停損價", fx(my.stop || d.stop)), [e3, f3] = num("最多願意賠（台幣）", loss);
+  const out = h("div", { "aria-live": "polite" }), val = (el) => +el.value.replace(/,/g, "");
+  const alarm = (kind, label, el) => h("button", { class: "btn ghost", type: "button", onclick: async (ev) => { const b = ev.target; b.disabled = true;
+    try { const x = await api("/api/alerts/price", { method: "POST", json: { s: d.symbol, kind, v: val(el) } }); b.textContent = "已設定 ✓"; if (x.already) flash("現在已經符合條件，要先離開、再碰到才會提醒"); } catch (e) { flash(e.message); b.disabled = false; } } }, label);
+  const calc = (save) => {
+    const a = val(e1), b = val(e2), m = val(e3);
+    if (!(a > 0 && b > 0 && b < a)) { out.replaceChildren(h("p", { class: "five-err" }, "停損價要比開倉價低，而且都要大於 0。")); return; }
+    const own = e1.value !== fx(d.entry) || e2.value !== fx(d.stop);
+    if (save) try { if (own) localStorage.setItem(K, JSON.stringify({ entry: a, stop: b })); else localStorage.removeItem(K); if (m > 0) localStorage.setItem("ft.boxLoss", String(m)); } catch (e) {}
+    lines(a, b);
+    const risk = (1 - b / a) * 100 + d.fee, one = d.rate ? a * d.rate : null, sh = one && m > 0 ? Math.floor(m / (risk / 100) / one / d.unit + 1e-9) * d.unit : 0;
+    out.replaceChildren(...[own ? h("p", { class: "muted" }, "現在是你自己改的價位。") : null,
+      h("p", {}, "買在開倉價、賣在停損價，連手續費和稅大約賠 ", h("b", {}, `${nf(risk, 1)}%`), "。"),
+      d.index ? h("p", { class: "muted" }, "指數不能直接買，只能當參考。") : !d.rate ? h("p", { class: "muted" }, "現在抓不到匯率，沒辦法換算台幣。")
+        : !(m > 0) ? null : sh > 0 ? h("p", { class: "ps-big" }, "最多買 ", h("b", {}, `${nf(sh, d.unit < 1 ? 6 : 0)} ${d.unit < 1 ? "顆" : "股"}`), h("span", { class: "muted" }, `　約 ${nf(sh * one, 0)} 元，錯了大約賠 ${nf(sh * one * risk / 100, 0)} 元`))
+          : h("p", { class: "five-vd" }, `一股約 ${nf(one, 0)} 元，照這兩個價位，賠到 ${nf(m, 0)} 元以內買不到 1 股。`)].filter(Boolean));
+  };
+  let tid = 0; [e1, e2, e3].forEach((el) => el.addEventListener("input", () => { clearTimeout(tid); tid = setTimeout(() => calc(true), 400); }));
+  const L = d.last;
+  card.replaceChildren(...[
+    h("div", { class: "five-hd" }, h("h4", {}, "開倉線與停損線"), h("span", { class: "five-d" }, d.label), h("span", { class: "muted" }, `資料到 ${d.as_of}`), h("span", { class: "grow" }), ...cardAsk("boxline", d, card, again)),
+    h("div", { class: "ranges" }, h("span", { class: "muted" }, "看最近幾天的高低點："), ...[20, 60, 120].map((k) => h("button", { class: k === d.n ? "on" : "", onclick: () => { S.panes[i].boxN = k; savePanes(); renderPane(i); } }, `${k} 天`))),
+    h("p", { class: "five-vd" }, d.text), d.low ? h("p", { class: "muted" }, "現在的價格已經在停損線下面，這套規則不會在這裡進場。") : null, aiNote(n.summary),
+    h("div", { class: "five-list" }, ...d.items.map((it) => cardRow(it, n[it.key]))),
+    h("div", { class: "five-bt" }, h("h5", {}, "改成你自己的數字"), h("div", { class: "cp-g" }, f1, f2, f3), out,
+      h("div", { class: "al-act" }, alarm("above", "漲到開倉價提醒我", e1), alarm("below", "跌到停損價提醒我", e2), h("button", { class: "btn ghost", type: "button", onclick: () => { e1.value = fx(d.entry); e2.value = fx(d.stop); calc(true); } }, "用規則算的")),
+      h("p", { class: "muted" }, "價位和金額只存在這個瀏覽器，不會給 AI。提醒每天收盤後檢查一次，不會幫你下單，也不是即時停損。")),
+    h("div", { class: "five-bt" }, h("h5", {}, "以前這樣做有用嗎？"), r ? h("p", { class: "five-vd" }, r.text) : h("p", {}, "這檔突破的次數太少，還不能下結論。"), aiNote(n.record),
+      r ? h("div", { class: "hold-scroll" }, h("table", { class: "five-tb" }, h("tbody", {}, ...[["突破次數", `${r.n} 次（${r.since} 以來）`], ["賺錢的比例", `${nf(r.win, 0)}%`], ["碰到停損", `${nf(r.hit, 0)}%`], [`假突破（${d.back} 天內跌回去）`, `${nf(r.fake, 0)}%`], ["賺的時候平均", r.avg_win == null ? "—" : c1(r.avg_win)], ["賠的時候平均", r.avg_loss == null ? "—" : c1(r.avg_loss)], ["最慘的一次", c1(r.worst)]].map(([a, b]) => h("tr", {}, h("td", {}, a), h("td", {}, b)))))) : null,
+      L ? h("p", { class: "muted" }, `最近一次突破是 ${L.day}（開倉線 ${nf(L.entry, dp)}、停損線 ${nf(L.stop, dp)}），` + (L.open ? `到現在 ${c1(L.r)}，還沒碰到停損。` : `${L.hit ? `${L.end} 碰到停損` : `抱滿 ${d.hold} 天到 ${L.end}`}，結果 ${c1(L.r)}。`)) : null),
+    n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai),
+    h("p", { class: "five-ft" }, `檢查方式：收盤站上開倉線，隔天開盤買；碰到停損線就賣，沒碰到就抱 ${d.hold} 個交易日。和隨便挑日子買、用一樣遠的停損比 500 次。成本：${d.cost}。定期定額是跌了照樣買，不需要這兩條線。這是固定規則算出來的價位，不是叫你買賣。`)].filter(Boolean));
+  calc(false);
+}
+
 /* ---------- 走勢疊圖：其他標的從同一天、同一個起點畫在走勢圖上 */
 const CMP_MAX = 5;                                   // 主角＋最多 4 檔
 function cmpDef(sec) {
@@ -1212,6 +1259,7 @@ async function renderGP(i, body, p) {
     h("button", { class: kdOn(p) ? "on" : "", title: "K 值說明：在哪一區、以前各區之後怎樣、等 K 值掉下來再買有沒有比較好", onclick: () => { S.panes[i].kd = !kdOn(p); renderPane(i); } }, "K 值"),
     h("button", { class: p.vp ? "on" : "", title: "分價量：成交量集中在哪些價位，常被當成支撐、壓力（附歷史檢查）", onclick: () => { S.panes[i].vp = !p.vp; S.panes[i].wall = false; savePanes(); renderPane(i); } }, "分價量"),
     wallOk(p.sec) ? h("button", { class: p.wall ? "on" : "", title: "選擇權牆：還沒結清的選擇權集中在哪些價位", onclick: () => { S.panes[i].wall = !p.wall; S.panes[i].vp = false; savePanes(); renderPane(i); } }, "選擇權牆") : "",
+    h("button", { class: p.box ? "on" : "", title: "開倉線與停損線：突破哪裡才算開倉、跌到哪裡就認錯，附以前有沒有用", onclick: () => { S.panes[i].box = !p.box; savePanes(); renderPane(i); } }, "開倉停損"),
     h("button", { class: p.cmp ? "on" : "", title: "疊圖：把大盤或其他標的疊上來，從同一天開始比漲跌幅", onclick: () => { S.panes[i].cmp = p.cmp ? "" : cmpDef(p.sec); savePanes(); renderPane(i); } }, "疊圖"),
     h("button", { title: "到價提醒：漲到、跌到、站上或跌破均線時，傳到手機", onclick: () => setPane(i, { fn: "ALERTS", alS: ecCode(p.sec) }) }, "設提醒"),
     h("button", { title: "買賣時機測試：用均線、KD 等規則進出，真的比一直抱著好嗎", onclick: () => setPane(i, { fn: "WHEN", whS: p.sec }) }, "測時機"),
@@ -1221,16 +1269,19 @@ async function renderGP(i, body, p) {
   body.append(head, ranges, tools, box);
   const cmpBar = !intraday && p.cmp ? h("div", { class: "cmp-bar" }) : null;
   if (cmpBar) { body.insertBefore(cmpBar, tools); cmpChips(i, cmpBar, p); }
-  let vpData = null, cmpData = null, wallData = null;
+  let vpData = null, cmpData = null, wallData = null, boxPx = null, boxSt = null;
   const wall = p.wall && wallOk(p.sec);
   if (!intraday) {
-    if (emaOn(p) || kdOn(p) || p.beta || p.vp || wall || p.cmp || fiveOn(p)) body.classList.add("with-five");
+    if (emaOn(p) || kdOn(p) || p.beta || p.vp || wall || p.box || p.cmp || fiveOn(p)) body.classList.add("with-five");
     if (p.cmp) { const c = h("section", { class: "five plain", "aria-label": "走勢疊圖" }, h("div", { class: "loading" }, "計算漲跌幅"));
       cmpData = api(`/api/overlay?${new URLSearchParams({ s: [p.sec, ...cmpList(p)].join(","), n: cur[1] })}`); body.append(c);
       cmpData.then((d) => drawOverlay(c, d)).catch((e) => { c.innerHTML = `<div class="hint">疊圖：${esc(e.message)}</div>`; }); }
     if (p.vp) { const c = h("section", { class: "five plain", "aria-label": "分價量" }, h("div", { class: "loading" }, "計算分價量"));
       vpData = api(`/api/vprofile?${new URLSearchParams({ s: p.sec, n: cur[1] })}`); body.append(c);
       vpData.then((d) => drawVp(c, d)).catch((e) => { c.innerHTML = `<div class="hint">分價量：${esc(e.message)}</div>`; }); }
+    if (p.box) { const c = h("section", { class: "five plain", "aria-label": "開倉線與停損線" }, h("div", { class: "loading" }, "計算開倉線和停損線")); body.append(c);
+      const lines = (a, b) => { boxPx = [a, b]; if (boxSt && (S.charts.get(i) || {}).kc === boxSt) kcBox(boxSt, a, b); };
+      api(`/api/boxline?${new URLSearchParams({ s: p.sec, n: p.boxN || 20 })}`).then((d) => { if (c.isConnected) drawBox(c, d, i, lines); }).catch((e) => { c.innerHTML = `<div class="hint">開倉線與停損線：${esc(e.message)}</div>`; }); }
     if (wall) { const c = h("section", { class: "five plain", "aria-label": "選擇權牆" }, h("div", { class: "loading" }, "整理選擇權資料，第一次約十幾秒"));
       wallData = api(`/api/walls?${new URLSearchParams({ s: p.sec })}`); body.append(c);
       wallData.then((d) => drawWall(c, d)).catch((e) => { c.innerHTML = `<div class="hint">選擇權牆：${esc(e.message)}</div>`; }); }
@@ -1253,6 +1304,7 @@ async function renderGP(i, body, p) {
     kcCreate(i, box, rows, { sec: p.sec, interval: cur[2], intraday });
     const st0 = (S.charts.get(i) || {}).kc, live = () => st0 && (S.charts.get(i) || {}).kc === st0;
     if (vpData) vpData.then((d) => { if (live()) kcVolume(st0, d); }).catch(() => {});
+    if (p.box) { boxSt = st0; if (boxPx && live()) kcBox(st0, ...boxPx); }
     if (wallData) wallData.then((d) => { if (live()) kcWalls(st0, d); }).catch(() => {});
     if (cmpData) cmpData.then((d) => { if (live()) cmpPaint(st0, cmpBar, d); }).catch(() => {});
     if (p.fc && !intraday) overlayForecast(i, p.sec, p.fc, legend);
@@ -2070,6 +2122,7 @@ function renderHelp(i, body) {
     <tr><td>行事曆（行事曆 2330 NVDA）</td><td>自選清單接下來 45 天的除息日、財報日和經濟大事</td></tr>
     <tr><td>手機提醒</td><td>從高點跌很多、景氣燈號變色、ETF 溢價過高時，透過 Hermes 傳到 LINE／Signal</td></tr>
     <tr><td>分價量 2330</td><td>成交量集中在哪些價位，常被當成支撐、壓力；附「真的會撐住嗎」歷史檢查</td></tr>
+    <tr><td>開倉 2330（停損 2330）</td><td>突破哪裡才算開倉、跌到哪裡就認錯：兩條線畫在走勢圖上，可以改成自己的數字、算最多買幾股、設手機提醒，附以前有沒有用</td></tr>
     <tr><td>選擇權牆 SPY（NVDA、BTC、大盤）</td><td>還沒結清的選擇權集中在哪些價位，常被說成比較難突破；每天存檔，累積夠了檢查是不是真的</td></tr>
     <tr><td>疊圖 2330 0050 大盤</td><td>把最多 4 檔疊在同一張走勢圖，從同一天開始比漲跌幅</td></tr>
     <tr><td>ETF比較 0050 0056 VOO</td><td>2～12 檔從同一天開始比：總報酬、只看股價、殖利率、中途最大跌幅</td></tr>

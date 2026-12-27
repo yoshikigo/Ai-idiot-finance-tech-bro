@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, Res
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import alerts, beta, brief, chips, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, pattern, rotation, stratlab, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, possize, sectors, spotflow, supplychain, twindex, twmacro, twmarket, weather, whales, world, zhtw, overlay, vprofile, divcal, home, timing, walls, momo
+from ft_common import alerts, beta, brief, chips, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, pattern, rotation, stratlab, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, possize, sectors, spotflow, supplychain, twindex, twmacro, twmarket, weather, whales, world, zhtw, overlay, vprofile, divcal, home, timing, walls, momo, boxline
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -1199,6 +1199,8 @@ def _card_read(kind: str, s: str, n: str | None = None) -> dict:
             return timing.read(sym, n or "ma")
         if kind == "momo":
             return momo.read(sym.split(","), n or "6-1")
+        if kind == "boxline":
+            return boxline.read(sym, n or 20)
         if kind == "walls":
             return walls.read(sym)
         if kind == "vprofile":
@@ -1230,7 +1232,7 @@ def _card(kind: str, s: str, n: str | None = None) -> dict:
     try:
         ai = json.loads(_card_file(kind, r).read_text())
         if ai.get("as_of") == r["as_of"]:
-            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key, "kd": kd.key, "rotation": rotation.key, "time": timemachine.key, "etfcmp": etfcmp.key, "cryptomood": cryptomood.key, "econtemp": econtemp.key, "chips": chips.key, "weather": weather.key, "whales": whales.key, "spotflow": spotflow.key, "vprofile": vprofile.key, "overlay": overlay.key, "divcal": divcal.key, "home": home.key, "timing": timing.key, "walls": walls.key, "momo": momo.key, "evstudy": pattern.evstudy.key, "season": pattern.season.key}[kind](r)
+            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key, "kd": kd.key, "rotation": rotation.key, "time": timemachine.key, "etfcmp": etfcmp.key, "cryptomood": cryptomood.key, "econtemp": econtemp.key, "chips": chips.key, "weather": weather.key, "whales": whales.key, "spotflow": spotflow.key, "vprofile": vprofile.key, "overlay": overlay.key, "divcal": divcal.key, "home": home.key, "timing": timing.key, "walls": walls.key, "momo": momo.key, "boxline": boxline.key, "evstudy": pattern.evstudy.key, "season": pattern.season.key}[kind](r)
             r["ai"] = {**zhtw.walk(ai), "stale": ai.get("key") != key}
     except (OSError, ValueError):
         pass
@@ -1245,7 +1247,7 @@ async def _card_ai(kind: str, req: Request) -> dict:
     r = await run_in_threadpool(_card_read, kind, str(b.get("s") or ""), str(b.get("n") or "") or None)
     llm = ollama.resolve(llm_block(load_settings()), "ask")
     try:
-        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta, "kd": kd, "rotation": rotation, "time": timemachine, "etfcmp": etfcmp, "cryptomood": cryptomood, "econtemp": econtemp, "chips": chips, "weather": weather, "whales": whales, "spotflow": spotflow, "vprofile": vprofile, "overlay": overlay, "divcal": divcal, "home": home, "timing": timing, "walls": walls, "momo": momo, "evstudy": pattern.evstudy, "season": pattern.season}[kind].explain, r, llm)
+        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta, "kd": kd, "rotation": rotation, "time": timemachine, "etfcmp": etfcmp, "cryptomood": cryptomood, "econtemp": econtemp, "chips": chips, "weather": weather, "whales": whales, "spotflow": spotflow, "vprofile": vprofile, "overlay": overlay, "divcal": divcal, "home": home, "timing": timing, "walls": walls, "momo": momo, "boxline": boxline, "evstudy": pattern.evstudy, "season": pattern.season}[kind].explain, r, llm)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except Exception as e:  # noqa: BLE001
@@ -1361,6 +1363,17 @@ def api_momo(s: str, n: str = "6-1"):
 @app.post("/api/momo/ai")
 async def api_momo_ai(req: Request):
     return await _card_ai("momo", req)
+
+
+@app.get("/api/boxline")
+def api_boxline(s: str, n: str = "20"):
+    """開倉線與停損線：最近 n 天（20、60、120）的最高點和最低點，附突破以前有沒有用。"""
+    return _card("boxline", s, n)
+
+
+@app.post("/api/boxline/ai")
+async def api_boxline_ai(req: Request):
+    return await _card_ai("boxline", req)
 
 
 @app.get("/api/walls")

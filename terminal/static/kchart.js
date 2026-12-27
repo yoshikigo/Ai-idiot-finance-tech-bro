@@ -206,8 +206,8 @@ function kcRegister() {
   k.registerOverlay({
     name: "ftWall", totalStep: 2, lock: true, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
     createPointFigures: ({ overlay, yAxis, bounding }) => {
-      const e = overlay.extendData; if (!e || !yAxis || !bounding || !e.bars.length) return [];
-      const top = Math.max(...e.bars.map((b) => b.c + b.p)), W = bounding.width * 0.24, out = [];
+      const e = overlay.extendData; if (!e || !yAxis || !bounding) return [];
+      const top = Math.max(1, ...e.bars.map((b) => b.c + b.p)), W = bounding.width * 0.24, out = [];
       const ys = e.bars.map((b) => yAxis.convertToPixel(b.k)), gap = ys.length > 1 ? Math.abs(ys[0] - ys[ys.length - 1]) / (ys.length - 1) : 6, H = Math.max(1, Math.min(9, gap - 1));
       e.bars.forEach((b, q) => {
         if (ys[q] < 0 || ys[q] > bounding.height) return;
@@ -218,7 +218,8 @@ function kcRegister() {
         }
       });
       for (const l of e.lines) { const y = yAxis.convertToPixel(l.v);
-        out.push({ type: "line", attrs: { coordinates: [{ x: 0, y }, { x: bounding.width, y }] }, styles: { color: l.color, size: 1, style: "dashed", dashedValue: [5, 4] }, ignoreEvent: true }); }
+        out.push({ type: "line", attrs: { coordinates: [{ x: 0, y }, { x: bounding.width, y }] }, styles: { color: l.color, size: 1, style: "dashed", dashedValue: [5, 4] }, ignoreEvent: true });
+        if (l.tag) out.push({ type: "text", attrs: { x: 8, y: y + (l.below ? 3 : -3), text: l.tag, align: "left", baseline: l.below ? "top" : "bottom" }, styles: { color: "#fff", backgroundColor: l.color, paddingLeft: 7, paddingRight: 7, paddingTop: 3, paddingBottom: 3, size: 12, borderRadius: 4 }, ignoreEvent: true }); }
       return out;
     },
     createYAxisFigures: ({ overlay, yAxis }) => {
@@ -485,6 +486,14 @@ function kcWalls(st, d) {
   const last = st.data[st.data.length - 1], colors = kcWallColors();
   st.kc.createOverlay({ name: "ftWall", groupId: "wall", lock: true, zLevel: -1, points: [{ timestamp: last.timestamp, value: last.close }],
     extendData: { bars: d.bars, colors, lines: [d.call && { v: d.call.strike, color: colors[0] }, d.put && { v: d.put.strike, color: colors[1] }].filter(Boolean) } });
+}
+
+/* 開倉線、停損線：線的顏色不用紅綠，那是漲跌 */
+const kcBoxColors = () => ["#7a3ff2", "#c2570c"];
+function kcBox(st, entry, stop) {
+  st.kc.removeOverlay({ groupId: "box" });
+  const last = st.data[st.data.length - 1], [a, b] = kcBoxColors();
+  st.kc.createOverlay({ name: "ftWall", groupId: "box", lock: true, points: [{ timestamp: last.timestamp, value: last.close }], extendData: { bars: [], colors: [a, b], lines: [{ v: entry, color: a, tag: "開倉" }, { v: stop, color: b, tag: "停損", below: true }] } });
 }
 
 /* markers: {time:"YYYY-MM-DD", position, color, shape, text, evs?} — placed on that bar's high/low */

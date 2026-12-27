@@ -130,6 +130,10 @@ async def main(only):
             await cmd(pg, "選擇權牆 SPY", 5000)
             await shot(pg, "51-walls")
             await pg.evaluate("S.panes[0].wall = false")
+        if want("53-boxline"):
+            await cmd(pg, "開倉 2330", 5000)
+            await shot(pg, "53-boxline")
+            await pg.evaluate("S.panes[0].box = false")
         if want("46-overlay"):
             await cmd(pg, "疊圖 2330 0050 含息大盤 NVDA", 6000)
             await shot(pg, "46-overlay")
