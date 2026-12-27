@@ -148,7 +148,8 @@ async function boot() {
     // 沒選過時：寬度不到 1600 的簡潔版面先收起 AI 欄，把空間留給主內容
     if (sc === "1" || (sc === null && S.clean && window.innerWidth < 1600)) $("#main").classList.add("side-closed");
   } catch (e) {}
-  if (window.matchMedia("(max-width: 820px)").matches) $("#main").classList.add("side-closed");
+  if (S.clean) { try { S.sideFull = localStorage.getItem("ft.sideFull") !== "0"; } catch (e) { S.sideFull = true; } document.body.classList.toggle("side-full", S.sideFull); }
+  if (S.sideFull || window.matchMedia("(max-width: 820px)").matches) $("#main").classList.add("side-closed");
   buildFkeys();
   if (S.clean) buildNav();
   buildPanes();
@@ -433,6 +434,7 @@ function setPane(i, patch) {
     document.body.classList.remove("nav-open");
     $("#suggest").classList.add("hidden");
   }
+  if (sideCovers()) toggleSide(false);              // AI 整頁開著時，去別的頁就把它收起來
   Object.assign(S.panes[i], patch);
   savePanes();
   setFocus(i);
@@ -2123,13 +2125,21 @@ async function tape() {
 }
 
 /* ------------------------------------------------------------ side panel */
+const sideCovers = () => !!S.sideFull && !$("#main").classList.contains("side-closed");
+/* 整頁：AI 蓋住中間的頁面（下面那頁還在，返回時不用重新載入）；並排：放在右側 */
+function setSideFull(on) {
+  S.sideFull = on; document.body.classList.toggle("side-full", on);
+  try { localStorage.setItem("ft.sideFull", on ? "1" : "0"); } catch (e) {}
+  toggleSide(true); renderTabs();
+}
 function toggleSide(force) {
   const m = $("#main");
   const closed = force === undefined ? !m.classList.contains("side-closed") : !force;
   m.classList.toggle("side-closed", closed);
   $("#toggleSide").textContent = closed ? "AI ◂" : "AI ▸";
   document.body.classList.toggle("side-shut", closed);
-  try { localStorage.setItem("ft.sideClosed", closed ? "1" : "0"); } catch (e) {}
+  if (S.clean) { $("#panes").inert = sideCovers(); navActive(); renderNavEngines(); }
+  if (!S.sideFull) try { localStorage.setItem("ft.sideClosed", closed ? "1" : "0"); } catch (e) {}
   setTimeout(() => S.charts.forEach((c) => c.fit && c.fit()), 50);
 }
 $("#toggleSide").addEventListener("click", () => toggleSide());
@@ -2464,6 +2474,7 @@ function longTable(t) {
     const btn = why.length > 110 ? h("button", { type: "button", class: "rn-more", "aria-expanded": "false", onclick: () => {
       const on = p.classList.toggle("open"); btn.textContent = on ? "收起" : "看全文"; btn.setAttribute("aria-expanded", String(on)); } }, "看全文") : null;
     if (!btn) p.classList.add("open");
+    else new ResizeObserver(() => { if (!p.classList.contains("open")) btn.hidden = p.scrollHeight <= p.clientHeight + 1; }).observe(p);   // 夠寬、三行就放得下時不用按鈕
     return [hd, h("div", { class: "rn" },
       h("div", { class: "rn-hd" }, h("b", {}, txt(r[1])), ...r.slice(2, L).map((v, k) => (txt(v) && txt(v) !== "—" ? h("span", { class: k ? "muted" : "rn-sig " + cellColor(txt(v)) }, k ? `${t.columns[k + 2]} ` : "", k ? h("em", {}, txt(v)) : txt(v)) : null))),
       why && why !== "—" ? p : null, btn)];
@@ -5454,7 +5465,7 @@ function buildNav() {
 }
 
 function navActive() {
-  const p = S.panes[0] || {};
+  const over = sideCovers(), p = over ? { fn: S.sideTab === "dca" ? "DCA" : "" } : S.panes[0] || {};
   const fn = PANE_FNS.includes(p.fn) || p.fn === "FUNDD" ? "" : p.fn === "SECTOR" && p.secView === "rot" ? "ROT" : p.fn === "SECTOR" && p.secView === "flow" ? "FLOW" : p.fn === "CRYPTO" && p.cxV ? { whale: "WHALE", spot: "SPOT" }[p.cxV] : p.fn;
   $$("#nav .nav-it[data-fn]").forEach((b) => b.classList.toggle("on", b.dataset.fn === fn));
   $$("#navWatch .nav-it").forEach((b) => b.classList.toggle("on", b.dataset.sym === p.sec && PANE_FNS.includes(p.fn)));
@@ -5519,10 +5530,12 @@ function renderSideHead(tabs, busy) {
   const nBusy = S.engines.filter((e) => busy(e.name)).length;
   const strip = sideStrip(busy);
   tabs.append(h("div", { class: "side-hd" },
-    h("b", {}, "AI 助理"),
+    S.sideFull ? h("button", { class: "side-back", type: "button", title: "回到剛才的頁面（Ctrl+B）", onclick: () => toggleSide(false) }, "‹ 返回") : null,
+    h("b", {}, S.sideFull ? { ask: "AI 對話", dca: "定期定額", settings: "設定" }[S.sideTab] || SHORT[S.sideTab] || "AI 助理" : "AI 助理"),
     nBusy ? h("span", { class: "side-busy" }, h("span", { class: "dot busy" }), `${nBusy} 個工作進行中`) : null,
     h("span", { class: "grow" }),
-    h("button", { class: "side-x", title: "收起（Ctrl+B）", onclick: () => toggleSide(false) }, "✕")), strip);
+    h("button", { class: "side-mode", type: "button", title: S.sideFull ? "改成放在右側，可以邊看走勢邊用" : "改成整頁顯示，比較好讀", onclick: () => setSideFull(!S.sideFull) }, S.sideFull ? "放到右側" : "整頁顯示"),
+    S.sideFull ? null : h("button", { class: "side-x", title: "收起（Ctrl+B）", onclick: () => toggleSide(false) }, "✕")), strip);
   strip.place();
 }
 
