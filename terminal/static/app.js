@@ -6118,7 +6118,7 @@ async function renderWhen(i, body, p) {
   const inp = h("input", { type: "text", placeholder: "換一檔：0050、台積電、VOO、BTC", "aria-label": "要測試哪一檔" });
   const find = h("form", { class: "tr-find", onsubmit: async (e) => { e.preventDefault(); if (!inp.value.trim()) return; const s = await resolveSec(inp.value); if (!s || isFund(s)) { msg.textContent = `找不到「${inp.value}」`; return; } setPane(i, { whS: s }); } }, inp, h("button", { class: "btn ghost", type: "submit" }, "測試"), msg);
   const bar = h("div", { class: "ranges" }, ...WHEN_R.map(([k, l]) => h("button", { class: k === rule ? "on" : "", onclick: () => setPane(i, { whR: k }) }, l)));
-  const card = h("section", { class: "five plain rot" }, h("div", { class: "loading" }, `${showName(sec)}：試幾千組數字，再把漲跌順序打亂 199 次比對。第一次大約要十幾秒到半分鐘`));
+  const card = h("section", { class: "five plain rot" }, h("div", { class: "loading" }, `${showName(sec)}：試幾千組數字，再把漲跌順序打亂 199 次比對。第一次大約要幾秒到二十秒，看電腦有幾顆核心`));
   body.replaceChildren(find, bar, card);
   if (rule === "all") return whenAll(i, card, sec);
   try { const d = await api(`/api/timing?${new URLSearchParams({ s: sec, n: rule })}`); if (card.isConnected) drawWhen(card, d); }
@@ -6130,7 +6130,7 @@ async function whenAll(i, card, sec) {
   const go = h("button", { class: "btn", type: "button" }, "開始比較");
   card.replaceChildren(h("div", { class: "five-hd" }, h("h4", {}, `${showName(sec)}：哪一種指標比較有用？`)),
     h("p", {}, "網路上常看到「某某指標最爛、某某指標最強」的排名。這裡用同一套考試，讓你自己看。"),
-    h("p", { class: "muted" }, "七種要算一到三分鐘，今天算過的會直接用。"), go, st, out);
+    h("p", { class: "muted" }, "七種大約要半分鐘到兩分鐘，今天算過的會直接用。"), go, st, out);
   const draw = () => { rows.sort((a, b) => (b.d ? b.pass : -1) - (a.d ? a.pass : -1) || (b.d ? b.gap : 0) - (a.d ? a.gap : 0));
     const hold = (rows.find((r) => r.d) || {}).d;
     out.replaceChildren(h("div", { class: "hold-scroll" }, h("table", { class: "five-tb pt-tb" }, h("thead", {}, h("tr", {}, h("th", {}, "規則"), h("th", {}, "過幾關"), h("th", {}, "以前：每年"), h("th", {}, "沒看過的：每年"), h("th", {}, "最多跌"), h("th", {}, "空手時間"))),

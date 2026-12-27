@@ -129,3 +129,25 @@ def test_volume_rule_needs_volume(monkeypatch):
     monkeypatch.setattr(market, "history", lambda *a, **k: _df().assign(Volume=0))
     with pytest.raises(ValueError, match="成交量"):
         T._read("TWD=X", "vol", 9)
+
+
+def test_workers_give_the_same_answer_and_failures_fall_back(monkeypatch):
+    df = _df()
+    base, g = df[["Open", "High", "Low", "Close"]].iloc[:1200], np.random.default_rng(3)
+    orders = [g.permutation(1199) for _ in range(60)]
+    want = T.tops("ma", base, orders, .001, .003)
+    monkeypatch.setenv("FT_TIMING_WORKERS", "3")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    real, calls = T.subprocess.run, []
+
+    def spy(*a, **k):
+        x = real(*a, **k)
+        calls.append(x.returncode)
+        assert not any("KEY" in q or "TOKEN" in q for q in k["env"])
+        return x
+    monkeypatch.setattr(T.subprocess, "run", spy)
+    assert T._tops("ma", base, orders, .001, .003) == want and calls == [0, 0, 0]
+    monkeypatch.setattr(T.sys, "executable", "/nonexistent")
+    assert T._tops("ma", base, orders, .001, .003) == want
+    monkeypatch.setenv("FT_TIMING_WORKERS", "x")
+    assert 1 <= T.workers() <= 8

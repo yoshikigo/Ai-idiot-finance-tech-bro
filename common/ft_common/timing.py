@@ -8,7 +8,14 @@
 from __future__ import annotations
 
 import hashlib
+import logging
+import os
+import pickle
+import subprocess
+import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -18,6 +25,7 @@ from . import etfcmp, five, market, twmarket
 YEARS, MIN_DAYS, SEAL, SHUF = 20, 1000, .2, 199
 TRADES = 5                              # 前 80% 裡至少要完整買賣這麼多次，才算一組有效的數字
 _run = threading.Lock()
+log = logging.getLogger("ft.timing")
 _ma = np.arange
 RULES = {
     "ma": {"name": "均線交叉", "a": "短天期", "b": "長天期", "A": _ma(1, 61), "B": _ma(5, 251, 5), "say": lambda a, b: (f"股價站上 {b} 日均線就買，跌破就賣" if a == 1 else f"{a} 日均線在 {b} 日均線上面就抱著，掉到下面就賣"),
@@ -43,9 +51,11 @@ def costs(sym: str) -> tuple[float, float, str]:
 
 def _hold(e: np.ndarray) -> np.ndarray:
     """事件 1＝買、-1＝賣、0＝沒事 → 每天收盤時想不想抱著（沿用最近一次事件）。"""
-    ix = np.where(e != 0, np.arange(len(e))[:, None], -1)
-    np.maximum.accumulate(ix, axis=0, out=ix)
-    return (np.take_along_axis(e, np.maximum(ix, 0), 0) > 0) & (ix >= 0)
+    # 每個事件編號 2×(第幾天＋1)＋(買＝1)，往下取最大值就是最近一次事件，單數代表是買
+    n = np.arange(1, len(e) + 1, dtype=np.int16 if len(e) < 16000 else np.int32)[:, None] * 2
+    v = np.where(e != 0, n + (e > 0), 0).astype(n.dtype, copy=False)
+    np.maximum.accumulate(v, axis=0, out=v)
+    return (v & 1).astype(bool)
 
 
 def positions(rule: str, df: pd.DataFrame, only: tuple[int, int] | None = None):
@@ -153,11 +163,11 @@ def _smooth(g: np.ndarray) -> np.ndarray:
 
 
 def shuffled(df: pd.DataFrame, rng) -> pd.DataFrame:
-    """把每一天的漲跌（連同當天的開高低）順序打亂：漲跌的分布和總報酬都一樣，只是沒有規律可以抓。"""
+    """rng：亂數產生器，或已經抽好的順序。把每一天的漲跌（連同當天的開高低）順序打亂：漲跌的分布和總報酬都一樣，只是沒有規律可以抓。"""
     c = df["Close"].to_numpy(float)
     prev = np.r_[c[0], c[:-1]]
     x = np.column_stack([df[k].to_numpy(float) / prev for k in ("Open", "High", "Low", "Close")])
-    ix = rng.permutation(len(x) - 1)
+    ix = rng if isinstance(rng, np.ndarray) else rng.permutation(len(x) - 1)
     x[1:] = x[1:][ix]
     nc = c[0] * np.cumprod(np.r_[1.0, x[1:, 3]])
     y = x * np.r_[c[0], nc[:-1]][:, None]
@@ -166,6 +176,55 @@ def shuffled(df: pd.DataFrame, rng) -> pd.DataFrame:
     if "VR" in df:                                                     # 那天的量是平常幾倍，跟著那天的漲跌一起搬
         v = df["VR"].to_numpy(float)
         out["VR"] = np.r_[v[0], v[1:][ix]]
+    return out
+
+
+def tops(rule: str, base: pd.DataFrame, orders: list, cb: float, cs: float) -> list[float]:
+    """每一種打亂的順序，全部數字重試一次，留下第一名的夏普值。"""
+    out = []
+    for ix in orders:
+        z = grid(rule, shuffled(base, ix), len(base), cb, cs)
+        out.append(float(np.nanmax(z)) if np.isfinite(z).any() else -9.0)
+    return out
+
+
+def workers() -> int:
+    """開幾個幫手：留一顆核心給網頁，最多 8 個。FT_TIMING_WORKERS 可以自己指定，1＝不開。"""
+    try:
+        return max(1, min(32, int(os.environ["FT_TIMING_WORKERS"])))
+    except (KeyError, ValueError):
+        pass
+    try:
+        n = len(os.sched_getaffinity(0))
+    except AttributeError:
+        n = os.cpu_count() or 1
+    return max(1, min(8, n - 1 if n > 2 else n))
+
+
+def _tops(rule: str, base: pd.DataFrame, orders: list, cb: float, cs: float) -> list[float]:
+    """分給幾個幫手一起算；任何一個出錯，那一份就改在這裡算。結果和一個一個算完全相同。"""
+    w = min(workers(), max(1, len(orders) // 20))                      # 份量太少時，開程式的時間不划算
+    if w < 2:
+        return tops(rule, base, orders, cb, cs)
+    root = str(Path(__file__).resolve().parents[1])
+    keep = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "LANG", "TMPDIR", "LD_LIBRARY_PATH", "SYSTEMROOT")}      # 不把金鑰帶過去
+    env = {**keep, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": os.pathsep.join(x for x in (root, os.environ.get("PYTHONPATH")) if x)}
+
+    def one(part):
+        try:
+            x = subprocess.run([sys.executable, "-m", "ft_common.timing_worker"], input=pickle.dumps((rule, base, part, cb, cs)), capture_output=True, env=env, timeout=300, check=True)
+            got = pickle.loads(x.stdout)  # noqa: S301 — 自己開的程式
+            if len(got) != len(part):
+                raise ValueError("筆數不對")
+            return got
+        except Exception as e:  # noqa: BLE001
+            log.warning("timing worker: %s %s", type(e).__name__, (getattr(e, "stderr", None) or b"")[-300:])
+            return tops(rule, base, part, cb, cs)
+    with ThreadPoolExecutor(w) as ex:
+        got = list(ex.map(one, [orders[k::w] for k in range(w)]))
+    out = [0.0] * len(orders)
+    for k, g in enumerate(got):
+        out[k::w] = g
     return out
 
 
@@ -221,11 +280,9 @@ def _read(sym: str, rule: str, shuf: int = SHUF) -> dict:
         raise ValueError(f"「{R['name']}」在這檔很少出現買賣訊號，測不出來。換一種規則試試")
     pick = np.unravel_index(np.nanargmax(sm), g.shape)
     best = np.unravel_index(np.nanargmax(g), g.shape)
-    rng, top = np.random.default_rng(int(hashlib.sha1(f"{sym}{rule}".encode()).hexdigest()[:8], 16)), []
+    rng = np.random.default_rng(int(hashlib.sha1(f"{sym}{rule}".encode()).hexdigest()[:8], 16))
     base = df.iloc[:cut]
-    for _ in range(shuf):
-        z = grid(rule, shuffled(base, rng), cut, cb, cs)
-        top.append(float(np.nanmax(z)) if np.isfinite(z).any() else -9.0)
+    top = _tops(rule, base, [rng.permutation(cut - 1) for _ in range(shuf)], cb, cs)
     top = np.array(top)
     p = float((1 + (top >= g[best] - 1e-9).sum()) / (shuf + 1))
     P = lambda i: next(positions(rule, df, i))[2][:, 0]  # noqa: E731
