@@ -723,6 +723,18 @@ def get_nav(req: Request, resp: Response, days: int = 3650):
 _health_cache: dict = {}
 
 
+@router.get("/api/me/diverse")
+def holdings_diverse(req: Request, resp: Response):
+    """真的有分散嗎（用自己的持股）。只在本機計算，不存檔，不經過任何 AI。"""
+    _no_store(resp)
+    u = require_user(req)
+    from ft_common import diverse
+    try:
+        return diverse.holdings(portfolio(u["id"])["rows"])
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
 @router.get("/api/me/holdings/health")
 def holdings_health(req: Request, resp: Response, years: float = 3.0, max_weight: float = 0.0):
     """組合體檢（skfolio）：風險貢獻、相關性、各配置方法的權重與樣本外表現。只在本機計算，不經過任何 AI。"""

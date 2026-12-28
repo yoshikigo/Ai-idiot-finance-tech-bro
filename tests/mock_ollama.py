@@ -96,6 +96,9 @@ def answer(messages, json_mode=False):
         return json.dumps({"summary": "（模擬）像每個月都改幫跑第一的選手加油，有時候剛好換到快沒力的。", "luck": "（模擬）閉著眼睛挑，也常常有差不多的成績。", "peek": "（模擬）像看完比賽才說自己早就知道誰會贏。", "remind": "（模擬）回測很漂亮，不代表當年真的做得到。"}, ensure_ascii=False)
     if "看懂「開倉線與停損線」" in full:
         return json.dumps({"summary": "（模擬）像先說好過了哪個路口才繼續走，走錯了在哪裡回頭。", "entry": "（模擬）過了這個門檻才算數。", "stop": "（模擬）先想好在哪裡認錯，比較不會越陷越深。", "risk": "（模擬）兩條線離得越遠，錯一次就越痛。", "record": "（模擬）翻以前的紀錄，沒有比較厲害。", "remind": "（模擬）過了門檻，也常常又退回來。"}, ensure_ascii=False)
+    for name, keys in (("真的有分散嗎", "summary count like common risk bad remind"), ("大跌有多常見", "summary why range remind"), ("去年冠軍，今年呢", "summary luck remind")):
+        if f"看懂「{name}」" in full:
+            return json.dumps({k: "（模擬）這裡會用生活例子說明這一段在講什麼。" for k in keys.split()}, ensure_ascii=False)
     if "看懂「選擇權牆」" in full:
         return json.dumps({"summary": "（模擬）像看大家約在哪幾個路口見面，人多的路口走起來比較慢。", "call": "（模擬）上面這個價位約了最多人。", "put": "（模擬）下面這個價位也約了很多人。", "ratio": "（模擬）有人是押注，有人只是買保險。", "expiry": "（模擬）約定的日子一過，人就散了。",
                            "record": "（模擬）紀錄還太短，先不要下結論。", "remind": "（模擬）塞車的路口還是開得過去。"}, ensure_ascii=False)

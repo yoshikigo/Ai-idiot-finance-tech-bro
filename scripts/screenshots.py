@@ -172,6 +172,16 @@ async def main(only):
             await pg.wait_for_selector(".wh-map", timeout=90000)
             await pg.wait_for_timeout(1500)
             await shot(pg, "50-timing")
+        for nm, q, sel in (("54-terms", "名詞 回撤", ".tg-play"), ("55-diverse", "分散 2330 0050 VOO NVDA GLD", ".dv-dots"), ("56-crash", "大跌 SPY", ".tf"), ("57-betsim", "下注", ".bs-cv"), ("58-champ", "去年冠軍", ".tf")):
+            if want(nm):
+                await cmd(pg, q, 2500)
+                await pg.wait_for_selector(sel, timeout=60000)
+                await pg.wait_for_timeout(900)
+                if nm == "54-terms":
+                    await pg.locator(".tg-next").click()
+                    await pg.locator(".tg-next").click()
+                    await pg.wait_for_timeout(500)
+                await shot(pg, nm)
         if want("52-momo"):
             await cmd(pg, "動能輪動", 3000)
             await pg.wait_for_selector(".mo-l", timeout=60000)

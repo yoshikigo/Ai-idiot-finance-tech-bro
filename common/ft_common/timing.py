@@ -240,6 +240,36 @@ def _stats(x: np.ndarray, years: float) -> dict:
             "mdd": float((eq / np.maximum.accumulate(np.r_[1.0, eq])[1:] - 1).min()) * 100, "sharpe": float(x.mean() / sd * np.sqrt(252)) if sd > 1e-12 else 0.0}
 
 
+def by_weather(close: pd.Series, x: np.ndarray, hold: np.ndarray) -> dict | None:
+    """把同一段歷史按「當天收盤看到的市場天氣」分開算，看是不是只靠某一種時期（辛普森悖論）。x、hold 是當天收盤後才開始的報酬。"""
+    from . import weather
+    st = weather.classify(close).to_numpy()
+    ok = np.array([v is not None for v in st])
+    if ok.sum() < 500:
+        return None
+    e, rows = np.log1p(x) - np.log1p(hold), []
+    for k, (nm, _) in weather.STATES.items():
+        m = st == k
+        if m.sum() < 60:
+            continue
+        runs = int((m & ~np.r_[False, m[:-1]]).sum())
+        y = lambda v, m=m: float(np.expm1(np.log1p(v[m]).mean() * 252)) * 100  # noqa: E731
+        rows.append({"key": k, "name": nm, "share": float(m.sum() / ok.sum()) * 100, "runs": runs, "me": y(x), "hold": y(hold), "sum": float(e[m].sum())})
+    if len(rows) < 2:
+        return None
+    part = sum(q["sum"] for q in rows)
+    tot = min(part, float(e.sum()))                                    # 最前面一年還沒有天氣，結論要和整段的總成績一致
+    win = [q for q in rows if q["me"] > q["hold"]]
+    best = max(rows, key=lambda q: q["sum"])
+    if tot > 0 and len(win) <= len(rows) / 2:
+        text = f"全部混在一起看比較好，但分開看，{len(rows)} 種天氣裡只有 {len(win)} 種比較好，主要靠「{best['name']}」。天氣一變，結果可能就反過來。"
+    elif tot > 0:
+        text = f"{len(rows)} 種天氣裡有 {len(win)} 種比一直抱著好，不是只靠某一種時期。" + (f"不過拿掉「{best['name']}」就沒有比較好了。" if tot - best["sum"] <= 0 else "")
+    else:
+        text = f"全部加起來沒有比較好。{len(rows)} 種天氣裡有 {len(win)} 種比一直抱著好" + (f"（{'、'.join(q['name'] for q in win)}），只挑這種時期來說嘴，就會讓人誤會。" if win else "。")
+    return {"rows": rows, "text": text}
+
+
 def read(sym: str, rule: str = "ma") -> dict:
     if rule not in RULES:
         raise ValueError(f"規則只能是 {'、'.join(r['name'] for r in RULES.values())}")
@@ -314,7 +344,7 @@ def _read(sym: str, rule: str, shuf: int = SHUF) -> dict:
                         "rules": [{"key": k, "name": v["name"]} for k, v in RULES.items()], "as_of": str(df.index[-1].date()), "from": str(df.index[0].date()), "cut": str(df.index[cut].date()), "days": n,
                         "n": int(ok.sum()), "ga": R["a"], "gb": R["b"], "A": R["A"].tolist(), "B": R["B"].tolist(), "grid": [[None if not np.isfinite(v) else round(float(v - hs), 3) for v in row] for row in g],
                         "pick": [int(v) for v in pick], "best": [int(v) for v in best], "pick_text": say(pick), "best_text": say(best), "p": p, "beat": beat, "luck_mid": float(np.median(top)) - hs, "best_edge": float(g[best]) - hs,
-                        "old": o, "new": w, "gates": gates, "ok": good, "calm": bool(calm), "text": text, "cost": cost_text, "index": sym.startswith("^"),
+                        "weather": by_weather(df["Close"], x, hold), "old": o, "new": w, "gates": gates, "ok": good, "calm": bool(calm), "text": text, "cost": cost_text, "index": sym.startswith("^"),
                         "curve": [{"t": str(df.index[i].date()), "a": round(float(a[i]), 4), "b": round(float(b[i]), 4)} for i in keep]})
 
 
@@ -335,6 +365,8 @@ def facts(r: dict) -> str:
         x = r[k]
         L.append(f"{nm}：這個方法平均每年 {x['me']['cagr']:+.1f}%、最多跌 {abs(x['me']['mdd']):.0f}%；一直抱著 {x['hold']['cagr']:+.1f}%、最多跌 {abs(x['hold']['mdd']):.0f}%；有 {x['in']:.0f}% 的時間抱著，買了 {x['trades']} 次")
     L.append(f"以前的第一名（{r['best_text']}）：以前平均每年 {r['old']['best']['cagr']:+.1f}%，沒看過的那段 {r['new']['best']['cagr']:+.1f}%")
+    if r.get("weather"):
+        L.append("分市場天氣看：" + r["weather"]["text"])
     return "\n".join(L)
 
 
