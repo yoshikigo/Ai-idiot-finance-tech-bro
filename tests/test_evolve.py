@@ -222,3 +222,117 @@ def test_worker_api(R, monkeypatch):
     assert c.get("/evolve/E99").status_code == 404 and c.post(f"/evolve/{eid}", json={"action": "x"}).status_code == 400 and c.post(f"/evolve/{eid}", json={"action": "final"}).status_code == 400
     assert c.post("/evolve", json={"spec": {}}).status_code == 400
     assert c.post(f"/evolve/{eid}", json={"action": "delete"}).json() == {"deleted": eid}
+
+
+# ------------------------------------------------------------------ 發明新指標
+def _many(store, seed=9, k=40, tail=1.0, drift=.0, cut=None):
+    """40 檔；drift>0 時，過去 60 天漲得多的，之後真的比較會漲。"""
+    days, g, rows = pd.bdate_range("2021-01-04", periods=N), np.random.default_rng(seed), []
+    cut = pd.Timestamp(cut or days[-1])
+    for j in range(k):
+        r, m = np.zeros(N), 0.0
+        for i in range(1, N):
+            m = .985 * m + g.normal(0, .0005)
+            r[i] = g.normal(.0002, .012) + m * drift
+        c = 50 * np.exp(np.cumsum(r))
+        c[days >= cut] *= tail
+        rows += [(f"{9000 + j}", d.date().isoformat(), x, x * 1.01, x * .99, x, x, 2_000_000) for d, x in zip(days, c)]
+    store.upsert("prices", rows)
+    store.bump_version()
+
+
+def _check(E, x, higher=True, known=None):
+    e = E.every()[0] if E.every() else E.create({**SPEC, "conditions": ["收盤價 > 1"], "rank": "收盤價"})
+    base = E._Run(e["gens"][-1]["spec"], e["split"]["last"])
+    return E.checkup(E.check_factor({"name": "測試", "expr": x, "higher": higher}), base, e["split"], E.OLD if known is None else known)
+
+
+def test_factor_formula_is_restricted(R):
+    _, E = R
+    ok = E.check_factor({"name": "量價<b>齊揚", "expr": "rank(pct(收盤價, 20)) + rank(pct(成交量, 20))", "higher": True})
+    assert ok["cols"] == ["收盤價", "成交量"] and "<" not in ok["name"]
+    for x in ("__import__('os').system('ls')", "收盤價.values", "shift(收盤價, -5)" * 20, "5", "收盤價 > 10", "收盤價 > 1 and 成交量 > 1", "ma(ma(ma(ma(ma(ma(ma(收盤價, 2), 2), 2), 2), 2), 2), 2)", ""):
+        with pytest.raises(ValueError):
+            E.check_factor({"name": "甲", "expr": x, "higher": True})
+    for d in ({"expr": "收盤價", "higher": True}, {"name": "甲", "expr": "收盤價", "higher": "yes"}):
+        with pytest.raises(ValueError):
+            E.check_factor(d)
+
+
+def test_negative_shift_cannot_peek(R):
+    store, E = R
+    _many(store, k=25)
+    with pytest.raises(ValueError):
+        _check(E, "shift(收盤價, -5) / 收盤價")
+
+
+def test_blend_keeps_direction_and_only_changes_rank(R):
+    _, E = R
+    s, f = E.B.normalize({**SPEC, "rank": "本益比", "ascending": True}), E.check_factor({"name": "甲", "expr": "pct(收盤價, 60)", "higher": False})
+    a, txt = E.blend(s, f)
+    assert a["rank"] == "-rank(本益比) - rank(pct(收盤價, 60))" and not a["ascending"] and "甲" in txt
+    assert {k for k in s if s[k] != a[k]} == {"rank", "ascending"}
+    b, _ = E.blend(a, E.check_factor({"name": "乙", "expr": "成交量", "higher": True}))
+    assert b["rank"] == a["rank"] + " + rank(成交量)"
+    c, _ = E.blend(E.B.normalize({**SPEC, "rank": ""}), f)
+    assert c["rank"] == "pct(收盤價, 60)" and c["ascending"]
+
+
+def test_checkup_finds_real_factor_and_rejects_noise_copy_and_thin(R):
+    store, E = R
+    _many(store, drift=1.0)
+    r = _check(E, "pct(收盤價, 60)", known={})
+    assert r["ok"] and r["t"] > E.T_MIN and r["groups"][-1] > r["groups"][0]
+    assert not _check(E, "pct(收盤價, 60)", False, known={})["ok"]
+    r = _check(E, "pct(收盤價, 60) * 2 + 1")                              # 只是換寫法
+    assert not r["ok"] and r["near"] == "60 天漲跌幅" and r["same"] > .99
+    with pytest.raises(ValueError, match="少數幾種"):
+        _check(E, "count(收盤價 > 0, 5)", known={})
+    r = _check(E, "本益比", known={})
+    assert not r["ok"] and len(r["gates"]) == 1
+
+
+def test_checkup_random_prices_rarely_pass(R):
+    store, E = R
+    hit = 0
+    for s in range(8):
+        _many(store, seed=50 + s, k=30)
+        hit += sum(_check(E, x, known={})["ok"] for x in ("pct(收盤價, 60)", "std(pct(收盤價, 1), 20)", "收盤價 / ma(收盤價, 120)"))
+    assert hit <= 5
+
+
+def test_checkup_never_touches_exam(R):
+    store, E = R
+    _many(store, k=25, drift=1.0)
+    out = [_check(E, "pct(收盤價, 60)", known={})]
+    exam = E.every()[0]["split"]["exam"]
+    _many(store, tail=7.0, k=25, drift=1.0, cut=exam)                   # 從考試第一天起價格全部乘 7
+    out.append(_check(E, "pct(收盤價, 60)", known={}))
+    assert E._Run(SPEC, None).sim.closes[-1].max() > 200
+    assert out[0] == out[1]
+
+
+def test_invent_flow(R, monkeypatch):
+    store, E = R
+    _many(store, drift=1.0)
+    eid = E.create({**SPEC, "conditions": ["收盤價 > 1"], "rank": "收盤價", "top_n": 5})["id"]
+    good = {"name": "中期強勢", "expr": "pct(收盤價, 60)", "higher": True, "why": "漲得多的常常繼續強。"}
+    monkeypatch.setattr(E, "OLD", {})
+    # 第一個公式不合規、第二個沒有資料 → 要求重來；體檢沒過就不進考試，門檻不變嚴
+    seen = _say(E, monkeypatch, {**good, "expr": "收盤價 > 5"}, {**good, "expr": "本益比"}, {**good, "expr": "pct(收盤價, 60)", "higher": False, "why": "建議你趕快買進。"})
+    E.step(eid, {}, 1, True)
+    e = _wait(E, eid)
+    t = e["tries"][0]
+    assert e["error"] is None and len(seen) == 3 and "沒有「本益比」" in seen[2][-1]["content"]
+    assert t["op"] == "invent" and not t["ok"] and "p" not in t and e["tested"] == 0 and t["why"] == "" and t["factor"]["check"]["groups"]
+    seen = _say(E, monkeypatch, good, {**good, "name": "強勢", "expr": "pct(收盤價, 60) + 0 * 成交量"})
+    monkeypatch.setattr(E, "judge", lambda *a, **k: {"gates": [{"name": "x", "ok": True, "text": ""}], "ok": True, "p": .01, "alpha": .1, "score": e["gens"][0]["score"], "parent_score": {}})
+    E.step(eid, {}, 1, True)
+    e = _wait(E, eid)
+    assert "已經試過" in seen[1][-1]["content"] and "看不出差別" in seen[0][1]["content"] and e["pending"] == 2 and len(e["tries"][1]["gates"]) == 4
+    e = E.decide(eid, True)
+    assert e["factors"][0]["name"] == "強勢" and any("新指標「強勢」" in x for x in e["text"]) and "rank(強勢)" in " ".join(e["text"]) and "公式" in E.facts(e)
+    json.dumps(e, allow_nan=False)
+    monkeypatch.setattr(E, "MAX_NEW", 1)
+    with pytest.raises(ValueError, match="太複雜"):
+        E.step(eid, {}, 1, True)

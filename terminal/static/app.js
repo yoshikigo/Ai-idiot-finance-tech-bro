@@ -6412,8 +6412,17 @@ async function renderEvolve(i, body, p) {
     card.poll = poll; poll(e.busy);
   } catch (e) { if (here()) body.replaceChildren(h("div", { class: "errbox" }, e.message), id ? h("button", { class: "btn ghost", onclick: () => setPane(i, { evo: "" }) }, "回清單") : ""); }
 }
+/* 新指標：公式、分五組看之後 20 天平均漲多少 */
+function evoFac(f) {
+  const c = f.check || {}, G = c.groups, top = G ? Math.max(...G.map(Math.abs), 0.01) : 1;
+  return h("div", { class: "evo-f" }, h("p", {}, "公式：", h("code", {}, f.expr)), h("p", { class: "muted" }, `數字越${f.higher ? "大" : "小"}，排越前面。`),
+    G ? h("div", { role: "img", "aria-label": `五組之後 20 天平均：${G.map((v) => pct(v, 1)).join("、")}` }, h("p", { class: "muted" }, "把股票按這個指標排好、分成五組，看每組之後 20 天平均漲多少（只用練習那段）："),
+      ...G.map((v, k) => h("div", { class: "mo-l" }, h("span", {}, ["最後面", "", "中間", "", "最前面"][k]), h("i", {}, h("em", { style: `width:${Math.max(1, Math.abs(v) / top * 100)}%;background:${v >= 0 ? "#0a84ff" : "#ff9f0a"}` })), h("b", {}, pct(v, 1)))),
+      h("p", { class: "muted" }, "好的指標應該像樓梯，越前面越高。只有一組特別高，多半是碰巧。")) : null);
+}
 const evoHow = () => h("div", { class: "five-bt" }, h("h5", {}, "怎麼運作"),
   h("p", {}, h("b", {}, "一次只改一個地方。"), "這樣才知道是哪個改動有用。停損、單檔上限、交易成本都鎖住，AI 不能碰。"),
+  h("p", {}, h("b", {}, "也可以讓 AI 發明新指標。"), "它只能用現成的資料和算式寫一條公式，不會執行它寫的程式。要先通過體檢：大部分股票算得出來、不是換名字的老指標、練習那段看得出差別。過了才能考試。"),
   h("p", {}, h("b", {}, "資料切成三段。"), "練習、考試，還有封存。封存是最近的那段，平常完全不會算，最後只能考一次。"),
   h("p", {}, h("b", {}, "試越多次，標準越嚴。"), "像丟銅板，丟很多次總會有連續正面。所以第 10 次的門檻是第 1 次的十分之一。"),
   h("p", {}, h("b", {}, "大部分修改會被退回，這是正常的。"), "如果每次都過，反而要懷疑考試太簡單。"));
@@ -6439,9 +6448,10 @@ function drawEvo(i, card, e) {
       bar, aiNote(n.summary), aiNote(n.change),
       h("p", {}, h("b", {}, "現在的規則")), h("ul", { class: "evo-r" }, ...e.text.map((t) => h("li", {}, t))),
       busy ? h("p", { class: "five-vd", role: "status" }, `${e.busy}…　可以先去看別的頁面，算完會留著。`) : null,
-      pend ? h("div", { class: "evo-p" }, h("h5", {}, `第 ${pend.n} 次的修改通過考試，要採用嗎？`), h("p", {}, h("b", {}, pend.change)), pend.why ? h("p", { class: "five-ai" }, h("span", { class: "five-tag" }, "AI"), pend.why) : null, gates(pend.gates),
+      pend ? h("div", { class: "evo-p" }, h("h5", {}, `第 ${pend.n} 次的修改通過考試，要採用嗎？`), h("p", {}, h("b", {}, pend.change)), pend.factor ? evoFac(pend.factor) : null, pend.why ? h("p", { class: "five-ai" }, h("span", { class: "five-tag" }, "AI"), pend.why) : null, gates(pend.gates),
         h("div", { class: "al-act" }, h("button", { class: "btn", onclick: act("approve") }, `採用，變成第 ${e.gens.length + 1} 代`), h("button", { class: "btn ghost", onclick: act("decline") }, "不要採用"))) : null,
       open && !pend && !busy ? h("div", { class: "al-act" }, h("button", { class: "btn", onclick: act("step") }, "試一個小修改"), h("button", { class: "btn ghost", title: "有一個通過就會停下來等你決定", onclick: act("step", { n: 5 }) }, "連續試 5 個"),
+        (e.factors || []).length < 3 ? h("button", { class: "btn ghost", title: "AI 寫一條新公式來排名，先體檢再考試", onclick: act("step", { kind: "invent" }) }, "發明新指標") : null,
         e.gens.length > 1 ? h("button", { class: "btn ghost", onclick: sure("確定？只能考一次，考完不能再改", act("final")) }, "最後考試") : null) : null,
       err,
       open ? h("p", { class: "muted" }, `試過 ${e.tries.length} 個（最多 ${e.max_tries} 個）。下一次要證明「碰巧做得到的機率」在 ${(e.next_alpha * 100).toFixed(1)}% 以下。`) : null,
@@ -6450,7 +6460,7 @@ function drawEvo(i, card, e) {
       h("div", { class: "five-bt" }, h("h5", {}, "每一代"), h("div", { class: "hold-scroll" }, h("table", { class: "five-tb pt-tb" }, h("thead", {}, h("tr", {}, h("th", {}, "代"), h("th", { title: "夏普值：賺的錢對比震盪，越高越好" }, "練習"), h("th", {}, "考試"), h("th", {}, "改了什麼"))),
         h("tbody", {}, ...e.gens.slice().reverse().map((x) => h("tr", { class: x.n === g.n ? "on" : "" }, h("td", {}, h("b", {}, x.n)), h("td", {}, sh(x.score.practice)), h("td", {}, sh(x.score.exam)), h("td", { class: "evo-c" }, x.change))))),
         h("p", { class: "muted" }, "數字是夏普值：賺的錢對比震盪，越高越好。"))),
-      e.tries.length ? h("div", { class: "five-bt" }, h("h5", {}, "試過的修改"), ...e.tries.slice().reverse().map((t) => h("details", { class: "evo-t" }, h("summary", {}, h("span", {}, `${t.n}. ${t.change}`), h("b", { class: t.ok ? "ok" : "bad" }, { rejected: "沒過", pending: "等你決定", approved: "已採用", declined: "你不採用" }[t.state])), t.why ? h("p", { class: "muted" }, `AI 的想法：${t.why}`) : null, gates(t.gates || [])))) : null,
+      e.tries.length ? h("div", { class: "five-bt" }, h("h5", {}, "試過的修改"), ...e.tries.slice().reverse().map((t) => h("details", { class: "evo-t" }, h("summary", {}, h("span", {}, `${t.n}. ${t.change}`), h("b", { class: t.ok ? "ok" : "bad" }, { rejected: "沒過", pending: "等你決定", approved: "已採用", declined: "你不採用" }[t.state])), t.why ? h("p", { class: "muted" }, `AI 的想法：${t.why}`) : null, t.factor ? evoFac(t.factor) : null, gates(t.gates || [])))) : null,
       n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(e.ai), evoHow(),
       h("div", { class: "al-act" }, h("button", { class: "btn ghost", disabled: busy ? true : null, onclick: sure("確定刪除？", act("delete")) }, "刪除這個紀錄")),
       h("p", { class: "five-ft" }, "快速模擬：每天收盤價、等權重、扣手續費和稅，不含停損，所以和完整回測的數字會有點不同。只包含現在還在上市櫃的公司，結果偏樂觀。如果你以前看過這個策略到最近的完整回測，封存段對你來說就不算完全沒看過。不是買賣建議。")].filter(Boolean))]);

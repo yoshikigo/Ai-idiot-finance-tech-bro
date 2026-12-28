@@ -345,7 +345,7 @@ async def evolve_act(eid: str, req: Request):
         return await run_in_threadpool(_evo, evolve.start_track, eid)
     if a not in ("step", "final"):
         raise HTTPException(400, "不認得這個動作")
-    await run_in_threadpool(_evo, *((evolve.step, eid, llm, 5 if b.get("n") == 5 else 1) if a == "step" else (evolve.final, eid)))
+    await run_in_threadpool(_evo, *((evolve.step, eid, llm, 5 if b.get("n") == 5 else 1, b.get("kind") == "invent") if a == "step" else (evolve.final, eid)))
     return evolve_get(eid)
 
 

@@ -4,9 +4,13 @@
 為了不把「試很多次，總有一次碰巧變好」當成進步：試越多次，「不像碰巧」的門檻越嚴（0.10 ÷ 嘗試次數）；AI 只知道過或沒過，看不到分數。
 風險設定（停損、停利、單檔上限、流動性門檻、成本、比較基準、期間）鎖住，不讓 AI 改；持股檔數不能變少。
 沒有任何真實下單的功能；最後考試通過也只能開始模擬追蹤。
+
+「發明新指標」：AI 只交一條公式（只能用 expr 允許的欄位和函數，不會執行 AI 寫的程式），先用練習段做體檢：
+算得出來、不是換名字的老指標、看得出差別；體檢過了才和原本的排名各半合在一起，進同一套考試。
 """
 from __future__ import annotations
 
+import ast
 import datetime as dt
 import json
 import re
@@ -16,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 from .. import five, ollama, zhtw
-from . import ai, backtest as B, expr, store, track, validate as V
+from . import ai, backtest as B, expr, fields as F, store, track, validate as V
 
 ROOT = store.ROOT / "evolve"
 MAX_TRIES, MAX_OPEN = 30, 12
@@ -66,16 +70,25 @@ def view(e: dict) -> dict:
     p = next((t for t in e["tries"] if t["state"] == "pending"), None)
     n = sum("p" in t for t in e["tries"])
     return {**e, "busy": _busy.get(e["id"]), "error": _err.get(e["id"]), "pending": p["n"] if p else None, "tested": n, "next_alpha": ALPHA / (n + 1), "max_tries": MAX_TRIES,
-            "rebal_names": B.REBALANCE, "text": lines(e["gens"][-1]["spec"])}
+            "rebal_names": B.REBALANCE, "text": lines(e["gens"][-1]["spec"], _names(e)), "factors": _names(e)}
 
 
-def lines(s: dict) -> list[str]:
+def _names(e: dict) -> list[dict]:
+    """現在的規則裡用到的新指標。"""
+    r = e["gens"][-1]["spec"].get("rank") or ""
+    return [t["factor"] for t in e["tries"] if t.get("factor") and t["state"] == "approved" and t["factor"]["expr"] in r]
+
+
+def lines(s: dict, new: list[dict] | tuple = ()) -> list[str]:
     L = list(s["conditions"])
     if s.get("rank"):
-        L.append(f"依「{s['rank']}」{'由小到大' if s.get('ascending') else '由大到小'}，買前 {s['top_n']} 檔")
+        r = s["rank"]
+        for f in new:
+            r = r.replace(f["expr"], f["name"])
+        L.append(f"依「{r}」{'由小到大' if s.get('ascending') else '由大到小'}，買前 {s['top_n']} 檔")
     else:
         L.append(f"最多買 {s['top_n']} 檔")
-    return [*L, f"{B.REBALANCE[s['rebalance']]}換股"]
+    return [*L, f"{B.REBALANCE[s['rebalance']]}換股", *(f"新指標「{f['name']}」＝{f['expr']}" for f in new)]
 
 
 # ------------------------------------------------------------------ 計算
@@ -269,6 +282,154 @@ def propose(e: dict, llm: dict, tries: int = 4) -> tuple[dict, dict, str, bool]:
     raise ValueError(f"AI 這次提不出能用的修改（{last[:120]}），再按一次試試")
 
 
+# ------------------------------------------------------------------ AI 發明新指標
+AHEAD, STEPS, MIN_X, T_MIN, SAME, MAX_NEW = 20, 12, 20, 1.65, .9, 3    # 看之後 20 天；至少 12 期、每期 20 檔；太像老指標的門檻；最多放 3 個
+OLD = {"20 天漲跌幅": "pct(收盤價, 20)", "60 天漲跌幅": "pct(收盤價, 60)", "250 天漲跌幅": "pct(收盤價, 250)", "離月線多遠": "收盤價 / ma(收盤價, 20)", "RSI": "rsi(收盤價, 14)",
+       "成交量": "ma(成交量, 20)", "股價高低": "收盤價", "震盪大小": "std(收盤價, 20) / ma(收盤價, 20)", "本益比": "本益比", "殖利率": "殖利率", "營收年增率": "營收年增率"}
+INVENT = """
+
+現在的工作不是建立策略，而是「發明一個新指標」：一條公式，替每一檔股票算出一個數字，用來把股票從好排到壞。只輸出 JSON：
+{"name": "2～10 個字的中文名字", "expr": "公式", "higher": true, "why": "用繁體中文 1～2 句，給沒有投資經驗的人看：這個指標在量什麼，為什麼可能有用"}
+
+規則：
+- 公式只能用上面列出的欄位和函數，最多 3 種欄位、6 個函數、160 個字。結果要是連續的數字，不是成立或不成立。
+- higher=true 表示數字越大越好，false 表示越小越好。
+- 要有道理，最好把兩種不同的資料合在一起看（例如價格配成交量、營收配股價）。不要只是老指標換天數。
+- 試過的不要再提，換數字試同一個想法也不要。
+- why 不可以保證會賺，不可以叫人買賣。"""
+
+
+def check_factor(d: dict) -> dict:
+    x, nm = str(d.get("expr") or "").strip(), re.sub(r"[^\w\u4e00-\u9fff]", "", str(zhtw.walk(str(d.get("name") or ""))))[:12]
+    if not nm or not x:
+        raise ValueError("name 和 expr 都要有")
+    if not isinstance(d.get("higher"), bool):
+        raise ValueError("higher 要是 true 或 false")
+    if len(x) > 160:
+        raise ValueError("公式太長，最多 160 個字")
+    tree, cols = expr.parse(x), expr.names(x)
+    if not 1 <= len(cols) <= 3:
+        raise ValueError("公式要用 1～3 種欄位")
+    if sum(isinstance(n, ast.Call) for n in ast.walk(tree)) > 6:
+        raise ValueError("函數太多，最多 6 個")
+    if isinstance(tree.body, (ast.Compare, ast.BoolOp)):
+        raise ValueError("結果要是數字，不是成立或不成立")
+    return {"name": nm, "expr": x, "higher": d["higher"], "cols": cols, "sig": ast.dump(tree)}
+
+
+BLEND = re.compile(r"-?rank\(.*\)( [+-] rank\(.*\))+")
+
+
+def blend(spec: dict, f: dict) -> tuple[dict, str]:
+    """新指標和原本的排名各占一份。每一份先換成 0～1 的名次，才不會被數字大的那個蓋過去。"""
+    s, r = json.loads(json.dumps(spec)), spec.get("rank") or ""
+    if not r:
+        s["rank"], s["ascending"] = f["expr"], not f["higher"]
+        txt = f"發明「{f['name']}」，用它來排名"
+    else:
+        old = r if BLEND.fullmatch(r) and not spec.get("ascending") else f"{'-' if spec.get('ascending') else ''}rank({r})"
+        s["rank"], s["ascending"] = f"{old} {'+' if f['higher'] else '-'} rank({f['expr']})", False
+        txt = f"發明「{f['name']}」，和原本的排名合在一起看"
+    s = B.normalize(s)
+    expr.names(s["rank"])
+    return s, txt
+
+
+def _hist(t: dict) -> str:
+    if t["ok"]:
+        return "過了"
+    bad = [g["name"] for g in t.get("gates", []) if not g["ok"]]
+    return "沒過（" + ("換名字的老指標" if "不是換名字的老指標" in bad else "很多股票算不出來" if {"大部分股票都算得出來", "算得出來"} & set(bad) else "看不出差別" if "練習段看得出差別" in bad else "沒通過考試") + "）"
+
+
+def invent(e: dict, llm: dict, tries: int = 4) -> tuple[dict, dict, str, dict]:
+    s = e["gens"][-1]["spec"]
+    old = [t for t in e["tries"] if t.get("factor")]
+    seen = {t["factor"]["sig"] for t in old}
+    hist = "\n".join(f"- {t['factor']['name']}＝{t['factor']['expr']}：{_hist(t)}" for t in old[-20:]) or "（還沒有）"
+    llm = ollama.resolve(llm, "research")
+    msgs = [{"role": "system", "content": ai.system_prompt() + INVENT},
+            {"role": "user", "content": "發明一個新指標\n現在的策略：" + json.dumps({k: s[k] for k in ("conditions", "rank", "ascending")}, ensure_ascii=False) + f"\n已經試過的新指標：\n{hist}"}]
+    last = ""
+    for _ in range(tries):
+        raw = ollama.chat(llm, msgs, json_mode=True, timeout=600)
+        try:
+            d = ai._extract(raw)  # noqa: SLF001
+            f = check_factor(d)
+            if f["sig"] in seen or f["expr"].replace(" ", "") == (s.get("rank") or "").replace(" ", ""):
+                raise ValueError("這個公式已經試過了，換一個不同的想法")
+            for c in f["cols"]:
+                if F.raw(F.BY_NAME[c]).empty:
+                    raise ValueError(f"資料庫現在沒有「{c}」的資料，換一個欄位")
+            new, txt = blend(s, f)
+            why = zhtw.walk(str(d.get("why") or "").strip()[:240])
+            return new, f, txt, {"why": why if five.check(why, five._numbers(why)) else ""}  # noqa: SLF001
+        except (ValueError, B.SpecError, expr.ExprError, KeyError, TypeError) as x:
+            last = str(x)
+            msgs += [{"role": "assistant", "content": raw[:2000]}, {"role": "user", "content": f"不能用：{last}。請換一個，只輸出 JSON。"}]
+    raise ValueError(f"AI 這次想不出能用的新指標（{last[:120]}），再按一次試試")
+
+
+def checkup(f: dict, base: _Run, sp: dict, known: dict) -> dict:
+    """體檢：只用練習段，連「之後 20 天」都不可以碰到考試段。"""
+    m, P = base.sim, base.P
+    cal, codes = P["cal"], P["codes"]
+    ev = lambda x: expr.evaluate(x, cal, codes).daily(cal).reindex(columns=codes).astype(float).values  # noqa: E731
+    top = int(cal.searchsorted(pd.Timestamp(sp["exam"])))
+    at = [i for i in range(m.reb_i[0], len(cal), AHEAD) if i + 1 + AHEAD < top]
+    v = ev(f["expr"])
+    v = np.where(np.isfinite(v), v, np.nan)
+    rk = lambda a: pd.Series(a).rank().to_numpy()  # noqa: E731
+    cover, ic, groups, kinds, keep = [], [], [], [], []
+    for i in at:
+        ok = m.maskv[i]
+        if ok.sum() < MIN_X:
+            continue
+        cover.append(np.isfinite(v[i][ok]).mean())
+        with np.errstate(divide="ignore", invalid="ignore"):
+            nxt = m.closes[i + 1 + AHEAD] / m.closes[i + 1] - 1
+        k = np.flatnonzero(ok & np.isfinite(v[i]) & np.isfinite(nxt))
+        if len(k) < MIN_X:
+            continue
+        x, y = v[i][k] * (1 if f["higher"] else -1), nxt[k]
+        kinds.append(len(np.unique(x)))
+        if kinds[-1] < 5:
+            continue
+        keep.append((i, k, rk(x)))
+        ic.append(float(np.corrcoef(rk(x), rk(y))[0, 1]))
+        groups.append([float(q.mean()) * 100 for q in np.array_split(y[np.argsort(x, kind="stable")], 5)])
+    if not cover:
+        raise ValueError(f"這個策略的選股範圍常常不到 {MIN_X} 檔，太少，沒辦法檢查指標有沒有用。放寬股票範圍再試")
+    c = float(np.mean(cover))
+    if kinds and np.median(kinds) < 5:
+        raise ValueError("算出來只有少數幾種數字，沒辦法把股票排出先後")
+    out = {"cover": c * 100, "n": len(ic)}
+    g = [("大部分股票都算得出來", c >= .5 and len(ic) >= STEPS, f"平均 {c * 100:.0f}% 的股票有數字，至少要 50%" + ("" if len(ic) >= STEPS else f"；能比的只有 {len(ic)} 期，至少要 {STEPS} 期"))]
+    if g[0][1]:
+        near = ("", 0.0)
+        for nm, x in known.items():
+            try:
+                w = ev(x)
+            except (ValueError, KeyError):
+                continue
+            q = []
+            for i, k, r in keep:
+                b = np.isfinite(w[i][k])
+                if b.sum() >= MIN_X and len(np.unique(w[i][k][b])) > 4:
+                    q.append(np.corrcoef(rk(r[b]), rk(w[i][k][b]))[0, 1])
+            if q and abs(np.mean(q)) > abs(near[1]):
+                near = (nm, float(np.mean(q)))
+        g.append(("不是換名字的老指標", abs(near[1]) < SAME, f"最像「{near[0]}」，相似度 {abs(near[1]):.2f}，要小於 {SAME:.2f}（1 是一模一樣）" if near[0] else "沒有相似的老指標"))
+        a = np.array(ic)
+        t = float(a.mean() / (a.std(ddof=1) / np.sqrt(len(a)))) if a.std() > 0 else 0.0
+        gr = np.mean(groups, axis=0)
+        out |= {"ic": float(a.mean()), "t": t, "hit": float((a > 0).mean()) * 100, "groups": [round(float(q), 2) for q in gr], "near": near[0], "same": abs(near[1])}
+        g.append(("練習段看得出差別", t >= T_MIN, f"{len(a)} 期裡有 {(a > 0).sum()} 期，排前面的之後真的比較會漲。穩定程度 {t:.1f}，要 {T_MIN} 以上"))
+    out["gates"] = [{"name": n, "ok": bool(o), "text": x} for n, o, x in g]
+    out["ok"] = len(g) == 3 and all(q["ok"] for q in out["gates"])
+    return out
+
+
 # ------------------------------------------------------------------ 流程
 def create(spec: dict, name: str = "") -> dict:
     s = B.normalize({**(spec or {}), "end": None})
@@ -306,14 +467,17 @@ def _job(eid: str, what: str, fn):
     threading.Thread(target=go, daemon=True).start()
 
 
-def step(eid: str, llm: dict, n: int = 1):
-    """試 n 次；有一個通過就停下來等人決定。"""
+def step(eid: str, llm: dict, n: int = 1, new_factor: bool = False):
+    """試 n 次；有一個通過就停下來等人決定。new_factor＝發明新指標，不是改現有的規則。"""
     e = load(eid)
     _open(e)
     if any(t["state"] == "pending" for t in e["tries"]):
         raise ValueError("有一個修改通過了，先決定要不要採用")
     if len(e["tries"]) >= MAX_TRIES:
         raise ValueError(f"已經試了 {MAX_TRIES} 次。再試下去，碰巧過關的機會太高，建議直接做最後考試")
+    if new_factor and len(_names(e)) >= MAX_NEW:
+        raise ValueError(f"規則裡已經有 {MAX_NEW} 個新指標，再加就太複雜，容易只是背答案")
+    first = "AI 想一個新指標" if new_factor else "AI 想一個小修改"
 
     def fn():
         base = None
@@ -322,15 +486,27 @@ def step(eid: str, llm: dict, n: int = 1):
             if len(e["tries"]) >= MAX_TRIES:
                 return
             tag = f"（{k + 1}／{n}）" if n > 1 else ""
-            _busy[eid] = f"AI 想一個小修改{tag}"
-            new, d, txt, simpler = propose(e, llm)
-            _busy[eid] = f"考試中{tag}：{txt}"
-            t = {"n": len(e["tries"]) + 1, "op": d["op"], "change": txt, "why": d["why"], "simpler": simpler, "spec": new, "sig": _sig(new), "at": dt.datetime.now().isoformat(timespec="seconds"), "ok": False, "state": "rejected"}
+            _busy[eid] = f"{first}{tag}"
+            fac = None
+            if new_factor:
+                new, fac, txt, d = invent(e, llm)
+                d["op"], simpler = "invent", False
+            else:
+                new, d, txt, simpler = propose(e, llm)
+            _busy[eid] = f"{'體檢和' if fac else ''}考試中{tag}：{txt}"
+            t = {"n": len(e["tries"]) + 1, "op": d["op"], "change": txt, "why": d["why"], "simpler": simpler, "spec": new, "sig": _sig(new), "at": dt.datetime.now().isoformat(timespec="seconds"), "ok": False, "state": "rejected"} | ({"factor": fac} if fac else {})
             try:
                 with _run:
                     last = e["split"]["last"]
                     base = base or _Run(e["gens"][-1]["spec"], last)
-                    t |= judge(_Run(new, last), base, e["split"], sum("p" in x for x in e["tries"]), simpler)
+                    ck = checkup(fac, base, e["split"], OLD | ({"原本的排名": s0} if (s0 := e["gens"][-1]["spec"].get("rank")) else {}) | {x["name"]: x["expr"] for x in _names(e)}) if fac else None
+                    if ck:
+                        fac["check"] = {q: v for q, v in ck.items() if q not in ("gates", "ok")}
+                        t["gates"] = ck["gates"]
+                    if not ck or ck["ok"]:                               # 體檢沒過就不進考試，也不會讓門檻變嚴
+                        t |= judge(_Run(new, last), base, e["split"], sum("p" in x for x in e["tries"]), simpler)
+                        if ck:
+                            t["gates"] = ck["gates"] + t["gates"]
                 t["state"] = "pending" if t["ok"] else "rejected"
             except (ValueError, KeyError) as x:                          # 改完沒有資料、選不到股票：也算一次失敗，免得 AI 一直提同一個
                 t["gates"] = [{"name": "算得出來", "ok": False, "text": str(x)[:160]}]
@@ -340,7 +516,7 @@ def step(eid: str, llm: dict, n: int = 1):
                 _save(z)
             if t["ok"]:
                 return
-    _job(eid, "AI 想一個小修改", fn)
+    _job(eid, first, fn)
 
 
 def _open(e: dict):
@@ -442,9 +618,9 @@ AI_SYSTEM = (
 
 
 def facts(e: dict) -> str:
-    L = [f"策略：{e['name']}，現在第 {len(e['gens'])} 代，試過 {len(e['tries'])} 個修改，{sum(t['ok'] for t in e['tries'])} 個通過考試", "現在的規則：" + "；".join(lines(e["gens"][-1]["spec"]))]
+    L = [f"策略：{e['name']}，現在第 {len(e['gens'])} 代，試過 {len(e['tries'])} 個修改，{sum(t['ok'] for t in e['tries'])} 個通過考試", "現在的規則：" + "；".join(lines(e["gens"][-1]["spec"], _names(e)))]
     for t in e["tries"][-3:]:
-        L.append(f"第 {t['n']} 次：{t['change']}，{'通過' if t['ok'] else '沒過'}")
+        L.append(f"第 {t['n']} 次：{t['change']}，{'通過' if t['ok'] else '沒過'}" + (f"。新指標的公式：{t['factor']['expr']}，數字越{'大' if t['factor']['higher'] else '小'}排越前面。{t['why']}" if t.get("factor") else ""))
         L += [f"　{g['name']}：{'過' if g['ok'] else '沒過'}，{g['text']}" for g in t.get("gates", [])]
     if e["final"]:
         L += [f"最後考試（{e['final']['from']} 到 {e['final']['to']}，之前完全沒看過）：{'通過' if e['final']['ok'] else '沒過'}"] + [f"　{g['name']}：{'過' if g['ok'] else '沒過'}，{g['text']}" for g in e["final"]["gates"]]

@@ -47,6 +47,10 @@ def answer(messages, json_mode=False):
         return json.dumps({"summary": "（模擬）像一直換車道，不一定比待在同一條車道快。", "luck": "（模擬）幾千個人猜銅板，一定有人連對十次。", "exam": "（模擬）換一張沒看過的考卷，成績就不一樣了。", "remind": "（模擬）第一名常常只是運氣最好的那個。"}, ensure_ascii=False)
     if "看懂「策略進化」" in full:
         return json.dumps({"summary": "（模擬）像學生考試，一次只改一個讀書方法。", "change": "（模擬）這次拿掉一條規則，成績沒有變差。", "remind": "（模擬）被退回很多次是正常的。"}, ensure_ascii=False)
+    if "\n已經試過的新指標" in full:
+        seq = [{"name": "便宜又有量", "expr": "收盤價 / ma(收盤價, 20)", "higher": True, "why": "（模擬）最近漲得比較多。"}, {"name": "走得穩的強勢股", "expr": "pct(收盤價, 60) / std(pct(收盤價, 1), 60)", "higher": True, "why": "（模擬）漲得多、又不會大起大落的股票。"},
+               {"name": "量縮回檔", "expr": "ma(成交量, 5) / ma(成交量, 60)", "higher": False, "why": "（模擬）最近比較沒有人買賣。"}]
+        return json.dumps(seq[full.count("：沒過（") % len(seq)] if "：過了" not in full else seq[2], ensure_ascii=False)
     if "一次只改一個地方" in full:
         seq = [{"op": "add_condition", "value": "收盤價 > ma(收盤價, 120)", "why": "（模擬）只買長期往上走的股票。"}, {"op": "rebalance", "value": "W", "why": "（模擬）換得勤一點，比較跟得上變化。"},
                {"op": "remove_condition", "index": 0, "why": "（模擬）規則越少，越不容易只是背答案。"}, {"op": "top_n", "value": 15, "why": "（模擬）多買幾檔，風險比較分散。"}]
