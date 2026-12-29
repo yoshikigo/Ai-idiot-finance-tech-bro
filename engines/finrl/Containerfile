@@ -1,9 +1,10 @@
 # podman build -t localhost/ft-finrl:latest -f engines/finrl/Containerfile .
 # CPU-only torch (small MLP policies train fine on CPU; keeps the GPU free for Ollama).
+# 這三行（FROM、ENV、torch）在 timesfm、kronos、finrl 要一字不差、順序相同，podman 才會共用同一份 PyTorch
 FROM docker.io/library/python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.14.*"
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY engines/finrl/requirements.lock /tmp/req.lock
 RUN pip install -r /tmp/req.lock
 # FinRL's top-level __init__ imports alpaca/elegantrl/ray trading stacks we don't need;

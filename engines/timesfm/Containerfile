@@ -1,6 +1,7 @@
 # podman build -t localhost/ft-timesfm:latest -f engines/timesfm/Containerfile .
 # CPU torch: TimesFM 2.5 (200M) / 3.0 (330M) forecast one series in ~1–3 s on a laptop-class CPU,
 # leaving the GPU to Ollama. Weights download from Hugging Face on first use into /data/hf.
+# 這三行（FROM、ENV、torch）在 timesfm、kronos、finrl 要一字不差、順序相同，podman 才會共用同一份 PyTorch
 FROM docker.io/library/python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.14.*"
