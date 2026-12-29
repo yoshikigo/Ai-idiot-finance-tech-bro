@@ -8,7 +8,7 @@
 "use strict";
 
 const KC_MAIN = [["MA", "均線 MA"], ["EMA", "指數均線 EMA"], ["BOLL", "布林通道"], ["VWAP", "成交均價 VWAP"], ["SAR", "拋物線 SAR"], ["BBI", "多空指標 BBI"]];
-const KC_SUB = [["VOL", "成交量"], ["MACD", "MACD"], ["KDJ", "KD（KDJ）"], ["RSI", "RSI"], ["BIAS", "乖離率 BIAS"], ["OBV", "能量潮 OBV"],
+const KC_SUB = [["VOL", "成交量"], ["MACD", "MACD"], ["KDJ", "KD（標出交叉）"], ["RSI", "RSI"], ["BIAS", "乖離率 BIAS"], ["OBV", "能量潮 OBV"],
   ["CCI", "CCI"], ["DMI", "DMI"], ["WR", "威廉 %R"], ["TRIX", "TRIX"], ["PSY", "心理線 PSY"], ["BRAR", "人氣意願 BRAR"], ["ROC", "變動率 ROC"]];
 const KC_EMA_DAYS = [5, 10, 12, 20, 26, 50, 60, 120, 200];
 const KC_EMA_SETS = [["經典", [12, 26]], ["短線", [5, 10, 20]], ["月季年", [20, 60, 120, 200]]];
@@ -66,6 +66,21 @@ function kcEma(list, ns, seed) {
   return out;
 }
 
+/* KD（9,3,3）。seed 是圖上第一根以前的 K、D 和最近 8 根高低點；沒有就從第 9 根、50 開始算（前 20 根還不準，不標交叉） */
+function kcKd(list, n, seed) {
+  const hs = seed ? seed.hi.slice() : [], ls = seed ? seed.lo.slice() : [];
+  let k = seed ? seed.k : 50, d = seed ? seed.d : 50, side = seed ? Math.sign(+(k - d).toFixed(9)) : 0;
+  return list.map((b, q) => {
+    hs.push(b.high); ls.push(b.low); if (hs.length > n) { hs.shift(); ls.shift(); }
+    if (hs.length < n) return {};
+    const hi = Math.max(...hs), lo = Math.min(...ls), rsv = hi > lo ? (b.close - lo) / (hi - lo) * 100 : 50;
+    k = k * 2 / 3 + rsv / 3; d = d * 2 / 3 + k / 3;
+    const now = Math.sign(+(k - d).toFixed(9)), cross = now && side && now !== side && (seed || q >= 20) ? now : 0;
+    side = now || side;
+    return { k, d, cross };
+  });
+}
+
 let KC_READY = false;
 function kcRegister() {
   if (KC_READY || !window.klinecharts) return;
@@ -83,6 +98,30 @@ function kcRegister() {
     figures: [12, 26].map((n, j) => ({ key: `ema${j + 1}`, title: `EMA${n}: `, type: "line" })),
     regenerateFigures: (ns) => ns.map((n, j) => ({ key: `ema${j + 1}`, title: `EMA${n}: `, type: "line" })),
     calc: (list, ind) => kcEma(list, ind.calcParams, ind.extendData && ind.extendData.seed) });
+
+  // KD：兩條線、20／80 參考線，和標出來的黃金交叉、死亡交叉（漲跌的顏色跟著設定）
+  k.registerIndicator({ name: "KDJ", shortName: "KD", precision: 1, calcParams: [9, 3, 3], minValue: 0, maxValue: 100,
+    figures: [{ key: "k", title: "K: ", type: "line" }, { key: "d", title: "D: ", type: "line" }],
+    calc: (list, ind) => kcKd(list, ind.calcParams[0], ind.extendData && ind.extendData.seed),
+    draw: ({ ctx, chart, indicator, bounding, xAxis, yAxis }) => {
+      const r = indicator.result, vr = chart.getVisibleRange(), mut = cssVar("--muted"), bg = cssVar("--bg") || "#000", W = bounding.width;
+      ctx.save(); ctx.font = `11px ${getComputedStyle(document.body).fontFamily}`; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      for (const v of [20, 80]) { const y = yAxis.convertToPixel(v); ctx.strokeStyle = mut; ctx.globalAlpha = 0.5; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([]); ctx.textAlign = "center";
+      let last = -99;
+      for (let q = Math.max(0, Math.floor(vr.from)); q < Math.min(r.length, Math.ceil(vr.to)); q++) {
+        const p = r[q]; if (!p || !p.cross) continue;
+        const up = p.cross > 0, key = up ? p.d < 20 : p.d > 80, x = xAxis.convertToPixel(q), y = yAxis.convertToPixel((p.k + p.d) / 2), c = cssVar(up ? "--up" : "--down");
+        ctx.fillStyle = c;
+        if (key) { ctx.globalAlpha = 0.28; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+        ctx.beginPath(); ctx.arc(x, y, key ? 4.5 : 3, 0, 7); ctx.fill();
+        if (key) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke(); }
+        if (key && x - last > 34) { last = x; ctx.textBaseline = up ? "bottom" : "top"; ctx.font = "600 " + ctx.font.replace(/^600 /, ""); const at = [up ? "黃金" : "死亡", Math.max(16, Math.min(W - 16, x)), up ? y - 11 : y + 11]; ctx.strokeStyle = bg; ctx.lineWidth = 4; ctx.lineJoin = "round"; ctx.strokeText(...at); ctx.fillText(...at); }
+      }
+      ctx.restore();
+      return false;
+    } });
 
   // 錨定均價：從點的那一天算到最後一根
   k.registerOverlay({
@@ -290,6 +329,9 @@ function kcStyles() {
 
 /* ---------- saved indicator choice (all charts) and drawings (per symbol) */
 function kcIndCfg() {
+  try {   // KD 加上交叉標記後，第一次自動打開；之後照使用者的勾選
+    if (!localStorage.getItem("ft.kdMark")) { localStorage.setItem("ft.kdMark", "1"); const o = JSON.parse(localStorage.getItem("ft.kInd") || "null"), c = o && Array.isArray(o.main) && Array.isArray(o.sub) ? o : { main: ["MA"], sub: ["VOL"] }; if (!c.sub.includes("KDJ")) c.sub.push("KDJ"); kcSaveIndCfg(c); }
+  } catch (e) {}
   try { const v = JSON.parse(localStorage.getItem("ft.kInd") || "null"); if (v && Array.isArray(v.main) && Array.isArray(v.sub)) return v; } catch (e) {}
   return { main: ["MA"], sub: ["VOL"] };
 }
@@ -353,6 +395,7 @@ function kcCreate(i, box, rows, ctx) {
 
 function kcAddInd(st, name, main) {
   if (name === "EMA") return kcAddEma(st);
+  if (name === "KDJ") return kcAddKd(st);
   const v = { name, ...(KC_PARAMS[name] ? { calcParams: KC_PARAMS[name] } : {}), ...(name === "VWAP" ? { extendData: { intraday: st.intraday }, calcParams: st.intraday ? [] : [20] } : {}) };
   const id = main ? st.kc.createIndicator({ ...v, paneId: "candle_pane" }, true) : st.kc.createIndicator(v, false);
   st.ind[name] = { main, id };
@@ -367,6 +410,18 @@ function kcAddEma(st) {
   const day = new Date(st.data[0].timestamp).toISOString().slice(0, 10), tag = (st.emaTag = ns.join(","));
   api(`/api/ema/seed?s=${encodeURIComponent(st.sec)}&before=${day}&n=${tag}&interval=${st.interval}`)
     .then((seed) => { if (st.ind.EMA && st.emaTag === tag && st.box.isConnected) draw(seed); }).catch(() => {});
+}
+function kcAddKd(st) {
+  const lines = (isLight() ? ["#b8860b", "#2f6fb8"] : ["#f5c542", "#5b9bd5"]).map((color) => ({ color, size: 1.6, style: "solid", smooth: false, dashedValue: [2, 2] }));
+  const id = st.kc.createIndicator({ name: "KDJ", calcParams: [9, 3, 3], extendData: {}, styles: { lines } }, false);
+  st.ind.KDJ = { main: false, id };
+  const pane = (st.kc.getIndicators({ name: "KDJ" })[0] || {}).paneId; if (pane) st.kc.setPaneOptions({ id: pane, height: 150 });
+  if (st.intraday || typeof api !== "function") return;
+  const day = new Date(st.data[0].timestamp).toISOString().slice(0, 10);
+  api(`/api/kd/seed?${new URLSearchParams({ s: st.sec, before: day, interval: st.interval })}`).then((seed) => {
+    if (!seed || !st.ind.KDJ || !st.box.isConnected) return;
+    st.kc.overrideIndicator({ name: "KDJ", extendData: { seed }, calc: (list, ind) => kcKd(list, ind.calcParams[0], seed) });   // 換掉 calc 才會重算
+  }).catch(() => {});
 }
 function kcRemoveInd(st, name) {
   const x = st.ind[name]; if (!x) return;

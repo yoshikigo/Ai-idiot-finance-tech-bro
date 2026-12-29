@@ -221,6 +221,9 @@ async def main(only):
             await pg.wait_for_selector("text=達成機率")
             await pg.wait_for_timeout(800)
             await shot(pg, "29-compound")
+        if want("60-kdcross"):
+            await cmd(pg, "KD 2330", 5000)
+            await shot(pg, "60-kdcross")
         if want("23-five"):
             await cmd(pg, "2330 走勢", 4000)
             await pg.locator(".five[aria-label='五指標判讀'] .btn").click()

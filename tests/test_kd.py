@@ -63,3 +63,54 @@ def test_short_history(monkeypatch):
     r = kd.read("AAPL")
     assert r["history"] == [] and r["waits"] == [] and r["label"] == "高檔區" and "鈍化" in r["items"][2]["text"]
     kd.facts(r)
+
+
+def test_crossings_and_seed_match_full_history(monkeypatch):
+    up, dn = kd.crossings(np.array([1, 2, 3, 2, 2, 1, 2, 3.]), np.array([2, 2, 2, 2, 2, 2, 2, 2.]))
+    assert np.flatnonzero(up).tolist() == [2, 7] and np.flatnonzero(dn).tolist() == [5]           # 碰一下又回去不算
+    rng = np.random.default_rng(3)
+    df = _set(monkeypatch, 100 * np.exp(np.cumsum(rng.normal(0, .012, 600))))
+    k, d = toolkit._kd(df)
+    cut = 560
+    s = kd.seed("X", "1d", str(df.index[cut].date()))
+    assert s["k"] == pytest.approx(k.iloc[cut - 1]) and s["d"] == pytest.approx(d.iloc[cut - 1]) and s["hi"] == df["High"].iloc[cut - 8:cut].tolist()
+    assert kd.seed("X", "1d", "2017-01-05") is None
+
+
+def test_js_marks_equal_python(monkeypatch, tmp_path):
+    import re
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        pytest.skip("沒有 node")
+    src = (Path(__file__).resolve().parents[1] / "terminal/static/kchart.js").read_text()
+    fn = re.search(r"^function kcKd\(.*?^}", src, re.S | re.M)[0]
+    rng = np.random.default_rng(5)
+    df = _set(monkeypatch, 100 * np.exp(np.cumsum(rng.normal(0, .012, 500))))
+    up, dn = kd.crossings(*(x.to_numpy() for x in toolkit._kd(df)))
+    cut = 470
+    bars = [{"high": h, "low": lo, "close": c} for h, lo, c in zip(df.High, df.Low, df.Close, strict=True)][cut:]
+    js = tmp_path / "a.js"
+    js.write_text(f"{fn}\nconsole.log(JSON.stringify(kcKd({json.dumps(bars)},9,{json.dumps(kd.seed('X', '1d', str(df.index[cut].date())))})))")
+    out = json.loads(subprocess.run(["node", str(js)], capture_output=True, text=True, check=True).stdout)
+    assert [x["cross"] for x in out] == (up.astype(int) - dn.astype(int))[cut:].tolist() and any(x["cross"] for x in out)
+    assert out[-1]["k"] == pytest.approx(toolkit._kd(df)[0].iloc[-1])
+
+
+def test_follow_rule_by_hand(monkeypatch):
+    monkeypatch.setattr(kd.timing, "costs", lambda s: (.01, .02, "x"))
+    o, c = np.array([10, 10, 11, 9, 8, 12.]), np.array([10, 11, 10, 9, 9, 12.])
+    k, d = np.array([2, 2, 1, 1, 2, 2.]), np.full(6, 1.5)                                        # 第 2 天死亡交叉、第 4 天黃金交叉
+    r = kd.follow("X", o, c, k, d, 365.25)
+    v = .99 * 11 / 10 * 10 / 11 * 9 / 10 * .98 * .99 * 12 / 12
+    assert r["me"]["cagr"] == pytest.approx((v - 1) * 100) and r["hold"]["cagr"] == pytest.approx((.99 * 1.2 - 1) * 100) and r["per_year"] == 2
+
+
+def test_random_prices_crosses_rarely_differ(monkeypatch):
+    bad = 0
+    for s in range(20):
+        rng = np.random.default_rng(100 + s)
+        _set(monkeypatch, 100 * np.exp(np.cumsum(rng.normal(.0003, .012, 2000))))
+        r = kd.read("0050.TW")
+        bad += any(x.get("note") in ("比平常好", "比平常差") for x in r["crosses"])
+    assert bad <= 4 and len(r["crosses"]) == 4 and "cross｜照" in kd.facts(r)

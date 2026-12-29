@@ -5,7 +5,7 @@ import hashlib
 
 import numpy as np
 
-from . import five, toolkit
+from . import five, market, timing, toolkit
 
 ZONES = [  # 下限、上限、名稱、說明
     (0, 20, "低檔區", "收盤價靠近最近 9 天的最低點，這幾天跌得兇。俗稱「超賣」，但弱勢時可以一直待在這裡。"),
@@ -46,6 +46,56 @@ def wait_test(c: np.ndarray, k: np.ndarray, years: np.ndarray, thr: float) -> di
            "max_days": int(days.max()), "worst": float(np.percentile(gain, 5)), "years": len(ys), "good_years": good}
     out["verdict"] = "better" if mean > 0.3 and good >= 0.7 * len(ys) else "worse" if mean < -0.3 and good <= 0.5 * len(ys) else "same"
     return out
+
+
+def crossings(k: np.ndarray, d: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """→ (黃金交叉的日子, 死亡交叉的日子)。剛好相等的日子不算換邊，等真的穿過去才算；和走勢圖上的點同一套算法。"""
+    s = np.sign(np.round(k - d, 9))
+    up, dn, side = np.zeros(len(k), bool), np.zeros(len(k), bool), 0
+    for i, v in enumerate(s):
+        if v and side and v != side:
+            (up if v > 0 else dn)[i] = True
+        side = v or side
+    return up, dn
+
+
+def seed(sym: str, interval: str, before: str) -> dict | None:
+    """走勢圖左邊界以前的 K、D 和最近 8 根的高低點，讓短區間的圖也能畫出正確的 KD。"""
+    df = market.history(sym, "10y" if interval == "1d" else "max", interval)
+    if df is None:
+        return None
+    df = df[["High", "Low", "Close"]].astype(float).dropna()
+    df = df[[str(t.date()) < before for t in df.index]]
+    if len(df) < 9:
+        return None
+    k, d = toolkit._kd(df)  # noqa: SLF001
+    return {"k": float(k.iloc[-1]), "d": float(d.iloc[-1]), "hi": df["High"].iloc[-8:].tolist(), "lo": df["Low"].iloc[-8:].tolist()}
+
+
+def follow(sym: str, o: np.ndarray, c: np.ndarray, k: np.ndarray, d: np.ndarray, days: int) -> dict:
+    """「黃金交叉買、死亡交叉賣」照做：收盤看到交叉，隔天開盤成交，扣成本；和一直抱著比（同一天開始）。"""
+    up, dn = crossings(k, d)
+    cb, cs, text = timing.costs(sym)
+    v = h = 1 - cb
+    on, eq, hd, n = True, [], [], 1                                    # 第一天先一起買，才公平
+    for i in range(1, len(c)):
+        if on and dn[i - 1]:
+            v, on = v * o[i] / c[i - 1] * (1 - cs), False
+            eq.append(v)
+        elif not on and up[i - 1]:
+            v, on, n = v * (1 - cb) * c[i] / o[i], True, n + 1
+            eq.append(v)
+        else:
+            v *= c[i] / c[i - 1] if on else 1.0
+            eq.append(v)
+        h *= c[i] / c[i - 1]
+        hd.append(h)
+    y = max(days / 365.25, .1)
+    f = lambda q: {"cagr": float(q[-1] ** (1 / y) - 1) * 100, "mdd": float((np.array(q) / np.maximum.accumulate(q) - 1).min()) * 100}  # noqa: E731
+    a, b = f(eq), f(hd)
+    say = f"照「黃金交叉買、死亡交叉賣」做，每年 {a['cagr']:+.1f}%；一直抱著是 {b['cagr']:+.1f}%。平均一年買 {n / y:.0f} 次。" + (
+        "過去在這檔照做比較好，但只看一檔，很可能是碰巧，不保證以後也是。" if a["cagr"] > b["cagr"] else "過去在這檔照做反而賺比較少。")
+    return {"me": a, "hold": b, "per_year": n / y, "cost": text, "text": say}
 
 
 def _wait_text(t: dict) -> str:
@@ -103,11 +153,23 @@ def read(sym: str) -> dict:
             w["text"] = _wait_text(w)
             waits.append(w)
             items.append({"key": f"wait{thr}", "name": f"等 K < {thr} 再買", "value": f"{w['gain']:+.1f}%", "text": w["text"]})
+    up, dn = crossings(k, d)
+    marks, crosses, rule = [("黃金交叉", up), ("低檔黃金交叉", up & (d < 20)), ("死亡交叉", dn), ("高檔死亡交叉", dn & (d > 80))], [], None
+    if base:
+        for nm, e in marks:
+            m = e[pos]
+            row = {"name": nm, "n": int(m.sum())}
+            if m.any():
+                st = five._stats(fwd, m)  # noqa: SLF001
+                row |= {q: st[q] for q in ("up_rate", "median", "p")}
+                row["note"] = "次數太少" if st["episodes"] < five.MIN_EPISODES else "可能只是碰巧" if st["p"] >= .05 / len(marks) else "比平常好" if st["mean"] > st["base_mean"] else "比平常差"
+            crosses.append(row)
+        rule = follow(sym, df["Open"].to_numpy(float)[warm:], c[warm:], k[warm:], d[warm:], (df.index[-1] - df.index[warm]).days)
     for i in items:
         i["what"] = WHAT[i["key"]]
     return five._clean({"symbol": sym, "as_of": str(df.index[-1].date()), "close": float(c[-1]), "k": K, "d": D, "zone": cur, "label": name,  # noqa: SLF001
                         "zones": [{"lo": a, "hi": min(b, 100), "name": nm} for a, b, nm, _ in ZONES], "items": items, "history": rows, "base": base,
-                        "since": str(df.index[warm].date()), "horizon": H, "waits": waits})
+                        "since": str(df.index[warm].date()), "horizon": H, "waits": waits, "crosses": crosses, "rule": rule})
 
 
 # ------------------------------------------------------------------ 本機 AI 白話註解
@@ -116,7 +178,7 @@ AI_SYSTEM = (
     "你在教完全沒有投資經驗的新手看懂 K 值（KD 指標的 K：最近 9 天裡，收盤價靠近最高還是最低）。使用者會給你一檔標的「已經算好」的結果。"
     "請用繁體中文（台灣用語）、像跟朋友聊天一樣解釋這些現象在說什麼，可以用生活化的比喻；出現專有名詞要馬上解釋。\n"
     "規則：\n1. 結論照給的寫，不可以改。\n2. 只能用提供的數字，照抄，不要自己算新的數字。\n3. 不可以叫人買或賣，不可以預測漲跌或目標價。\n"
-    "4. K 值高不等於貴、K 值低不等於便宜，要講清楚它只看最近 9 天。\n5. 「等 K 值掉下來再買」的實測結果要老實講，不管是有幫助、吃虧還是差不多。\n"
+    "4. K 值高不等於貴、K 值低不等於便宜，要講清楚它只看最近 9 天。\n5. 交叉和「等 K 值掉下來再買」的實測結果要老實講，不管是有幫助、吃虧還是差不多。\n"
     '只輸出 JSON：{"summary":"2～3 句，整體在說什麼","zone":"1～2 句","cross":"1～2 句","stay":"1～2 句","wait40":"1～2 句","wait20":"1～2 句",'
     '"remind":"1 句，新手最容易誤會什麼"}，資料沒有給的項目就不要寫')
 
@@ -127,6 +189,9 @@ def facts(r: dict) -> str:
     if r["base"]:
         L.append(f"以前在各區之後 {r['horizon']} 個交易日（平常上漲比例 {r['base']['up_rate'] * 100:.0f}%，漲跌中位數 {r['base']['median']:+.1f}%）：")
         L += [f"{h['name']}（{h['lo']}～{h['hi']}）：上漲比例 {h['up_rate'] * 100:.0f}%，中位數 {h['median']:+.1f}%，{h['note']}" for h in r["history"] if "note" in h]
+    if r["rule"]:
+        L += [f"cross｜以前{x['name']} {x['n']} 次，之後 {r['horizon']} 天上漲比例 {x['up_rate'] * 100:.0f}%，{x['note']}" for x in r["crosses"] if "note" in x]
+        L.append(f"cross｜{r['rule']['text']}")
     return "\n".join(L)
 
 

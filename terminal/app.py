@@ -1284,6 +1284,17 @@ async def api_beta_ai(req: Request):
     return await _card_ai("beta", req)
 
 
+@app.get("/api/kd/seed")
+def api_kd_seed(s: str, before: str, interval: str = "1d"):
+    """走勢圖左邊界以前的 K、D 值，讓短區間的圖也能標出正確的交叉。"""
+    if interval not in ("1d", "1wk", "1mo"):
+        raise HTTPException(400, "只支援日、週、月線")
+    try:
+        return kd.seed(s, interval, before)
+    except Exception as e:  # noqa: BLE001
+        _err(e)
+
+
 @app.get("/api/kd")
 def api_kd(s: str):
     return _card("kd", s)
