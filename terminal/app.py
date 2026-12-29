@@ -17,6 +17,7 @@ from pathlib import Path
 import httpx
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
@@ -56,8 +57,6 @@ DEFAULT_SETTINGS = {
     "obsidian_auto": True,
     "watchlist": ["^TWII", "2330.TW", "2317.TW", "2454.TW", "0050.TW", "0056.TW", "00878.TW", "00679B.TWO", "NVDA",
                   "AAPL", "TSM", "^GSPC", "^SOX", "TWD=X", "BTC-USD"],
-    "launchpad": [{"sec": "2330.TW", "fn": "GP"}, {"sec": "", "fn": "TW"}, {"sec": "0056.TW", "fn": "ETF"},
-                  {"sec": "", "fn": "W"}],
 }
 
 MONITORS = {
@@ -96,6 +95,8 @@ NAMES.update({k: v for k, v in sectors.US_ZH.items() if k not in NAMES})  # 美�
 from ft_common.engine import _safe_json_response  # noqa: E402
 
 app = FastAPI(title="Fin Terminal", default_response_class=_safe_json_response())
+# 傳出去以前先壓縮（網頁程式約 1.3 MB → 0.4 MB）；AI 逐字回覆（text/event-stream）不壓縮，才會一個字一個字出現
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
 
 
 # ------------------------------------------------------------------ settings
@@ -132,7 +133,7 @@ def get_settings():
 async def put_settings(req: Request):
     body = await req.json()
     s = load_settings()
-    for k in ("ollama_url", "model", "num_ctx", "temperature", "think", "language", "color_mode", "timesfm_model", "kronos_model", "obsidian_auto", "obsidian_engines", "watchlist", "launchpad"):
+    for k in ("ollama_url", "model", "num_ctx", "temperature", "think", "language", "color_mode", "timesfm_model", "kronos_model", "obsidian_auto", "obsidian_engines", "watchlist"):
         if k in body:
             s[k] = body[k]
     if isinstance(body.get("models"), dict):

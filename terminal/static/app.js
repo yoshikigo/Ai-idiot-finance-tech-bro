@@ -109,11 +109,10 @@ const S = {
   ask: [],
   charts: new Map(),
   lastPx: {},
-  clean: true,    // 簡潔版面（左導覽＋單一頁面＋右側 AI）；false = 經典四格終端機
-  hist: [],       // 簡潔版面：上一頁
+  hist: [],       // 上一頁
 };
-try { S.clean = localStorage.getItem("ft.layout") !== "classic"; } catch (e) {}
-const DEF_FN = () => (S.clean ? "OV" : "GP");
+try { localStorage.removeItem("ft.layout"); localStorage.removeItem("ft.panes"); localStorage.removeItem("ft.sideTab"); } catch (e) {}   // 以前經典版面留下的
+const DEF_FN = () => "OV";
 
 /* ------------------------------------------------------------ boot */
 async function boot() {
@@ -122,48 +121,39 @@ async function boot() {
     S.public = !!me.public;
     if (me.public && !me.user) { gateLogin(); return; }
   } catch (e) {}
-  try { S.settings = await api("/api/settings"); } catch (e) { S.settings = { watchlist: [], launchpad: [] }; }
-  let lp = S.settings.launchpad || [];
-  try { const saved = JSON.parse(localStorage.getItem("ft.panes") || "null"); if (saved && saved.length === 4) lp = saved; } catch (e) {}
-  S.panes = [0, 1, 2, 3].map((i) => ({ sec: (lp[i] || {}).sec || "", fn: (lp[i] || {}).fn || "W", q: (lp[i] || {}).q || "", range: "1y",
-    net: (lp[i] || {}).net || "", node: (lp[i] || {}).node || "", hl: (lp[i] || {}).hl || "", cmp: !!(lp[i] || {}).cmp }));
-  if (S.clean) {  // 簡潔版面只有一頁，狀態另存，不動經典版面的四格
-    let c0 = null;
-    try { c0 = JSON.parse(localStorage.getItem("ft.pane0c") || "null"); } catch (e) {}
-    S.panes[0] = { range: "1y", ...(c0 || { fn: "HOME", sec: "" }) };
-    try {   // 每天第一次打開先看「今天」這一頁，之後照常回到上次看的地方
-      const t = twDay(Date.now());
-      if (localStorage.getItem("ft.homeDay") !== t) { localStorage.setItem("ft.homeDay", t); if (!location.hash) S.panes[0] = { ...S.panes[0], fn: "HOME" }; }
-    } catch (e) {}
-    try { S.ask = JSON.parse(localStorage.getItem("ft.ask") || "[]").filter((m) => m && m.role && !(m.pending && !m.content)).map((m) => { delete m.pending; return m; }); } catch (e) { S.ask = []; }
-    document.body.classList.add("clean");
-  }
+  try { S.settings = await api("/api/settings"); } catch (e) { S.settings = { watchlist: [] }; }
+  let c0 = null;
+  try { c0 = JSON.parse(localStorage.getItem("ft.pane0c") || "null"); } catch (e) {}
+  S.panes = [{ range: "1y", ...(c0 || { fn: "HOME", sec: "" }) }];      // 一次只看一頁
+  try {   // 每天第一次打開先看「今天」這一頁，之後照常回到上次看的地方
+    const t = twDay(Date.now());
+    if (localStorage.getItem("ft.homeDay") !== t) { localStorage.setItem("ft.homeDay", t); if (!location.hash) S.panes[0] = { ...S.panes[0], fn: "HOME" }; }
+  } catch (e) {}
+  try { S.ask = JSON.parse(localStorage.getItem("ft.ask") || "[]").filter((m) => m && m.role && !(m.pending && !m.content)).map((m) => { delete m.pending; return m; }); } catch (e) { S.ask = []; }
   applyColors();
   await Promise.all([loadUser(), loadSC()]);
-  // 簡潔版面：每次打開都從「對話」開始（只在同一個分頁記住上次選的工具），讓右欄跟著目前的標的
-  try { S.sideTab = S.clean ? (sessionStorage.getItem("ft.sideTabC") || "ask") : (localStorage.getItem("ft.sideTab") || S.sideTab); } catch (e) {}
+  // 每次打開都從「對話」開始（只在同一個分頁記住上次選的工具），讓右欄跟著目前的標的
+  try { S.sideTab = sessionStorage.getItem("ft.sideTabC") || "ask"; } catch (e) {}
   try { const w = localStorage.getItem("ft.sideW"); if (w) document.documentElement.style.setProperty("--side-w", w); } catch (e) {}
   try {
     const sc = localStorage.getItem("ft.sideClosed");
-    // 沒選過時：寬度不到 1600 的簡潔版面先收起 AI 欄，把空間留給主內容
-    if (sc === "1" || (sc === null && S.clean && window.innerWidth < 1600)) $("#main").classList.add("side-closed");
+    // 沒選過時：寬度不到 1600 先收起 AI 欄，把空間留給主內容
+    if (sc === "1" || (sc === null && window.innerWidth < 1600)) $("#main").classList.add("side-closed");
   } catch (e) {}
-  if (S.clean) { try { S.sideFull = localStorage.getItem("ft.sideFull") !== "0"; } catch (e) { S.sideFull = true; } document.body.classList.toggle("side-full", S.sideFull); }
+  try { S.sideFull = localStorage.getItem("ft.sideFull") !== "0"; } catch (e) { S.sideFull = true; }
+  document.body.classList.toggle("side-full", S.sideFull);
   if (S.sideFull || window.matchMedia("(max-width: 820px)").matches) $("#main").classList.add("side-closed");
-  buildFkeys();
-  if (S.clean) buildNav();
+  buildNav();
   buildPanes();
   setupCmd();
   setupResizer(); setupTerms();
-  if (S.clean) buildRail();
+  buildRail();
   // light / dark follows the system: charts draw with colours read at creation, so redraw them
   try { matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (themeMode() === "auto") repaintTheme(); }); } catch (e) {}
-  clocks(); setInterval(clocks, 1000);
-  tape(); setInterval(tape, 30000);
+  navWatch(); setInterval(navWatch, 30000);
   setInterval(refreshLive, 15000);
   await loadEngines();
   renderSide();
-  if (S.clean) renderNavEngines();
   setInterval(pollJobs, 5000);
   setFocus(0);
   document.addEventListener("keydown", hotkeys);
@@ -172,31 +162,8 @@ async function boot() {
 }
 
 function savePanes() {
-  if (S.clean) {
-    const p = S.panes[0];
-    try { localStorage.setItem("ft.pane0c", JSON.stringify({ sec: p.sec, fn: p.fn, q: p.q, net: p.net, node: p.node, hl: p.hl, secMkt: p.secMkt, twmId: p.twmId, fredId: p.fredId, fxSel: p.fxSel, kit: p.kit, trk: p.trk, evo: p.evo, whS: p.whS, whR: p.whR, moS: p.moS, moN: p.moN, dvS: p.dvS, chS: p.chS, crS: p.crS, crN: p.crN })); } catch (e) {}
-    return;
-  }
-  try { localStorage.setItem("ft.panes", JSON.stringify(S.panes.map((p) => ({ sec: p.sec, fn: p.fn, q: p.q, net: p.net, node: p.node, hl: p.hl, cmp: p.cmp, fxSel: p.fxSel, trk: p.trk })))); } catch (e) {}
-}
-
-/* ------------------------------------------------------------ header */
-function clocks() {
-  const z = [["台北", "Asia/Taipei"], ["東京", "Asia/Tokyo"], ["倫敦", "Europe/London"], ["紐約", "America/New_York"]];
-  $("#clocks").innerHTML = z.map(([n, tz]) => `${n} <b>${new Date().toLocaleTimeString("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit" })}</b>`).join("");
-}
-
-function buildFkeys() {
-  const keys = [
-    ["HELP", "說明"], ["HOME", "今天"], ["FOCUS", "焦點"], ["EVENTS", "大事"], ["LEDGER", "紀錄"], ["MACRO", "總經"], ["TWMACRO", "台經"], ["SECTOR", "產業"], ["SC", "供應鏈"], ["HOLD", "持股"], ["W", "自選"], ["TW", "台股"], ["ETF", "ETF"], ["FUND", "基金"], ["WORLD", "世界"], ["WEI", "全球"], ["MAG7", "美股"], ["TWFX", "台幣"], ["FX", "外匯"],
-    ["CMDTY", "商品"], ["RATES", "利率"], ["CRYPTO", "加密"], "|", ["GP", "走勢"], ["GIP", "盤中"], ["DES", "概況"], ["N", "新聞"], ["FA", "財報"], "|",
-    ["TA", "多代理人", 1], ["HF", "投資大師", 1], ["QLIB", "量化選股", 1], ["RL", "強化學習", 1], ["FG", "FinGPT", 1], ["TFM", "趨勢預測", 1], ["KR", "K線預測", 1], ["LAYA", "Laya 判斷", 1], ["LAB", "策略研究", 1], ["TRACK", "策略追蹤", 1], ["DATA", "資料庫", 1], ["ASK", "問 AI", 1], ["SET", "設定", 1],
-  ];
-  const nav = $("#fkeys");
-  for (const k of keys) {
-    if (k === "|") { nav.append(h("span", { class: "sep" })); continue; }
-    nav.append(h("button", { class: k[2] ? "ai" : "", title: k[0], onclick: () => run(k[0]) }, h("b", {}, k[1]), h("small", {}, k[0])));
-  }
+  const p = S.panes[0];
+  try { localStorage.setItem("ft.pane0c", JSON.stringify({ sec: p.sec, fn: p.fn, q: p.q, net: p.net, node: p.node, hl: p.hl, secMkt: p.secMkt, twmId: p.twmId, fredId: p.fredId, fxSel: p.fxSel, kit: p.kit, trk: p.trk, evo: p.evo, whS: p.whS, whR: p.whR, moS: p.moS, moN: p.moN, dvS: p.dvS, chS: p.chS, crS: p.crS, crN: p.crN })); } catch (e) {}
 }
 
 /* ------------------------------------------------------------ command line */
@@ -223,7 +190,6 @@ function setupCmd() {
     clearTimeout(timer);
     const v = inp.value.trim();
     const first = v.split(/\s+/)[0].toUpperCase();
-    $("#sectorKey").textContent = sector(normSym(v.split(/\s+/))) || "股票";
     const cjk = /[\u4e00-\u9fff]/.test(v);
     if ((!cjk && v.length < 2) || v.includes(" ") || AI_CMDS[alias(first)] || MON_FNS.includes(alias(first)) || ZH_CMD[first] || /^\d{1,3}$/.test(v)) { hideSug(); return; }
     timer = setTimeout(async () => {
@@ -249,7 +215,6 @@ function setupCmd() {
 }
 
 function hotkeys(e) {
-  if (e.ctrlKey && /^[1-4]$/.test(e.key)) { e.preventDefault(); setFocus(+e.key - 1); return; }
   if (e.ctrlKey && (e.key === "b" || e.key === "B")) { e.preventDefault(); toggleSide(); return; }
   const tag = (document.activeElement || {}).tagName;
   if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) { if (e.key === "Escape") document.activeElement.blur(); return; }
@@ -259,8 +224,7 @@ function hotkeys(e) {
 async function run(raw) {
   let t = raw.trim().split(/\s+/).filter(Boolean);
   if (!t.length) return;
-  let target = S.focus;
-  if (/^[1-4]$/.test(t[0]) && t.length > 1) { target = +t[0] - 1; t = t.slice(1); }
+  const target = 0;
   if (/^etf$/i.test(t[0]) && t[1] === "比較") t = ["ETFCMP", ...t.slice(2)];   // 「ETF 比較 0050 006208」中間有空格也可以
   if (["TERMS", "QUIZ"].includes(alias(t[0]))) return setPane(target, { fn: "TERMS", tmQ: t.slice(1).join(" "), tmQuiz: alias(t[0]) === "QUIZ" });   // 「名詞 籌碼」不能被工具箱搶走
   // 工具箱：「技術 2330」「NVDA 選擇權」「情報」
@@ -420,28 +384,25 @@ function fixFn(sec, fn) {
   return fn;
 }
 
-function flash(msg) {
-  const st = $("#status"); const old = st.innerHTML;
-  st.innerHTML = `<span style="color:var(--amber)">${esc(msg)}</span>`;
-  setTimeout(() => { st.innerHTML = old; }, 3500);
+function flash(msg) {                                                // 下方跳出的短訊息；同時念給螢幕閱讀器聽
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(flash.t); flash.t = setTimeout(() => t.classList.remove("show"), 2500 + Math.min(4000, String(msg).length * 60));
 }
 
 /* ------------------------------------------------------------ panes */
 function buildPanes() {
   const root = $("#panes");
   root.innerHTML = "";
-  if (S.clean && S.rail) root.append(S.rail.el || h("div"));
+  if (S.rail) root.append(S.rail.el || h("div"));
   S.panes.forEach((p, i) => {
-    if (S.clean && i > 0) return;
     const el = h("div", { class: "pane", "data-i": i, onmousedown: () => setFocus(i) },
       h("div", { class: "pane-head" },
-        S.clean ? h("button", { class: "pane-menu", title: "選單", onclick: () => document.body.classList.toggle("nav-open") }, "☰") : null,
-        S.clean ? h("button", { class: "pane-back", title: "上一頁", onclick: () => goBack() }, "‹") : null,
-        h("span", { class: "pane-no" }, i + 1),
+        h("button", { class: "pane-menu", title: "選單", onclick: () => document.body.classList.toggle("nav-open") }, "☰"),
+        h("button", { class: "pane-back", title: "上一頁", onclick: () => goBack() }, "‹"),
         h("span", { class: "pane-sec" }),
         h("span", { class: "pane-name" }),
-        S.clean ? themeSwitch() : null,
-        S.clean ? h("button", { class: "pane-ai", title: "AI 助理（Ctrl+B）", onclick: () => toggleSide() }, "AI") : null,
+        themeSwitch(),
+        h("button", { class: "pane-ai", title: "AI 助理（Ctrl+B）", onclick: () => toggleSide() }, "AI"),
         h("span", { class: "pane-fns" })),
       h("div", { class: "pane-body" }));
     root.append(el);
@@ -449,26 +410,21 @@ function buildPanes() {
   });
 }
 
-function setFocus(i) {
-  if (S.clean) i = 0;
-  S.focus = i;
-  $$(".pane").forEach((el, j) => el.classList.toggle("focus", j === i));
-  $("#paneTarget").textContent = i + 1;
-  $("#sectorKey").textContent = sector(S.panes[i].sec) || "股票";
-  const ctx = $("#askCtx"); if (ctx) ctx.textContent = S.panes[i].sec ? showName(S.panes[i].sec) : "（無）";
+function setFocus() {
+  S.focus = 0;
+  $$(".pane").forEach((el) => el.classList.add("focus"));
 }
 
 function setPane(i, patch) {
-  if (S.clean) {  // one page: everything opens here; remember where we were for ‹
-    i = 0;
-    const cur = S.panes[0];
-    if ((patch.fn && patch.fn !== cur.fn) || (patch.sec && patch.sec !== cur.sec)) {
-      S.hist.push({ ...cur });
-      if (S.hist.length > 40) S.hist.shift();
-    }
-    document.body.classList.remove("nav-open");
-    $("#suggest").classList.add("hidden");
+  // 一次只有一頁：都開在這裡，記住剛才看哪裡，按 ‹ 回去
+  i = 0;
+  const cur = S.panes[0];
+  if ((patch.fn && patch.fn !== cur.fn) || (patch.sec && patch.sec !== cur.sec)) {
+    S.hist.push({ ...cur });
+    if (S.hist.length > 40) S.hist.shift();
   }
+  document.body.classList.remove("nav-open");
+  $("#suggest").classList.add("hidden");
   if (sideCovers()) toggleSide(false);              // AI 整頁開著時，去別的頁就把它收起來
   Object.assign(S.panes[i], patch);
   savePanes();
@@ -490,19 +446,15 @@ function renderPane(i) {
   const fns = $(".pane-fns", el); fns.innerHTML = "";
   if (usesSec) {
     const list = isETF(p.sec) ? ETF_FNS : STOCK_FNS;
-    for (const f of (S.clean ? ["OV", ...list] : list))
+    for (const f of ["OV", ...list])
       fns.append(h("button", { class: f === p.fn ? "on" : "", title: f, onclick: (e) => { e.stopPropagation(); setPane(i, { fn: f }); } }, plain(FN_LABEL[f])));
     const chains = (S.scIndex || {})[p.sec];
     if (chains && chains.length)
       fns.append(h("button", { title: "所屬供應鏈：" + chains.map((c) => c.name).join("、"), onclick: (e) => { e.stopPropagation(); setPane(i, { fn: "SC", net: "ai-datacenter", node: chains[0].id, hl: p.sec }); } }, plain("⛓ 供應鏈")));
-    if (!S.clean) fns.append(h("button", { title: "TradingAgents 多代理人分析", onclick: (e) => { e.stopPropagation(); openSide("tradingagents"); prefillEngine("tradingagents", p.sec); } }, "AI▸"));
   }
-  if (!S.clean) fns.append(h("button", { title: "最大化", onclick: (e) => { e.stopPropagation(); toggleMax(i); } }, "⤢"));
-  if (S.clean) {
-    el.classList.toggle("has-back", S.hist.length > 0); el.classList.toggle("has-tabs", usesSec); navActive();
-    const ai = $("#askIn");  // the AI panel follows the page (unless you are typing)
-    if (S.sideTab === "ask" && ai && !ai.value && S.askSec !== (usesSec ? p.sec : "")) renderSide();
-  }
+  el.classList.toggle("has-back", S.hist.length > 0); el.classList.toggle("has-tabs", usesSec); navActive();
+  const ai = $("#askIn");  // the AI panel follows the page (unless you are typing)
+  if (S.sideTab === "ask" && ai && !ai.value && S.askSec !== (usesSec ? p.sec : "")) renderSide();
   const R = { OV: renderOV, TRACK: renderTrack, SECTOR: renderSector, KIT: renderKit, TIME: renderTime, PATTERN: renderPattern, TWFX: renderTWFX, MACRO: renderMacro, TWMACRO: renderTWMacro, LEDGER: renderLedger, EVENTS: renderEvents, FOCUS: renderFocus, SC: renderSC, HOLD: renderHold, GP: renderGP, GIP: renderGP, DES: renderDES, N: renderN, FA: renderFA, ETF: renderETF, W: renderW, HELP: renderHelp,
               ETFM: renderETFMon, FUNDS: renderFundSearch, FUNDD: renderFund, WORLD: renderWorld, LAYA: renderLaya, LAB: renderLab, DATA: renderData, COMPOUND: renderCompound, BREADTH: renderBreadth, TREND: renderTrend, DIGEST: renderDigest, ETFCMP: renderEtfCmp, ALERTS: renderAlerts, CAL: renderCal, HOME: renderHome, EVOLVE: renderEvolve, WHEN: renderWhen, MOMO: renderMomo, DIVERSE: renderDiverse, CRASH: renderCrash, BETSIM: renderBetsim, CHAMP: renderChamp, POSSIZE: renderPosSize, CHIPS: renderChips, WEATHER: renderWeather, TERMS: renderTerms };
   if (R[p.fn]) R[p.fn](i, body, p);
@@ -519,19 +471,9 @@ async function loadName(i, sec) {
     const el = paneEl(i); if (!el || S.panes[i].sec !== sec || !PANE_FNS.includes(S.panes[i].fn)) return;
     if (q && q.name) { NAMES[sec] = q.name; $(".pane-sec", el).textContent = showName(sec); }
     if (q && q.kind) KIND[sec] = q.kind;
-    if (q && q.last != null && S.panes[i].fn !== "TIME") $(".pane-name", el).innerHTML = S.clean
-      ? `<span class="pn-px">${nf(q.last, pxd(q.last))}</span> <span class="${cls(q.pct)}">${q.chg > 0 ? "+" : ""}${nf(q.chg, pxd(q.last))}（${pct(q.pct)}）</span>`
-      : `${fnLabel(S.panes[i].fn)} · <span class="${cls(q.pct)}">${nf(q.last, pxd(q.last))} ${pct(q.pct)}</span>`;
+    if (q && q.last != null && S.panes[i].fn !== "TIME") $(".pane-name", el).innerHTML =
+      `<span class="pn-px">${nf(q.last, pxd(q.last))}</span> <span class="${cls(q.pct)}">${q.chg > 0 ? "+" : ""}${nf(q.chg, pxd(q.last))}（${pct(q.pct)}）</span>`;
   } catch (e) {}
-}
-
-function toggleMax(i) {
-  const root = $("#panes"); const el = paneEl(i);
-  const on = !el.classList.contains("maximized");
-  $$(".pane").forEach((p) => p.classList.remove("maximized"));
-  root.classList.toggle("max-1", on);
-  if (on) el.classList.add("maximized");
-  setTimeout(() => S.charts.forEach((c) => c.fit && c.fit()), 30);
 }
 
 /* ---------- LAYA 判斷 */
@@ -988,7 +930,7 @@ function applyColors() {
 }
 
 /* ---------- 五指標判讀卡（規則計算＋回測；AI 註解要按按鈕才跑，寫過的當天會記住） */
-const fiveOn = (p) => (p.five == null ? !!S.clean : !!p.five);
+const fiveOn = (p) => (p.five == null ? true : !!p.five);
 function fiveCard(sec) {
   const card = h("section", { class: "five", "aria-label": "五指標判讀" }, h("div", { class: "loading" }, "計算五指標"));
   api(`/api/five?s=${encodeURIComponent(sec)}`).then((d) => drawFive(card, d)).catch((e) => { card.innerHTML = `<div class="hint">五指標判讀：${esc(e.message)}</div>`; });
@@ -1064,7 +1006,7 @@ function refreshEma(i) {
 }
 
 /* ---------- K 值說明卡：在哪一區、以前各區之後怎樣、等 K 值掉下來再買有沒有比較好 */
-const kdOn = (p) => (p.kd == null ? !!S.clean : !!p.kd);
+const kdOn = (p) => (p.kd == null ? true : !!p.kd);
 function kdCard(sec) {
   const card = h("section", { class: "five plain", "aria-label": "K 值說明" }, h("div", { class: "loading" }, "計算 K 值"));
   api(`/api/kd?s=${encodeURIComponent(sec)}`).then((d) => drawKd(card, d)).catch((e) => { card.innerHTML = `<div class="hint">K 值說明：${esc(e.message)}</div>`; });
@@ -1163,7 +1105,7 @@ function drawSeg(card, d, i) {
       h("div", { class: "hold-scroll" }, h("table", { class: "five-tb kd-tb" }, h("thead", {}, h("tr", {}, ...["", "次數", "上漲比例", "漲跌中位數", "和平常比"].map((x) => h("th", {}, x)))),
         h("tbody", {}, ...r.rows.map((x) => h("tr", {}, h("td", {}, h("b", {}, x.name)), h("td", {}, x.n), h("td", {}, x.up_rate == null ? "—" : Math.round(x.up_rate * 100) + "%"), h("td", {}, x.median == null ? "—" : sg(x.median)), h("td", { class: "muted" }, x.note))),
           h("tr", {}, h("td", {}, "平常（所有日子）"), h("td", {}, ""), h("td", {}, Math.round(r.base.up_rate * 100) + "%"), h("td", {}, sg(r.base.median)), h("td", {}, ""))))),
-      h("button", { class: "btn", type: "button", onclick: () => setPane(i, { fn: "WHEN", whS: d.symbol, whR: "frvp" }) }, "照這個方法買賣，會比一直抱著好嗎？")) : h("p", { class: "five-ft" }, "歷史不夠長，沒辦法檢查以前有沒有用。"),
+      h("button", { class: "btn", type: "button", onclick: () => setPane(i, { fn: "WHEN", whS: d.symbol, whR: "pull" }) }, "照這個方法買賣，會比一直抱著好嗎？")) : h("p", { class: "five-ft" }, "歷史不夠長，沒辦法檢查以前有沒有用。"),
     h("div", { class: "five-bt" }, h("h5", {}, "每一段"), d.total > d.legs.length ? h("p", { class: "muted" }, `這段期間共 ${d.total} 段，只列最近 ${d.legs.length} 段。`) : null,
       h("div", { class: "hold-scroll" }, h("table", { class: "five-tb kd-tb" }, h("thead", {}, h("tr", {}, ...["期間", "漲跌", "天數", "成交最多"].map((x) => h("th", {}, x)))),
         h("tbody", {}, ...d.legs.slice().reverse().map((g) => h("tr", { class: g.live ? "on" : "" }, h("td", {}, `${md(g.from)}～${g.live ? "現在" : md(g.to)}`), h("td", { class: cls(g.ret) }, sg(g.ret)), h("td", {}, g.days), h("td", {}, px(g.poc)))))))),
@@ -1384,7 +1326,7 @@ const THEME_ICON = {
   dark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
 };
 const themeMode = () => document.documentElement.dataset.theme || "auto";
-const isLight = () => S.clean && (themeMode() === "light" || (themeMode() === "auto" && matchMedia("(prefers-color-scheme: light)").matches));
+const isLight = () => (themeMode() === "light" || (themeMode() === "auto" && matchMedia("(prefers-color-scheme: light)").matches));
 function setTheme(m) {
   const root = document.documentElement;
   if (m === "auto") delete root.dataset.theme; else root.dataset.theme = m;
@@ -1399,7 +1341,7 @@ function themeSwitch() {
     return b;
   }));
 }
-function repaintTheme() { if (!S.clean) return; renderPane(0); renderSide(); drawRail(); }
+function repaintTheme() { renderPane(0); renderSide(); drawRail(); }
 
 /* ---------- 交易時段軸：台股、美股現在開沒開，以及你下一次定期定額扣款（只在這個瀏覽器顯示） */
 const RAIL_MKTS = [
@@ -1482,18 +1424,11 @@ async function overlayPeer(i, sec, cur, rows, legend) {
 }
 
 function chartTheme() {
-  if (S.clean) return {
+  return {
     layout: { background: { color: "transparent" }, textColor: cssVar("--muted"), fontFamily: getComputedStyle(document.body).fontFamily, fontSize: 11 },
     grid: { vertLines: { visible: false }, horzLines: { color: cssVar("--row-line") } },
     rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
     crosshair: { mode: 0, vertLine: { color: cssVar("--line-3"), labelBackgroundColor: cssVar("--text-2") }, horzLine: { color: cssVar("--line-3"), labelBackgroundColor: cssVar("--text-2") } },
-    localization: { locale: "zh-TW" },
-  };
-  return {
-    layout: { background: { color: "#07090b" }, textColor: "#8a939c", fontFamily: getComputedStyle(document.body).fontFamily, fontSize: 11 },
-    grid: { vertLines: { color: "#11161b" }, horzLines: { color: "#11161b" } },
-    rightPriceScale: { borderColor: "#1f252c" }, timeScale: { borderColor: "#1f252c", timeVisible: true, secondsVisible: false },
-    crosshair: { mode: 0, vertLine: { color: "#a8661a", labelBackgroundColor: "#a8661a" }, horzLine: { color: "#a8661a", labelBackgroundColor: "#a8661a" } },
     localization: { locale: "zh-TW" },
   };
 }
@@ -1574,8 +1509,7 @@ async function overlayMajor(i, sec, rows) {
       (e.summary ? `<div class="muted">${esc(e.summary)}</div>` : "") + `</div>`).join("") + `<div class="ev-hint">點一下看「大事」頁</div>`;
   kcMarkers(i, c.kc, mk, (m, ev) => showTip(i, m && tipHtml(m.evs), ev), (m) => {
     const el = paneEl(i);
-    if (el && el.classList.contains("maximized")) toggleMax(i);  // the 大事 page opens next to the chart, so make it visible
-    setPane(otherPane(i, "EVENTS"), { fn: "EVENTS", evFocus: m.evs[0].id });
+    setPane(0, { fn: "EVENTS", evFocus: m.evs[0].id });
   });
 }
 
@@ -1604,7 +1538,7 @@ async function overlayForecast(i, sec, horizon, legend) {
 }
 
 function drawForecast(chart, d) {
-  const bg = S.clean ? cssVar("--panel-2") : "#07090b", band = "#4ba3ff";
+  const bg = cssVar("--panel-2"), band = "#4ba3ff";
   const start = { time: d.last_date, value: d.last };
   const hi = chart.addAreaSeries({ lineColor: band + "99", topColor: band + "38", bottomColor: band + "38", lineWidth: 1,
     priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
@@ -1830,13 +1764,8 @@ function quoteTable(rows, onRemove) {
 }
 
 function quickOpen(sym, fn) {
-  // single click in a list: open in the *next* pane so the list stays visible
   if (isFund(sym)) fn = "FUNDD";
-  fn = fn || DEF_FN();
-  if (S.clean) return setPane(0, { sec: sym, fn });
-  const target = S.panes.findIndex((p, j) => j !== S.focus && (p.fn === fn || (fn !== "FUNDD" && p.fn === "GP")));
-  const j = target >= 0 ? target : (S.focus + 1) % 4;
-  setPane(j, { sec: sym, fn });
+  setPane(0, { sec: sym, fn: fn || DEF_FN() });
 }
 
 async function renderMon(i, body, p) {
@@ -1845,7 +1774,7 @@ async function renderMon(i, body, p) {
   try {
     const d = await api(`/api/monitor/${p.fn}`);
     if (S.panes[i].fn !== p.fn) return;
-    $(".pane-name", paneEl(i)).textContent = S.clean ? "" : "單擊在下一格看圖、雙擊在本格";
+    $(".pane-name", paneEl(i)).textContent = "";
     body.innerHTML = "";
     if (p.fn === "MAG7" || p.fn === "TW") body.append(h("div", { class: "ranges" }, h("span", { class: "grow" }),
       h("button", { onclick: () => setPane(i, { fn: "SECTOR", secMkt: p.fn === "TW" ? "tw" : "us", secSel: "" }) }, `🥧 ${p.fn === "TW" ? "台股" : "美股"}產業分布 ▸`)));
@@ -1864,7 +1793,7 @@ async function renderW(i, body) {
     if (isFund(s)) { flash("自選清單目前只放股票／ETF／指數，基金請用 基金 指令"); return; }
     if (!wl.includes(s)) wl.push(s);
     S.settings = await api("/api/settings", { method: "PUT", json: { watchlist: wl } });
-    renderPane(i); tape();
+    renderPane(i); navWatch();
   };
   inp.addEventListener("keydown", (e) => { if (e.key === "Enter") add(); });
   body.innerHTML = "";
@@ -1877,9 +1806,9 @@ async function renderW(i, body) {
     holder.innerHTML = "";
     holder.append(quoteTable(rows, async (sym) => {
       S.settings = await api("/api/settings", { method: "PUT", json: { watchlist: wl.filter((x) => x !== sym) } });
-      renderPane(i); tape();
+      renderPane(i); navWatch();
     }));
-    $(".pane-name", paneEl(i)).textContent = S.clean ? "" : "單擊看圖";
+    $(".pane-name", paneEl(i)).textContent = "";
   } catch (e) { holder.innerHTML = `<div class="errbox">${esc(e.message)}</div>`; }
 }
 
@@ -1974,7 +1903,7 @@ async function renderETF(i, body, p) {
     const acts = { gp: () => quickOpen(p.sec, "GP"), n: () => quickOpen(p.sec, "N"),
       ask: () => { setFocus(i); askSend(`請分析 ${code} ${d.name || ""} 這檔 ETF：折溢價、規模與申贖趨勢、配息與殖利率、成分股集中度，適合什麼樣的投資人？`); },
       fg: () => { openSide("fingpt"); prefillEngine("fingpt", p.sec, { mode: "sentiment" }); },
-      w: async () => { const wl = S.settings.watchlist || []; if (!wl.includes(p.sec)) { wl.push(p.sec); S.settings = await api("/api/settings", { method: "PUT", json: { watchlist: wl } }); tape(); flash("已加入自選"); } } };
+      w: async () => { const wl = S.settings.watchlist || []; if (!wl.includes(p.sec)) { wl.push(p.sec); S.settings = await api("/api/settings", { method: "PUT", json: { watchlist: wl } }); navWatch(); flash("已加入自選"); } } };
     $$("[data-act]", body).forEach((b) => b.addEventListener("click", acts[b.dataset.act]));
     const loadHold = async (quarterly) => {
       const box = $(".holdings", body);
@@ -2174,7 +2103,7 @@ function renderHelp(i, body) {
     <tr><td>現貨流入（現貨流入 ETH）</td><td>各幣急著買和急著賣的差額（幣安現貨），附「流入多就會漲嗎」歷史檢查</td></tr>
     <tr><td>籌碼溫度（籌碼溫度 美股、籌碼溫度 加密）</td><td>期貨大戶押哪一邊、選擇權 Put/Call 比，附歷史檢查</td></tr>
     <tr><td>部位大小 2330</td><td>最多願意賠多少、跌多少認賠 → 最多買多少</td></tr>
-    <tr><td>時機 0050</td><td>買賣時機測試：均線交叉、突破、KD、RSI、布林、MACD、爆量突破、分段分價量，一次試幾千組數字，和一直抱著比，並檢查是不是碰巧；也能七種一起比</td></tr>
+    <tr><td>時機 0050</td><td>買賣時機測試：均線交叉、突破、KD、RSI、布林、MACD、爆量突破、突破大量價位、順勢回到大量價位，一次試幾千組數字，和一直抱著比，並檢查是不是碰巧；也能七種一起比</td></tr>
     <tr><td>動能輪動 META AAPL AMZN</td><td>每月換到最近漲最多的 1～3 檔，真的比平均抱著好嗎？檢查是不是碰巧、名單有沒有偷看答案</td></tr>
     <tr><td>分散（分散 2330 0050 VT）</td><td>看起來好幾檔，其實像幾檔？用自己的持股檢查時只在本機計算，不給 AI</td></tr>
     <tr><td>大跌 0050</td><td>一天或一週跌這麼多，大約幾年一次，和一般公式差多少</td></tr>
@@ -2196,7 +2125,6 @@ function renderHelp(i, body) {
     <tr><td>策略研究（LAB）、選股 營收連續成長…</td><td>FinLab 式研究：用中文描述想法讓 AI 建策略，或用內建策略／自己寫條件（例 營收年增率 &gt; 20、new_high(ma(月營收, 3), 12)），回測年化報酬、夏普、最大回撤、每年／每月報酬、今天的選股名單</td></tr>
     <tr><td>資料庫（DATA）</td><td>官方資料目錄：股價、本益比殖利率、三大法人、融資融券、月營收、季財報；涵蓋期間、背景下載進度、欄位瀏覽</td></tr>
     <tr><td>世界（WORLD）</td><td>God's Eye View 現實世界訊號：台海／南海軍機、荷莫茲／紅海／麻六甲／巴拿馬船舶、地震、氣旋；走勢圖的 🌐 事件 會把事件標在 K 線上</td></tr>
-    <tr><td>2 鴻海 概況</td><td>開頭 1–4 指定視窗；Ctrl+1..4 切換視窗</td></tr>
   </table>
   <h4>AI（右側欄，全部走本機 Ollama）</h4>
   <table>
@@ -2217,7 +2145,7 @@ function renderHelp(i, body) {
   </div>`;
 }
 
-/* ------------------------------------------------------------ live refresh / tape */
+/* ------------------------------------------------------------ live refresh */
 function refreshLive() {
   if (document.hidden) return;
   S.panes.forEach((p, i) => {
@@ -2228,24 +2156,15 @@ function refreshLive() {
   });
 }
 
-async function tape() {
+/* 左邊「自選股」的報價 */
+async function navWatch() {
+  if (document.hidden) return;
   const wl = (S.settings && S.settings.watchlist) || [];
   if (!wl.length) return;
   try {
     const rows = await api(`/api/quotes?s=${encodeURIComponent(wl.join(","))}`);
-    if (S.clean) renderNavWatch(rows);
-    const track = h("div", { class: "tape-track" });
-    for (const r of rows) {
-      if (r.last == null) continue;
-      if (r.name) NAMES[r.symbol] = r.name;
-      const label = isTW(r.symbol) && r.name ? r.name : (r.name && r.symbol.startsWith("^") ? r.name : r.symbol);
-      track.append(h("span", {}, h("b", { onclick: () => run(`${r.symbol} GP`) }, label),
-        nf(r.last, pxd(r.last)), " ", h("span", { class: cls(r.pct) }, pct(r.pct))));
-    }
-    const inner = $("#tapeInner");
-    const old = $(".tape-track", inner);
-    if (old) track.style.animationDelay = getComputedStyle(old).animationDelay;
-    inner.innerHTML = ""; inner.append(track);
+    for (const r of rows) if (r.last != null && r.name) NAMES[r.symbol] = r.name;
+    renderNavWatch(rows);
   } catch (e) {}
 }
 
@@ -2261,19 +2180,15 @@ function toggleSide(force) {
   const m = $("#main");
   const closed = force === undefined ? !m.classList.contains("side-closed") : !force;
   m.classList.toggle("side-closed", closed);
-  $("#toggleSide").textContent = closed ? "AI ◂" : "AI ▸";
   document.body.classList.toggle("side-shut", closed);
-  if (S.clean) { $("#panes").inert = sideCovers(); navActive(); renderNavEngines(); }
+  $("#panes").inert = sideCovers(); navActive(); renderNavEngines();
   if (!S.sideFull) try { localStorage.setItem("ft.sideClosed", closed ? "1" : "0"); } catch (e) {}
   setTimeout(() => S.charts.forEach((c) => c.fit && c.fit()), 50);
 }
-$("#toggleSide").addEventListener("click", () => toggleSide());
-$("#userBtn").addEventListener("click", () => setPane(S.focus, { fn: "HOLD" }));
-$("#layoutBtn").addEventListener("click", () => setLayout("clean"));
 
 function openSide(tab) {
   toggleSide(true);
-  if (tab && tab !== S.sideTab) { S.sideTab = tab; try { (S.clean ? sessionStorage : localStorage).setItem(S.clean ? "ft.sideTabC" : "ft.sideTab", tab); } catch (e) {} renderSide(); }
+  if (tab && tab !== S.sideTab) { S.sideTab = tab; try { sessionStorage.setItem("ft.sideTabC", tab); } catch (e) {} renderSide(); }
 }
 
 function setupResizer() {
@@ -2298,27 +2213,18 @@ async function loadEngines() {
 function updateStatus() {
   const s = S.settings || {};
   const on = S.engines.filter((e) => e.online).length;
-  $("#status").innerHTML = `Ollama <b>${esc(s.model || "?")}</b> · 引擎 ${on}/${S.engines.length}`;
   const ns = $("#navStatus"); if (ns) ns.innerHTML = `<span class="dot ${on ? "on" : "off"}"></span>${esc(s.model || "?")} · 引擎 ${on}/${S.engines.length}`;
 }
 
 function renderTabs() {
   const tabs = $("#sideTabs"); tabs.innerHTML = "";
   const busy = (n) => (S.jobs[n] || []).some((j) => j.status === "running" || j.status === "queued");
-  if (S.clean) return renderSideHead(tabs, busy);
-  for (const e of S.engines) {
-    tabs.append(h("button", { class: S.sideTab === e.name ? "on" : "", onclick: () => openSide(e.name) },
-      h("span", { class: "dot " + (busy(e.name) ? "busy" : e.online ? "on" : "off") }), SHORT[e.name] || e.name));
-  }
-  tabs.append(h("button", { class: S.sideTab === "dca" ? "on" : "", onclick: () => openSide("dca") }, "📈 定期定額"));
-  tabs.append(h("button", { class: S.sideTab === "ask" ? "on" : "", onclick: () => openSide("ask") }, "💬 ASK"));
-  tabs.append(h("button", { class: S.sideTab === "settings" ? "on" : "", onclick: () => openSide("settings") }, "⚙ 設定"));
-  tabs.append(h("button", { class: "side-close", title: "關閉側欄", onclick: () => toggleSide(false) }, "✕"));
+  renderSideHead(tabs, busy);
 }
 
 function renderSide() {
   renderTabs();
-  if (S.clean) renderNavEngines();
+  renderNavEngines();
   const body = $("#sideBody");
   if (S.es) { S.es.close(); S.es = null; }
   body.innerHTML = "";
@@ -2397,7 +2303,7 @@ function renderEngine(body, eng) {
     try {
       const j = await api(`/api/engines/${eng.name}/jobs`, { method: "POST", json: { params } });
       S.selJob[eng.name] = j.id;
-      if (S.clean) addJobCard(eng.name, j.id, jobTitle(eng, params), true);
+      addJobCard(eng.name, j.id, jobTitle(eng, params), true);
       await refreshJobs(eng.name);
       showJob(eng.name, j.id);
     } catch (err) { alertBox(err.message); }
@@ -2452,11 +2358,11 @@ async function pollJobs() {
   const name = S.sideTab;
   if (S.engines.find((e) => e.name === name)) await refreshJobs(name);
   const live = (n) => (S.jobs[n] || []).some((j) => j.status === "running" || j.status === "queued");
-  const cards = new Set(S.clean ? S.ask.filter((m) => m.role === "job" && !["done", "error", "cancelled"].includes(m.st)).map((m) => m.engine) : []);
+  const cards = new Set(S.ask.filter((m) => m.role === "job" && !["done", "error", "cancelled"].includes(m.st)).map((m) => m.engine));
   for (const e of S.engines)
     if (e.online && e.name !== name && (live(e.name) || cards.has(e.name))) await refreshJobs(e.name);
   renderTabs();
-  if (S.clean) { updateJobCards(); renderNavEngines(); }
+  updateJobCards(); renderNavEngines();
 }
 
 function sigClass(s) {
@@ -2641,20 +2547,6 @@ function renderResult(el, r) {
 }
 
 /* ---------- ASK */
-function renderAsk(body) {
-  if (S.clean) return renderAskClean(body);
-  const sec = S.panes[S.focus].sec;
-  const logEl = h("div", { class: "ask-log", id: "askLog" });
-  const ta = h("textarea", { id: "askIn", placeholder: "問任何市場問題，Enter 送出、Shift+Enter 換行。會附上目前視窗標的（股票、ETF、基金）的資料與新聞。" });
-  ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); const v = ta.value.trim(); if (v) { ta.value = ""; askSend(v); } } });
-  body.append(h("div", { class: "ask" },
-    h("div", { class: "ask-ctx" }, "情境標的", h("b", { id: "askCtx" }, sec ? showName(sec) : "（無）"), h("span", { style: "margin-left:auto" }),
-      h("button", { class: "btn ghost", onclick: () => { S.ask = []; saveAsk(); renderSide(); } }, "清除")),
-    logEl, h("div", { class: "ask-in" }, ta, h("button", { class: "btn", onclick: () => { const v = ta.value.trim(); if (v) { ta.value = ""; askSend(v); } } }, "送出"))));
-  for (const m of S.ask) logEl.append(msgEl(m));
-  logEl.scrollTop = logEl.scrollHeight;
-}
-
 function bandScore(b) {
   const better = b.base_winkler != null && b.winkler < b.base_winkler;
   const rg = Object.entries(b.regimes || {}).map(([k, x]) => `${k} ${Math.round(x.rate)}%（${x.n}）`).join("、");
@@ -2735,8 +2627,6 @@ async function renderSettings(body) {
   };
   const m = s.models || {};
   wrap.innerHTML = `
-    <h3>版面</h3>
-    <div class="row"><label>介面</label><div class="seg"><button type="button" data-lay="clean" class="${S.clean ? "on" : ""}">簡潔（導覽＋單頁＋AI）</button><button type="button" data-lay="classic" class="${S.clean ? "" : "on"}">經典終端機（四格）</button></div></div>
     <h3>Ollama 連線</h3>
     <div class="row"><label>Ollama URL</label><input name="ollama_url" value="${esc(s.ollama_url)}"></div>
     <div class="row"><label>狀態</label><span class="${info.ok ? "ok" : "bad"}">${info.ok ? `● 已連線 · ${names.length} 個模型` : "● 無法連線：" + esc(info.error || "")}</span></div>
@@ -2764,7 +2654,6 @@ async function renderSettings(body) {
     <p class="hint" style="margin-top:10px">TradingAgents 需要支援 tool calling 且 context ≥ 32K 的模型（例如 qwen3:32b，或其他 ≥ 32K context 的模型）。一張 24 GB 顯卡通常只放得下一個 27–32B 模型，引擎之間用不同模型會互相換載，第一次會變慢。</p>
     <h3>已安裝模型</h3>
     <div class="mlist">${info.models.map((x) => `<div><b>${esc(x.name)}</b><span>${esc(x.params || "")} ${esc(x.quant || "")} · ${big(x.size)}</span></div>`).join("") || "—"}</div>`;
-  $$("[data-lay]", wrap).forEach((b) => b.addEventListener("click", () => setLayout(b.dataset.lay)));
   $("#saveSet", wrap).addEventListener("click", async () => {
     const g = (n) => $(`[name="${n}"]`, wrap).value;
     const models = {};
@@ -2773,7 +2662,7 @@ async function renderSettings(body) {
       S.settings = await api("/api/settings", { method: "PUT", json: {
         ollama_url: g("ollama_url").trim(), model: g("model"), num_ctx: g("num_ctx") ? +g("num_ctx") : null,
         temperature: +g("temperature"), think: g("think") === "true", language: g("language"), color_mode: g("color_mode"), timesfm_model: g("timesfm_model"), kronos_model: g("kronos_model"), obsidian_auto: g("obsidian_auto") === "true", models } });
-      applyColors(); S.panes.forEach((_, i) => renderPane(i)); tape();
+      applyColors(); S.panes.forEach((_, i) => renderPane(i)); navWatch();
       $("#setMsg", wrap).textContent = "已儲存 ✓";
       updateStatus();
     } catch (e) { $("#setMsg", wrap).textContent = "失敗：" + e.message; }
@@ -2796,11 +2685,7 @@ function netHas(net, node) {
   if (L) return L.nodes.some((n) => n.id === node);
   return net === "ai-datacenter";
 }
-function otherPane(i, fn) {
-  const j = S.panes.findIndex((q, k) => k !== i && q.fn === fn);
-  return j >= 0 ? j : (i + 1) % 4;
-}
-function openSC(fromPane, node, hl) { setPane(otherPane(fromPane, "SC"), { fn: "SC", net: "ai-datacenter", node, hl: hl || "" }); }
+function openSC(fromPane, node, hl) { setPane(0, { fn: "SC", net: "ai-datacenter", node, hl: hl || "" }); }
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 
 /* ---------- 供應鏈地圖 */
@@ -2812,7 +2697,7 @@ async function renderSC(i, body, p) {
     chips.append(h("button", { class: n.id === net ? "on" : "", title: n.desc,
       onclick: () => setPane(i, { net: n.id, node: netHas(n.id, p.node) ? p.node : "", hl: "" }) }, n.name));
   const inp = h("input", { placeholder: "找環節或個股：CoWoS、散熱、2330、奇鋐…", spellcheck: "false" });
-  inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && inp.value.trim()) run(`${i + 1} 供應鏈 ${inp.value.trim()}`); });
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && inp.value.trim()) run(`供應鏈 ${inp.value.trim()}`); });
   const graph = h("div", { class: "sc-graph" }, h("div", { class: "loading" }, "載入供應鏈"));
   const detail = h("div", { class: "sc-detail" });
   const cmpBtn = h("button", { class: "sc-cmp" + (p.cmp ? " on" : ""), title: "每個環節同時顯示台股平均與美國同類公司平均（例：台灣散熱 vs Vertiv、Modine）",
@@ -3146,7 +3031,7 @@ async function focusHoldings(i, sec) {
   const body = sec.lastChild;
   if (!S.user) {
     body.replaceWith(h("div", { class: "fx-mine" }, h("span", { class: "muted" }, "登入後，這裡會顯示你的持股今日損益（只有你看得到）。"),
-      h("button", { class: "btn ghost", onclick: () => setPane(otherPane(i, "HOLD"), { fn: "HOLD" }) }, "登入／註冊")));
+      h("button", { class: "btn ghost", onclick: () => setPane(0, { fn: "HOLD" }) }, "登入／註冊")));
     return;
   }
   let d;
@@ -3165,7 +3050,7 @@ async function focusHoldings(i, sec) {
         h("span", {}, `${r.symbol.replace(/\.TWO?$/, "")} ${r.name || ""}`), h("span", { class: cls(r.pct) }, pct(r.pct)),
         h("span", { class: cls(r.day) }, r.day != null ? `${r.day > 0 ? "+" : ""}${nf(r.day, 0)} ${r.currency !== "TWD" ? r.currency : ""}` : "")));
   }
-  box.append(h("button", { class: "btn ghost", onclick: () => setPane(otherPane(i, "HOLD"), { fn: "HOLD" }) }, "開啟我的持股"));
+  box.append(h("button", { class: "btn ghost", onclick: () => setPane(0, { fn: "HOLD" }) }, "開啟我的持股"));
   body.replaceWith(box);
 }
 
@@ -3175,8 +3060,6 @@ async function loadUser() {
   updateUserBtn();
 }
 function updateUserBtn() {
-  const b = $("#userBtn");
-  if (b) b.textContent = S.user ? `👤 ${S.user.username}` : "👤 登入";
   paintNavUser();
 }
 function afterAuthChange() {
@@ -4151,7 +4034,7 @@ function evNewsLi(n) {
 
 function evOpenChart(i, sym, date) {
   const age = (Date.now() - new Date(date)) / 86400000;
-  setPane(otherPane(i, "GP"), { sec: sym, fn: "GP", range: age > 330 ? "2y" : "1y", mev: true, focusDate: date });
+  setPane(0, { sec: sym, fn: "GP", range: age > 330 ? "2y" : "1y", mev: true, focusDate: date });
 }
 
 function evEdit(i, card, e) {
@@ -5236,7 +5119,7 @@ async function renderSector(i, body, p) {
   st.innerHTML = `<thead><tr><th>代號</th><th style="text-align:left">名稱</th><th>價格</th><th>漲跌幅</th><th>市值</th><th>產業內占比</th><th>市場占比</th>${mkt === "us" ? '<th style="text-align:left">細產業</th>' : '<th style="text-align:left">市場</th>'}</tr></thead>`;
   const sb = h("tbody");
   for (const x of cur.stocks) {
-    sb.append(h("tr", { class: x.symbol ? "click" : "", title: x.symbol ? "單擊在下一格看圖" : "", onclick: () => x.symbol && quickOpen(x.symbol) },
+    sb.append(h("tr", { class: x.symbol ? "click" : "", title: x.symbol ? "點一下看這檔" : "", onclick: () => x.symbol && quickOpen(x.symbol) },
       h("td", { class: "sym" }, x.symbol ? x.symbol.replace(/\.TWO?$/, "") : "—"), h("td", { style: "text-align:left" }, x.name || ""),
       h("td", {}, x.price == null ? "—" : nf(x.price, pxd(x.price))), h("td", { class: cls(x.pct) }, x.pct == null ? "—" : pct(x.pct)),
       h("td", {}, capFmt(x.cap, mkt)), h("td", {}, nf(x.weight_group, 1) + "%"), h("td", { class: "muted" }, nf(x.weight_market, 2) + "%"),
@@ -5494,8 +5377,7 @@ async function fxMarkers(i, chart, series, box, code, rng, pts, legend) {
     const es = param && param.time ? (byTime.get(tStr(param.time)) || []).filter((e) => e.kind !== "fxmove") : [];
     if (!es.length) return;
     const el = paneEl(i);
-    if (el && el.classList.contains("maximized")) toggleMax(i);
-    setPane(otherPane(i, "EVENTS"), { fn: "EVENTS", evFocus: es[0].id });
+    setPane(0, { fn: "EVENTS", evFocus: es[0].id });
   });
 }
 
@@ -5515,18 +5397,13 @@ async function fxForecast(chart, code, hz, u, pf, legend) {
 }
 
 
-/* ============================================================ 簡潔版面（左導覽＋單一頁面＋右側 AI 助理） */
-const plain = (t) => (S.clean ? String(t || "").replace(/^[^\p{L}\p{N}]+\s*/u, "") : t);   // drop the leading emoji
+/* ============================================================ 左導覽、單一頁面、AI 助理 */
+const plain = (t) => String(t || "").replace(/^[^\p{L}\p{N}]+\s*/u, "");   // drop the leading emoji
 
 function goBack() {
   const prev = S.hist.pop(); if (!prev) return;
   Object.assign(S.panes[0], prev);
   savePanes(); renderPane(0);
-}
-
-function setLayout(v) {
-  try { localStorage.setItem("ft.layout", v); } catch (e) {}
-  location.reload();
 }
 
 const NAV = [
@@ -5588,7 +5465,6 @@ function buildNav() {
   const foot = h("div", { class: "nav-foot" },
     h("button", { class: "nav-it", onclick: () => run("HELP") }, "說明"),
     h("button", { class: "nav-it", onclick: () => openSide("settings") }, "設定"),
-    h("button", { class: "nav-it", title: "切回四格的經典終端機版面（設定裡可再切回來）", onclick: () => setLayout("classic") }, "經典版面"),
     h("div", { class: "nav-status", id: "navStatus" }));
   paintNavUser(brand.querySelector(".nav-user"));
   nav.append(brand, form, scroll, foot);
@@ -5737,7 +5613,7 @@ async function quickJob(name, sec, extra = {}) {
 
 const QUICK = [["tradingagents", "多代理人分析"], ["kronos", "K 線預測"], ["timesfm", "趨勢預測"], ["laya", "Laya 判斷"]];
 
-function renderAskClean(body) {
+function renderAsk(body) {
   const sec = S.panes[0].sec && PANE_FNS.includes(S.panes[0].fn) ? S.panes[0].sec : "";
   S.askSec = sec;
   const logEl = h("div", { class: "ask-log", id: "askLog" });
@@ -6180,13 +6056,13 @@ async function trackStart(i, spec) {
   try {
     const t = await api("/api/research/tracks", { method: "POST", json: { spec, name } });
     flash(`已開始追蹤「${t.name}」：每天收盤後自動更新，記錄寫進 Obsidian`);
-    setPane(S.clean ? 0 : otherPane(i, "TRACK"), { fn: "TRACK", trk: t.id });
+    setPane(0, { fn: "TRACK", trk: t.id });
   } catch (e) { flash("開始追蹤失敗：" + e.message); }
 }
 
 /* ---------- 策略進化：一次改一個小地方，考試過了才問你要不要採用 */
 /* 買賣時機測試：一次試幾千組數字，看是真的有用還是碰巧 */
-const WHEN_R = [["ma", "均線交叉"], ["breakout", "突破新高"], ["kd", "KD"], ["rsi", "RSI"], ["boll", "布林通道"], ["macd", "MACD"], ["vol", "爆量突破"], ["frvp", "分段分價量"], ["all", "全部一起比"]];
+const WHEN_R = [["ma", "均線交叉"], ["breakout", "突破新高"], ["kd", "KD"], ["rsi", "RSI"], ["boll", "布林通道"], ["macd", "MACD"], ["vol", "爆量突破"], ["frvp", "突破大量價位"], ["pull", "順勢回到大量價位"], ["all", "全部一起比"]];
 async function renderWhen(i, body, p) {
   const sec = p.whS || "0050.TW", rule = p.whR || "ma", msg = h("span", { class: "five-err", role: "status" });
   const inp = h("input", { type: "text", placeholder: "換一檔：0050、台積電、VOO、BTC", "aria-label": "要測試哪一檔" });
@@ -6198,13 +6074,13 @@ async function renderWhen(i, body, p) {
   try { const d = await api(`/api/timing?${new URLSearchParams({ s: sec, n: rule })}`); if (card.isConnected) drawWhen(card, d); }
   catch (e) { if (card.isConnected) card.replaceChildren(h("div", { class: "errbox" }, e.message)); }
 }
-/* 八種規則一次比：一種一種算，算好一種就多一列 */
+/* 九種規則一次比：一種一種算，算好一種就多一列 */
 async function whenAll(i, card, sec) {
   const rows = [], list = WHEN_R.filter(([k]) => k !== "all"), st = h("p", { class: "muted", role: "status" }), out = h("div", {});
   const go = h("button", { class: "btn", type: "button" }, "開始比較");
   card.replaceChildren(h("div", { class: "five-hd" }, h("h4", {}, `${showName(sec)}：哪一種指標比較有用？`)),
     h("p", {}, "網路上常看到「某某指標最爛、某某指標最強」的排名。這裡用同一套考試，讓你自己看。"),
-    h("p", { class: "muted" }, "八種大約要半分鐘到兩分鐘，今天算過的會直接用。"), go, st, out);
+    h("p", { class: "muted" }, "九種大約要半分鐘到兩分鐘，今天算過的會直接用。"), go, st, out);
   const draw = () => { rows.sort((a, b) => (b.d ? b.pass : -1) - (a.d ? a.pass : -1) || (b.d ? b.gap : 0) - (a.d ? a.gap : 0));
     const hold = (rows.find((r) => r.d) || {}).d;
     out.replaceChildren(h("div", { class: "hold-scroll" }, h("table", { class: "five-tb pt-tb" }, h("thead", {}, h("tr", {}, h("th", {}, "規則"), h("th", {}, "過幾關"), h("th", {}, "以前：每年"), h("th", {}, "沒看過的：每年"), h("th", {}, "最多跌"), h("th", {}, "空手時間"))),
@@ -6217,7 +6093,7 @@ async function whenAll(i, card, sec) {
       try { const d = await api(`/api/timing?${new URLSearchParams({ s: sec, n: k })}`), pass = d.gates.filter((q) => q.ok).length; rows.push({ k, l, d, pass, gap: d.new.me.cagr - d.new.hold.cagr }); } catch (e) { rows.push({ k, l, err: e.message }); }
       if (card.isConnected) draw(); }
     const ok = rows.filter((r) => r.d && r.pass === 4).map((r) => r.l);
-    st.textContent = ok.length ? `四關都過的：${ok.join("、")}。一次試八種，還是可能有一種碰巧過關，換幾檔再看。` : "沒有一種四關都過。這檔用這些指標進出，看不出來會比一直抱著好。"; go.remove(); });
+    st.textContent = ok.length ? `四關都過的：${ok.join("、")}。一次試九種，還是可能有一種碰巧過關，換幾檔再看。` : "沒有一種四關都過。這檔用這些指標進出，看不出來會比一直抱著好。"; go.remove(); });
 }
 function whenMap(d) {
   const nA = d.A.length, nB = d.B.length, cv = h("canvas", { class: "wh-map", role: "img", "aria-label": `${d.n} 組數字的結果，${Math.round(d.beat)}% 比一直抱著好` }), tip = h("p", { class: "muted wh-tip" }, "點一格看數字。");
@@ -6250,7 +6126,7 @@ function drawWhen(card, d) {
       h("p", { class: "muted" }, `${d.cut} 以後就是「沒看過的那段」，挑數字時沒有用到。這個方法在以前那段有 ${nf(d.old.in, 0)}% 的時間抱著、買了 ${d.old.trades} 次；沒看過的那段是 ${nf(d.new.in, 0)}%、${d.new.trades} 次。`), box, h("p", { class: "muted" }, "1 是一開始的錢。藍線是這個方法，灰線是一直抱著，箭頭是沒看過的那段開始的地方。"), aiNote(n.exam)),
     n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai),
     h("div", { class: "five-bt" }, h("h5", {}, "為什麼第一名不能信"), h("p", {}, `一次試 ${nf(d.n, 0)} 組，就算股價完全沒有規律，也一定有幾組看起來很厲害。所以這裡把這檔每天的漲跌順序打亂，再全部重試，看碰巧能好到什麼程度。`),
-      h("p", {}, `你也可以自己騙自己：八種規則、很多檔股票輪流試，總會有一個「四關都過」。測得越多，越要懷疑。`)),
+      h("p", {}, `你也可以自己騙自己：九種規則、很多檔股票輪流試，總會有一個「四關都過」。測得越多，越要懷疑。`)),
     h("p", { class: "five-ft" }, `收盤後看訊號，隔天開盤才買賣；空手的錢不算利息。成本：${d.cost}。價格已還原配息。${d.index ? "指數不能直接買，只能當參考。" : ""}過去的結果不代表以後，不是買賣建議。`)].filter(Boolean));
   requestAnimationFrame(() => { if (!box.isConnected) return;
     const ch = LightweightCharts.createChart(box, { ...chartTheme(), autoSize: true, handleScroll: false, handleScale: false, localization: { locale: "zh-TW", priceFormatter: (v) => v.toFixed(2) } });
@@ -6443,7 +6319,7 @@ function renderBetsim(i, body, p) {
 const evoApi = (id, action, o = {}) => api(`/api/research/evolve/${id}`, { method: "POST", json: { action, ...o } });
 async function evoStart(i, spec) {
   flash("切成練習、考試、封存三段，先算第一代…");
-  try { const e = await api("/api/research/evolve", { method: "POST", json: { spec, name: spec.name } }); setPane(S.clean ? 0 : otherPane(i, "EVOLVE"), { fn: "EVOLVE", evo: e.id }); }
+  try { const e = await api("/api/research/evolve", { method: "POST", json: { spec, name: spec.name } }); setPane(0, { fn: "EVOLVE", evo: e.id }); }
   catch (e) { flash("沒辦法開始：" + e.message); }
 }
 async function renderEvolve(i, body, p) {

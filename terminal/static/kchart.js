@@ -3,7 +3,7 @@
  * 其他小圖（淨值、匯率、定期定額、總經……）仍用 Lightweight Charts。這裡負責：
  *   K 線＋內建技術指標（主圖疊加／副圖）、繁中畫線工具（每檔記住）、量測、截圖，
  *   以及原本的疊加：TimesFM／Kronos 預測區間、大事與世界事件標記、MAX／BitoPro 比價線。
- * 依賴 app.js 的 h、esc、nf、pxd、pct、cls、cssVar、S、api、clip、paneEl、setPane、otherPane、toggleMax、EV_STYLE。
+ * 依賴 app.js 的 h、esc、nf、pxd、pct、cls、cssVar、S、api、clip、paneEl、setPane、EV_STYLE。
  */
 "use strict";
 
@@ -266,7 +266,7 @@ function kcRegister() {
       out.push({ type: "polygon", attrs: { coordinates: [...hi, ...lo.slice().reverse()] }, styles: { style: "fill", color: e.color + "33" }, ignoreEvent: true });
       out.push({ type: "line", attrs: { coordinates: hi }, styles: { color: e.color + "99", size: 1 }, ignoreEvent: true });
       out.push({ type: "line", attrs: { coordinates: lo }, styles: { color: e.color + "99", size: 1 }, ignoreEvent: true });
-      if (e.med) out.push({ type: "line", attrs: { coordinates: P(e.med) }, styles: { color: e.medColor || (S.clean ? cssVar("--text") : "#ffa028"), size: 2, style: "dashed", dashedValue: [5, 4] }, ignoreEvent: true });
+      if (e.med) out.push({ type: "line", attrs: { coordinates: P(e.med) }, styles: { color: e.medColor || (cssVar("--text")), size: 2, style: "dashed", dashedValue: [5, 4] }, ignoreEvent: true });
       return out;
     },
   });
@@ -373,13 +373,13 @@ const kcEmaColors = () => (isLight() ? ["#b25000", "#c2185b", "#00798c", "#3f7d2
 
 /* ---------- styles that follow the terminal theme and the up/down colour setting */
 function kcStyles() {
-  const UP = cssVar("--up"), DN = cssVar("--down"), MUT = S.clean ? cssVar("--muted") : "#8a939c", LINE = S.clean ? cssVar("--row-line") : "#1f252c";
+  const UP = cssVar("--up"), DN = cssVar("--down"), MUT = cssVar("--muted"), LINE = cssVar("--row-line");
   const font = getComputedStyle(document.body).fontFamily;
-  const ch = S.clean ? { color: cssVar("--line-3"), bg: cssVar("--text-2") } : { color: "#a8661a", bg: "#a8661a" };
+  const ch = { color: cssVar("--line-3"), bg: cssVar("--text-2") };
   const dir = { show: true, line: { show: true, style: "dashed", dashedValue: [4, 3], size: 1, color: ch.color },
-    text: { show: true, color: S.clean ? cssVar("--on-text") : "#fff", backgroundColor: ch.bg, borderColor: ch.bg, family: font, size: 11 } };
+    text: { show: true, color: cssVar("--on-text"), backgroundColor: ch.bg, borderColor: ch.bg, family: font, size: 11 } };
   return {
-    grid: { show: true, horizontal: { show: true, color: S.clean ? cssVar("--row-line") : "#11161b" }, vertical: { show: !S.clean, color: "#11161b" } },
+    grid: { show: true, horizontal: { show: true, color: cssVar("--row-line") }, vertical: { show: false } },
     candle: {
       bar: { compareRule: "current_open", upColor: UP, downColor: DN, noChangeColor: MUT, upBorderColor: UP, downBorderColor: DN, noChangeBorderColor: MUT,
         upWickColor: UP, downWickColor: DN, noChangeWickColor: MUT },

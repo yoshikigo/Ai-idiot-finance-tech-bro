@@ -14,25 +14,8 @@
 <meta name="theme-color" content="#000000">
 <link rel="stylesheet" href="/static/app.css">
 </head>
-<body>
+<body class="clean">
 <div id="app">
-  <header id="topbar">
-    <div class="brand"><span class="logo">FT</span><span class="brand-sub">金融終端</span></div>
-    <form id="cmdform" autocomplete="off">
-      <span class="pane-target" id="paneTarget" title="指令作用的視窗">1</span>
-      <span class="yellow-key" id="sectorKey">股票</span>
-      <input id="cmd" spellcheck="false" placeholder="輸入：台積電 · 0056 概況 · ETF · 基金 安聯 · 台股 · 分析 2330 · 問 台積電展望？（說明 看全部）">
-      <button type="submit" class="go">執行</button>
-      <div id="suggest" class="suggest hidden"></div>
-    </form>
-    <div class="clocks" id="clocks"></div>
-    <button class="icon-btn" id="layoutBtn" title="切到簡潔版面：左邊導覽、中間一頁、右邊 AI 助理">簡潔版</button>
-    <button class="icon-btn" id="userBtn" title="我的持股（登入）">👤 登入</button>
-    <button class="icon-btn" id="toggleSide" title="AI 側欄（Ctrl+B）">AI ▸</button>
-  </header>
-
-  <nav id="fkeys"></nav>
-
   <main id="main">
     <section id="panes"></section>
     <div id="resizer" title="拖曳調整寬度"></div>
@@ -41,8 +24,11 @@
       <div class="side-body" id="sideBody"></div>
     </aside>
   </main>
-
-  <footer id="tape"><div class="tape-inner" id="tapeInner"></div><div class="status" id="status"></div></footer>
+  <form id="cmdform" autocomplete="off" role="search">
+    <input id="cmd" spellcheck="false" placeholder="搜尋股票、ETF、基金或指令" aria-label="搜尋股票、ETF、基金或指令">
+    <div id="suggest" class="suggest hidden"></div>
+  </form>
+  <div id="toast" role="status" aria-live="polite"></div>
 </div>
 
 <script src="/static/vendor/lightweight-charts.standalone.production.js"></script>

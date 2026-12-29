@@ -85,3 +85,20 @@ def test_timing_frvp_on_noise(monkeypatch):
         n += T._read("AAPL", "frvp", 39)["ok"]
     assert n <= 1
     print("sec", time.time() - t)
+
+
+def test_pullback_rule_by_hand():
+    df = _df()
+    A, B = list(T.RULES["pull"]["A"]), list(T.RULES["pull"]["B"])
+    ((_, _, m),) = list(T.positions("pull", df, (A.index(4.0), B.index(2.0))))
+    lv, c = S.levels(df, 4), df["Close"].to_numpy()
+    seen, on, want = [], False, []
+    for t in range(len(c)):
+        if np.isfinite(lv[t]) and (not seen or lv[t] != seen[-1]):
+            seen.append(lv[t])
+        up = len(seen) > 1 and seen[-1] > seen[-2]
+        if seen:
+            g = (c[t] / lv[t] - 1) * 100
+            on = False if not up or g < -2 else True if abs(g) <= 2 else on
+        want.append(on)
+    assert m[:, 0].tolist() == want and 0 < sum(want) < len(want)

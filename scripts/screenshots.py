@@ -4,7 +4,6 @@
   curl -XPOST -H "x-ft: 1" localhost:8765/api/events/refresh
   python scripts/screenshots.py            # 全部；或指定檔名，例 09-macro-tw
 
-各功能頁用「簡潔版面」（預設）截；01-overview 與 14-mobile 是「經典版面」（四格終端機）。
 00-clean／17-validate／18-track 另外產生（要 AI 引擎或策略研究引擎），這支不動它們。
 需要 playwright（pip install playwright && playwright install chromium）。會在示範資料庫建立 demo 帳號與示範持股。
 """
@@ -51,8 +50,7 @@ async def cmd(pg, text, wait=2500):
     await pg.evaluate("document.getElementById('suggest').classList.add('hidden'); document.activeElement && document.activeElement.blur()")
 
 
-async def layout(pg, name, wait=3500):
-    await pg.evaluate(f"localStorage.setItem('ft.layout', '{name}')")
+async def fresh(pg, wait=3500):
     await pg.reload()
     await pg.wait_for_timeout(wait)
 
@@ -74,22 +72,8 @@ async def main(only):
             await page.screenshot(path=OUT + name + ".png")
             print("shot", name, errs[-1:] if errs else "")
 
-        # ---- 經典版面（四格）
-        if want("01-overview"):
-            await layout(pg, "classic")
-            await pg.evaluate("toggleSide(false)")
-            await cmd(pg, "1 台積電", 3500)
-            await shot(pg, "01-overview")
-        if want("14-mobile"):
-            m = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, color_scheme="dark")
-            mp = await m.new_page()
-            await mp.goto(B + "/")
-            await layout(mp, "classic")
-            await shot(mp, "14-mobile")
-            await m.close()
-
-        # ---- 簡潔版面（預設）：各功能頁，右側 AI 收起讓頁面寬一點
-        await layout(pg, "clean")
+        # ---- 各功能頁，右側 AI 收起讓頁面寬一點
+        await fresh(pg)
         await pg.evaluate("toggleSide(false)")
         for name, c, w in PAGES:
             if want(name):
@@ -245,7 +229,7 @@ async def main(only):
             m = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, color_scheme="dark")
             mp = await m.new_page()
             await mp.goto(B + "/")
-            await layout(mp, "clean")
+            await fresh(mp)
             await mp.evaluate("run('2330')")
             await mp.wait_for_timeout(3500)
             await shot(mp, "00-clean-mobile")
@@ -255,7 +239,7 @@ async def main(only):
             lp = await lc.new_page()
             await lp.goto(B + "/")
             await lp.evaluate(LOGIN)
-            await layout(lp, "clean")
+            await fresh(lp)
             await lp.evaluate("toggleSide(false)")
             await cmd(lp, "2330", 4500)
             await shot(lp, "22-light")
