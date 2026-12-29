@@ -26,10 +26,29 @@ const KC_TOOLS = [
   ["priceChannelLine", "⫽", "平行通道：點三下"],
   ["fibonacciLine", "Fib", "費波納契回撤：點高點與低點"],
   ["ftAvwap", "⚓", "錨定均價：點一天，畫出從那天起所有成交的平均價（VWAP）"],
+  ["ftFrvp", "▤", "框一段分價量：點起點和終點，看那段期間哪個價位成交最多"],
   ["ftMeasure", "📏", "量測：點兩下，顯示漲跌幅、價差與 K 棒數"],
   ["simpleAnnotation", "✎", "文字註記"],
   ["brush", "🖌", "自由畫筆（按住拖曳）"],
 ];
+
+/* 畫線工具的圖示（線條，跟著文字顏色） */
+const KC_ICON = {
+  segment: '<path d="M5 19 19 5"/><circle cx="5" cy="19" r="1.8"/><circle cx="19" cy="5" r="1.8"/>',
+  rayLine: '<path d="M5 19 20 4M13 4h7v7"/><circle cx="5" cy="19" r="1.8"/>',
+  horizontalStraightLine: '<path d="M3 12h18"/><circle cx="12" cy="12" r="1.8"/>',
+  verticalStraightLine: '<path d="M12 3v18"/><circle cx="12" cy="12" r="1.8"/>',
+  priceChannelLine: '<path d="M3 15 15 5M9 19 21 9"/>',
+  fibonacciLine: '<path d="M3 5h18M3 10h18M3 14h18M3 19h18"/>',
+  ftAvwap: '<circle cx="12" cy="5" r="2"/><path d="M12 7v13M5 13a7 7 0 0 0 14 0M8 11h8"/>',
+  ftFrvp: '<path d="M4 3v18M20 3v18" stroke-dasharray="2 2"/><path d="M4 7h5M4 11h11M4 15h8M4 19h4" stroke-width="2.4"/>',
+  ftMeasure: '<path d="m3 16 13-13 5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2"/>',
+  simpleAnnotation: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+  brush: '<path d="M4 20c3 0 5-1 5-4a2.5 2.5 0 0 1 4 2M10 14 19 4l2 2-9 10"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
+  shot: '<path d="M4 8h4l1.5-3h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+};
+const kcIcon = (n) => { const s = h("span", { class: "kc-ic", "aria-hidden": "true" }); s.innerHTML = `<svg viewBox="0 0 24 24">${KC_ICON[n]}</svg>`; return s; };
 
 /* bar index of a timestamp (nearest bar at or before it; extrapolated past the last bar) */
 function kcIndexOf(chart, ts) {
@@ -39,6 +58,28 @@ function kcIndexOf(chart, ts) {
   while (lo < hi) { const m = (lo + hi + 1) >> 1; if (d[m].timestamp <= ts) lo = m; else hi = m - 1; }
   return lo;
 }
+
+/* 分價量：每根 K 棒的量平均分給最低到最高之間（和伺服器 vprofile.profile 同一套） */
+function kcProfile(bars, n) {
+  const a = Math.min(...bars.map((b) => b.low)), b = Math.max(...bars.map((x) => x.high)), w = (b - a) / n, v = new Array(n).fill(0);
+  if (!(w > 0)) return null;
+  for (const x of bars) {
+    const vol = x.volume || 0, d = x.high - x.low; if (!vol) continue;
+    if (!(d > 0)) { v[Math.min(n - 1, Math.floor((x.low - a) / w))] += vol; continue; }
+    for (let q = Math.max(0, Math.floor((x.low - a) / w)); q < n && a + q * w < x.high; q++) v[q] += Math.max(0, Math.min(x.high, a + (q + 1) * w) - Math.max(x.low, a + q * w)) / d * vol;
+  }
+  const top = Math.max(...v); if (!(top > 0)) return null;
+  return { lo: a, hi: b, bins: v.map((x) => x / top), poc: a + (v.indexOf(top) + 0.5) * w };
+}
+/* 一段的分價量：框、靠左的橫條、最大量價位的線（end＝線畫到哪裡） */
+function kcRangeFigs(x1, x2, end, p, yAxis, col, live) {
+  const Y = (v) => yAxis.convertToPixel(v), n = p.bins.length, h = (p.hi - p.lo) / n, W = Math.max(8, (x2 - x1) * 0.45), top = Y(p.hi), out = [];
+  out.push({ type: "rect", attrs: { x: x1, y: top, width: Math.max(1, x2 - x1), height: Math.max(1, Y(p.lo) - top) }, styles: { style: "fill", color: col + "14" }, ignoreEvent: true });
+  p.bins.forEach((s, q) => { const y = Y(p.lo + (q + 1) * h), w = W * s; if (w >= 0.5) out.push({ type: "rect", attrs: { x: x1, y: y + 0.5, width: w, height: Math.max(1, Y(p.lo + q * h) - y - 1) }, styles: { style: "fill", color: col + (s === 1 ? "d0" : "55") }, ignoreEvent: true }); });
+  out.push({ type: "line", attrs: { coordinates: [{ x: x1, y: Y(p.poc) }, { x: Math.max(end, x2), y: Y(p.poc) }] }, styles: { color: col, size: live ? 1 : 1.5, style: live ? "dashed" : "solid", dashedValue: [4, 3] }, ignoreEvent: true });
+  return out;
+}
+const kcRangeColor = () => (isLight() ? "#5b6ee0" : "#7d8cf0");
 
 /* 成交量加權均價。盤中：每個交易日重新算（用 UTC 日期分段，台股、美股的一個交易日都落在同一個 UTC 日期）；日線以上：最近 n 根 */
 function kcVwap(list, n, intraday) {
@@ -146,6 +187,33 @@ function kcRegister() {
       return [{ type: "line", attrs: { coordinates: pts.length > 1 ? pts : [e, e] }, styles: { color: "#e08a1e", size: 2, style: "dashed", dashedValue: [6, 3] } },
         { type: "text", attrs: { x: e.x - 4, y: e.y - 6, text: `⚓ ${nf(last, pxd(last))}`, align: "right", baseline: "bottom" },
           styles: { color: "#fff", backgroundColor: "#9a5b0c", borderRadius: 3, paddingLeft: 5, paddingRight: 5, paddingTop: 3, paddingBottom: 3, size: 11 }, ignoreEvent: true }];
+    },
+  });
+
+  // 框一段分價量：兩個點決定期間，拖曳可以改
+  k.registerOverlay({
+    name: "ftFrvp", totalStep: 3, needDefaultPointFigure: true, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
+    createPointFigures: ({ coordinates, overlay, chart, yAxis, bounding }) => {
+      if (coordinates.length < 2 || !yAxis) return [];
+      const d = chart.getDataList(), q = overlay.points.map((p) => kcIndexOf(chart, p.timestamp)), a = Math.max(0, Math.min(...q)), b = Math.min(d.length - 1, Math.max(...q));
+      const p = b >= a && kcProfile(d.slice(a, b + 1), 40); if (!p) return [];
+      const x1 = Math.min(coordinates[0].x, coordinates[1].x), x2 = Math.max(coordinates[0].x, coordinates[1].x), px = d[d.length - 1].close, g = (p.poc / px - 1) * 100;
+      return [...kcRangeFigs(x1, x2, bounding.width, p, yAxis, kcRangeColor(), false),
+        { type: "text", attrs: { x: Math.max(4, x1), y: yAxis.convertToPixel(p.hi) - 4, text: `${b - a + 1} 根，成交最多 ${nf(p.poc, pxd(p.poc))}（${Math.abs(g) < 0.5 ? "就在現價附近" : `比現價${g > 0 ? "高" : "低"} ${Math.abs(g).toFixed(1)}%`}）`, align: "left", baseline: "bottom" },
+          styles: { color: "#fff", backgroundColor: isLight() ? "#4a5bd0" : "#5262c9", borderRadius: 4, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3, size: 11 } }];
+    },
+  });
+
+  // 分段分價量：伺服器切好的每一段；線畫到下一段結束為止，最後幾段畫到右邊
+  k.registerOverlay({
+    name: "ftLegs", totalStep: 2, lock: true, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
+    createPointFigures: ({ overlay, chart, xAxis, yAxis, bounding }) => {
+      const e = overlay.extendData; if (!e || !xAxis || !yAxis) return [];
+      const X = (t) => xAxis.convertToPixel(kcIndexOf(chart, kcTs(t))), L = e.legs;
+      return L.flatMap((g, q) => { const x1 = X(g.from), x2 = X(g.to), col = cssVar(g.dir > 0 ? "--up" : "--down"), nx = L[q + 1];
+        const f = kcRangeFigs(x1, x2, nx && !nx.live ? X(nx.to) : bounding.width, g, yAxis, e.color, g.live);
+        if (x2 - x1 > 46) f.push({ type: "text", attrs: { x: (x1 + x2) / 2, y: yAxis.convertToPixel(g.hi) - 3, text: `${g.ret > 0 ? "+" : ""}${g.ret.toFixed(1)}%`, align: "center", baseline: "bottom" }, styles: { color: col, size: 11, backgroundColor: "transparent", paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 }, ignoreEvent: true });
+        return f; });
     },
   });
 
@@ -395,18 +463,26 @@ function kcCreate(i, box, rows, ctx) {
     kc.setBarSpace(space); kc.setOffsetRightDistance(space * (right + 1)); kc.scrollToRealTime(0);
   };
   requestAnimationFrame(() => st.fit());
-  const ro = new ResizeObserver(() => kc.resize());
+  let boxH = box.clientHeight;                                         // 只在圖的高度變了才重算，不蓋掉自己拖的副圖高度
+  const ro = new ResizeObserver(() => { kc.resize(); if (Math.abs(box.clientHeight - boxH) > 2) { boxH = box.clientHeight; kcPanes(st); } });
   ro.observe(box);
   S.charts.set(i, { chart: { remove: () => klinecharts.dispose(box) }, ro, kc: st, fit: () => st.fit() });
   return st;
 }
 
+/* 副圖高度跟著圖的大小：全部副圖加起來最多占 45%，K 線才不會被擠扁；KD 比別的高一點 */
+function kcPanes(st) {
+  const H = st.box.clientHeight, subs = Object.entries(st.ind).filter(([, x]) => !x.main).map(([n]) => n); if (!H || !subs.length) return;
+  const want = (n) => (n === "KDJ" ? 150 : 100), k = Math.min(1, H * 0.45 / subs.reduce((a, n) => a + want(n), 0));
+  for (const n of subs) { const id = (st.kc.getIndicators({ name: n })[0] || {}).paneId; if (id) st.kc.setPaneOptions({ id, height: Math.round(want(n) * k), minHeight: 24 }); }
+}
 function kcAddInd(st, name, main) {
   if (name === "EMA") return kcAddEma(st);
   if (name === "KDJ") return kcAddKd(st);
   const v = { name, ...(KC_PARAMS[name] ? { calcParams: KC_PARAMS[name] } : {}), ...(name === "VWAP" ? { extendData: { intraday: st.intraday }, calcParams: st.intraday ? [] : [20] } : {}) };
   const id = main ? st.kc.createIndicator({ ...v, paneId: "candle_pane" }, true) : st.kc.createIndicator(v, false);
   st.ind[name] = { main, id };
+  if (!main) kcPanes(st);
 }
 function kcAddEma(st) {
   const ns = kcEmaDays(), draw = (seed) => {
@@ -423,7 +499,7 @@ function kcAddKd(st) {
   const lines = (isLight() ? ["#b8860b", "#2f6fb8"] : ["#f5c542", "#5b9bd5"]).map((color) => ({ color, size: 1.6, style: "solid", smooth: false, dashedValue: [2, 2] }));
   const id = st.kc.createIndicator({ name: "KDJ", calcParams: [9, 3, 3], extendData: {}, styles: { lines } }, false);
   st.ind.KDJ = { main: false, id };
-  const pane = (st.kc.getIndicators({ name: "KDJ" })[0] || {}).paneId; if (pane) st.kc.setPaneOptions({ id: pane, height: 150 });
+  kcPanes(st);
   if (st.intraday || typeof api !== "function") return;
   const day = new Date(st.data[0].timestamp).toISOString().slice(0, 10);
   api(`/api/kd/seed?${new URLSearchParams({ s: st.sec, before: day, interval: st.interval })}`).then((seed) => {
@@ -435,6 +511,7 @@ function kcRemoveInd(st, name) {
   const x = st.ind[name]; if (!x) return;
   st.kc.removeIndicator(x.main ? { paneId: "candle_pane", name } : { name });
   delete st.ind[name];
+  if (!x.main) kcPanes(st);
 }
 function kcExtend(st, lo, hi, right) {
   const e = st.extra;
@@ -442,9 +519,21 @@ function kcExtend(st, lo, hi, right) {
   st.fit();
 }
 
+/* 下拉選單：點按鈕開關，點外面或按 Esc 關 */
+function kcDrop(label, title, menu) {
+  const btn = h("button", { class: "kc-btn", type: "button", title, "aria-haspopup": "true", "aria-expanded": "false" }, label + " ▾");
+  const set = (on) => { if (on) document.querySelectorAll(".kc-menu").forEach((m) => { if (m !== menu) m.classList.add("hidden"); }); menu.classList.toggle("hidden", !on); btn.setAttribute("aria-expanded", String(on)); };
+  btn.addEventListener("click", () => set(menu.classList.contains("hidden")));
+  const wrap = h("span", { class: "kc-wrap" }, btn, menu);
+  const off = (ev) => { if (!wrap.isConnected) { document.removeEventListener("click", off); return; } if (ev.target.isConnected && !wrap.contains(ev.target)) set(false); };
+  setTimeout(() => document.addEventListener("click", off));
+  wrap.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { set(false); btn.focus(); } });
+  return wrap;
+}
+
 /* ---------- toolbar: indicators, drawing tools, clear, screenshot */
 function kcToolbar(i, getSt) {
-  const bar = h("div", { class: "kc-tools" });
+  const bar = h("div", { class: "kc-rail", role: "toolbar", "aria-label": "畫線工具" });
   const cfg = kcIndCfg();
   const menu = h("div", { class: "kc-menu hidden" });
   const mk = (list, main) => list.map(([n, label]) => {
@@ -481,30 +570,28 @@ function kcToolbar(i, getSt) {
   menu.append(h("div", { class: "kc-mh" }, "疊在 K 線上"), ...mk(KC_MAIN, true).flatMap((el, k) => (KC_MAIN[k][0] === "EMA" ? [el, emaBox] : [el])), h("div", { class: "kc-mh" }, "副圖"), ...mk(KC_SUB, false),
     h("div", { class: "muted kc-mnote" }, "設定會套用到所有標的。均線預設 20／60 日。EMA 選好天數後，圖下方會出現「EMA 現象」說明。RSI 預設 6／14 日。VWAP 在盤中圖每天重新算，日線以上用最近 20 根 K 棒。"));
   paintEma();
-  const indBtn = h("button", { class: "kc-btn", title: "技術指標", onclick: (ev) => { ev.stopPropagation(); menu.classList.toggle("hidden"); } }, "指標 ▾");
-  document.addEventListener("click", (ev) => { if (ev.target.isConnected && !menu.contains(ev.target) && ev.target !== indBtn) menu.classList.add("hidden"); });
-  bar.append(h("span", { class: "kc-wrap" }, indBtn, menu), h("span", { class: "kc-sep" }));
-  for (const [name, icon, tip] of KC_TOOLS) {
-    bar.append(h("button", { class: "kc-btn kc-draw", title: tip, onclick: () => {
+  const ind = kcDrop("指標", "技術指標：均線、KD、成交量……", menu);
+  for (const [name, , tip] of KC_TOOLS) {
+    bar.append(h("button", { class: "kc-btn kc-draw", type: "button", title: tip, "aria-label": tip, onclick: () => {
       const st = getSt(); if (!st) return;
       let extendData;
       if (name === "simpleAnnotation") { extendData = (window.prompt("註記文字", "") || "").slice(0, 40); if (!extendData) return; }
       st.kc.createOverlay({ name, groupId: "draw", extendData, onDrawEnd: st.onChange, onPressedMoveEnd: st.onChange, onRemoved: st.onChange });
-    } }, icon));
+    } }, kcIcon(name)));
   }
   bar.append(h("span", { class: "kc-sep" }),
     h("button", { class: "kc-btn", title: "清除這檔的所有畫線（右鍵點一條線只刪那一條）", onclick: () => {
       const st = getSt(); if (!st) return;
       if (!st.kc.getOverlays({ groupId: "draw" }).length) return;
       st.kc.removeOverlay({ groupId: "draw" }); st.onChange();
-    } }, "🗑"),
+    } }, kcIcon("trash")),
     h("button", { class: "kc-btn", title: "下載圖表 PNG", onclick: () => {
       const st = getSt(); if (!st) return;
       const a = document.createElement("a");
       a.href = st.kc.getConvertPictureUrl(true, "png", cssVar("--bg") || "#000");
       a.download = `${st.sec}-${new Date().toISOString().slice(0, 10)}.png`; a.click();
-    } }, "📷"));
-  return bar;
+    } }, kcIcon("shot")));
+  return { ind, rail: bar };
 }
 
 /* ---------- overlays ported from the old chart */
@@ -537,6 +624,11 @@ function kcPeer(st, pts, color, label, gid = "ft") {
   kcExtend(st, Math.min(...vals), Math.max(...vals), 0);
 }
 
+function kcLegs(st, d) {
+  st.kc.removeOverlay({ groupId: "legs" });
+  const last = st.data[st.data.length - 1];
+  st.kc.createOverlay({ name: "ftLegs", groupId: "legs", lock: true, zLevel: -1, points: [{ timestamp: last.timestamp, value: last.close }], extendData: { legs: d.legs, color: kcRangeColor() } });
+}
 function kcVolume(st, d) {
   st.kc.removeOverlay({ groupId: "vp" });
   const last = st.data[st.data.length - 1];

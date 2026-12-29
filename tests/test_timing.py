@@ -91,7 +91,7 @@ def test_random_prices_rarely_pass_but_real_trends_do(monkeypatch):
     g = np.random.default_rng(2)
     mu = np.repeat(np.where(np.arange(30) % 2, -.004, .005), 100)       # 真的有一段一段的趨勢
     monkeypatch.setattr(market, "history", lambda *a, **k: _df(c=50 * np.exp(np.cumsum(mu + g.normal(0, .008, 3000)))))
-    r = T._read("AAPL", "ma", 149)
+    r = T._read("AAPL", "ma", 199)
     assert r["ok"] and r["p"] <= T.LUCK and r["new"]["me"]["cagr"] > r["new"]["hold"]["cagr"]
 
 

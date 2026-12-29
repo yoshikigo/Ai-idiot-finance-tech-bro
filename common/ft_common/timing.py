@@ -38,6 +38,9 @@ RULES = {
     "macd": {"name": "MACD", "a": "快線天數", "b": "慢線天數", "A": _ma(3, 31), "B": _ma(10, 101, 2), "say": lambda a, b: f"MACD（{a}, {b}, 9）的快線在訊號線上面就抱著，掉到下面就賣", "what": "MACD 看兩條平均價的距離是在拉開還是縮小。拉開就抱著，開始縮小就離開。"},
     "vol": {"name": "爆量突破", "a": "買：創幾天新高", "b": "買：成交量是平常幾倍", "A": _ma(5, 251, 5), "B": np.round(np.arange(.8, 3.01, .1), 1), "say": lambda a, b: f"收盤創 {a} 天新高、而且成交量是前 20 天平均的 {b:g} 倍以上才買，創 20 天新低就賣",
             "what": "漲過前面的最高點，而且當天特別多人買賣，才跟上。想看「有量的突破比較可靠」是不是真的。"},
+    "frvp": {"name": "分段分價量", "a": "反轉幾倍震盪才算換一段", "b": "離最大量價位幾 %", "A": np.round(np.arange(2, 12.01, .5), 1), "B": np.round(np.arange(0, 5.01, .25), 2),
+             "say": lambda a, b: f"股價反轉超過平常一天震盪的 {a:g} 倍算換一段；漲過上一段最大量價位{f'再多 {b:g}%' if b else ''}就買，跌破{f'超過 {b:g}%' if b else ''}就賣",
+             "what": "把走勢切成一段漲、一段跌，用上一段成交最多的價位當分界，站上去才跟、跌破就離開。轉折要等確認後才用，不偷看。"},
 }
 LUCK = .05 / len(RULES)                 # 有幾種規則可以輪流試，門檻就除以幾
 
@@ -102,6 +105,12 @@ def positions(rule: str, df: pd.DataFrame, only: tuple[int, int] | None = None):
         for i in rows:
             up = (c > s.rolling(int(A[i])).max().shift(1).to_numpy())[:, None]
             yield i, cols, _hold(np.where(up & x, 1, np.where(low, -1, 0)).astype(np.int8))
+    elif rule == "frvp":
+        from . import segvol
+        for i in rows:
+            lv = segvol.levels(df, float(A[i]))[:, None]
+            with np.errstate(invalid="ignore"):
+                yield i, cols, _hold(np.where(c[:, None] > lv * (1 + B[cols] / 100), 1, np.where(c[:, None] < lv * (1 - B[cols] / 100), -1, 0)).astype(np.int8))
     elif rule == "boll":
         s = df["Close"]
         for i in rows:
@@ -173,9 +182,10 @@ def shuffled(df: pd.DataFrame, rng) -> pd.DataFrame:
     y = x * np.r_[c[0], nc[:-1]][:, None]
     y[0] = x[0] * c[0]
     out = pd.DataFrame(y, columns=["Open", "High", "Low", "Close"], index=df.index)
-    if "VR" in df:                                                     # 那天的量是平常幾倍，跟著那天的漲跌一起搬
-        v = df["VR"].to_numpy(float)
-        out["VR"] = np.r_[v[0], v[1:][ix]]
+    for k in ("VR", "Volume"):                                         # 那天的量，跟著那天的漲跌一起搬
+        if k in df:
+            v = df[k].to_numpy(float)
+            out[k] = np.r_[v[0], v[1:][ix]]
     return out
 
 
@@ -288,10 +298,13 @@ def _read(sym: str, rule: str, shuf: int = SHUF) -> dict:
     vol = df["Volume"].astype(float).fillna(0) if "Volume" in df else pd.Series(0.0, index=df.index)
     df = df[["Open", "High", "Low", "Close"]].astype(float).dropna()
     df = df[(df > 0).all(axis=1)]
-    if rule == "vol":
+    if rule in ("vol", "frvp"):
         v = vol.reindex(df.index)
         if (v > 0).mean() < .9:
-            raise ValueError("這檔沒有完整的成交量資料，不能測「爆量突破」")
+            raise ValueError(f"這檔沒有完整的成交量資料，不能測「{RULES[rule]['name']}」")
+    if rule == "frvp":
+        df["Volume"] = v
+    if rule == "vol":
         df["VR"] = (v / v.rolling(20).mean().shift(1)).replace([np.inf, -np.inf], 0).fillna(0)
     df.index = pd.DatetimeIndex(df.index).tz_localize(None).normalize()
     df = df[~df.index.duplicated(keep="last")]

@@ -1670,3 +1670,25 @@ body.clean .side-back, body.clean .side-mode { flex: none; min-height: 34px; pad
 @media (min-width: 1100px) { .tg:has(.tg-step):has(.tg-play) { max-width: 860px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; } .tg-step + .tg-play { margin: 0; padding: 0 0 0 24px; border-top: 0; border-left: 1px solid var(--row-line, var(--line)); } }
 
 .evo-f { margin: 6px 0 10px; } .evo-f code { font-size: 13px; overflow-wrap: anywhere; } .evo-f .mo-l { max-width: 460px; }
+
+/* ---------- 走勢頁：上面一列選單、左邊畫線工具、下面選期間 */
+.gp { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.gp-top { display: flex; align-items: center; gap: 4px; padding: 2px 10px 6px; position: relative; z-index: 6; }
+.gp-on { display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 2px 4px; } .gp-on::-webkit-scrollbar { display: none; }
+.gp-chip { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0 9px; border: 0; border-radius: 13px; background: var(--fill, var(--panel-2)); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.gp-chip span { color: var(--muted); font-size: 10px; } .gp-chip:hover span { color: var(--text); }
+.gp-menu { width: 300px; } .gp-menu .kc-mh { margin-top: 10px; }
+.gp-it { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.gp-it:hover { background: var(--fill, var(--panel-2)); } .gp-it span { flex: 1; } .gp-it b { display: block; font-size: 13px; font-weight: 600; } .gp-it small { display: block; font-size: 11.5px; color: var(--muted); line-height: 1.4; } .gp-it i { font-style: normal; color: var(--accent, var(--amber)); font-weight: 700; }
+.gp-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 0 14px; font-size: 12px; color: var(--muted); } .gp-strip .legend { color: var(--dim); font-size: 11.5px; }
+.gp-strip .fc-bar { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 6px; }
+.gp-strip button, .gp-per button { min-height: 28px; padding: 0 9px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.gp-strip button:hover, .gp-per button:hover { color: var(--text); background: var(--fill, var(--panel-2)); } .gp-strip button.on, .gp-per button.on { color: var(--text); font-weight: 600; background: var(--fill, var(--panel-2)); }
+.gp-mid { display: flex; flex: 1; min-height: 0; } .gp-mid .chart-box { flex: 1; min-width: 0; }
+.kc-rail { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 40px; padding: 4px 0; border-right: 1px solid var(--row-line, var(--line)); overflow-y: auto; scrollbar-width: none; }
+.kc-rail .kc-btn, body.clean .kc-rail .kc-btn { width: 32px; min-width: 32px; min-height: 32px; padding: 0; text-align: center; } .kc-rail .kc-sep { width: 18px; height: 1px; margin: 4px 0; }
+.gp.no-rail .kc-rail { display: none; }
+.gp-per { display: flex; gap: 2px; padding: 4px 10px 2px; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--row-line, var(--line)); }
+.pane-body.chart.with-five .gp .chart-box { height: clamp(340px, 62vh, 680px); } .pane-body.chart.with-five .kc-rail { height: clamp(340px, 62vh, 680px); }
+@media (max-width: 820px) { .gp-chip, .gp-per button { min-height: 36px; } .gp-per button { flex: 1; padding: 0 6px; } .gp-menu { width: min(300px, 84vw); } .kc-rail { width: 44px; } .kc-rail .kc-btn, body.clean .kc-rail .kc-btn { min-height: 40px; width: 40px; } }
+.kc-ic svg { display: block; width: 19px; height: 19px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .kc-rail .kc-btn { color: var(--muted); } .kc-rail .kc-btn:hover { color: var(--text); }
