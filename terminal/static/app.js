@@ -4732,7 +4732,7 @@ function drawEcon(card, d) {
 const TM = { data: null, by: new Map(), re: null, load: null };
 const tmStore = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} return null; };
 function loadTerms() {
-  return TM.load || (TM.load = fetch("/static/terms.json").then((r) => { if (!r.ok) throw new Error("讀不到名詞檔"); return r.json(); }).then((d) => {
+  return TM.load || (TM.load = fetch("/static/terms.json?v=" + document.body.dataset.v).then((r) => { if (!r.ok) throw new Error("讀不到名詞檔"); return r.json(); }).then((d) => {
     const skip = new Set(d.skip), words = [];
     for (const t of d.terms) for (const w of [t.t, ...t.a]) { TM.by.set(w.toUpperCase(), t); if (!skip.has(w)) words.push(w); }
     const q = (w) => { const s = w.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"); return /^[\x20-\x7e]+$/.test(w) ? `(?<![A-Za-z0-9])${s}(?![A-Za-z0-9])` : s; };
@@ -4787,7 +4787,7 @@ function setupTerms() {
 /* 圖解：資料在 termfigs.json，畫圖在 termfig.js，用到才載入 */
 function tmFig(t, small) {
   const box = h("div", { class: "tg" + (small ? " small" : "") });
-  if (!TM.figs) TM.figs = Promise.all([import("/static/termfig.js"), fetch("/static/termfigs.json").then((r) => { if (!r.ok) throw new Error("讀不到圖解"); return r.json(); })]);
+  if (!TM.figs) TM.figs = Promise.all([import("/static/termfig.js?v=" + document.body.dataset.v), fetch("/static/termfigs.json?v=" + document.body.dataset.v).then((r) => { if (!r.ok) throw new Error("讀不到圖解"); return r.json(); })]);
   TM.figs.then(([m, f]) => { if (f[t.t]) m.draw(box, f[t.t], t.t); }).catch(() => { TM.figs = null; box.append(h("p", { class: "muted" }, "圖解載入失敗，重新整理再試一次。")); });
   return box;
 }

@@ -31,6 +31,15 @@ a = c.get('/static/app.js', headers={'accept-encoding': 'gzip'})
 assert a.headers['content-encoding'] == 'gzip' and len(a.content) > 400000 and int(a.headers.get('content-length', 0)) < 260000, dict(a.headers)
 assert 'content-encoding' not in c.get('/static/app.js', headers={'accept-encoding': 'identity'}).headers
 assert c.get('/static/app.js', headers={'accept-encoding': 'gzip', 'if-none-match': a.headers['etag']}).status_code == 304
+import re
+h = c.get('/'); v = re.search(r'data-v="(\w{12})"', h.text)[1]
+assert h.headers['cache-control'] == 'no-store' and h.text.count('?v=' + v) >= 8 and not re.search(r'/static/[^"]+\.(js|css)"', h.text)
+assert 'immutable' in c.get('/static/app.js?v=' + v).headers['cache-control'] and c.get('/static/app.js?v=old').headers['cache-control'] == 'no-cache'
+assert c.get('/static/nope.js?v=' + v).headers.get('cache-control', 'no-cache') == 'no-cache'
+f = app.STATIC / 'zz_test.txt'
+try: f.write_text('1'); assert app.web_version() != v
+finally: f.unlink()
+assert app.web_version() == v
 assert 'content-encoding' not in c.get('/_s', headers={'accept-encoding': 'gzip'}).headers
 """ % (str(ROOT / "common"), str(ROOT / "terminal"))
     r = subprocess.run([sys.executable, "-c", code], env={**os.environ, "FT_FAKE_DATA": "1", "FT_WORLD": "0", "FT_DATA": str(tmp_path)}, cwd=ROOT / "terminal", capture_output=True, text=True, timeout=120)

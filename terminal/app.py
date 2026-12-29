@@ -9,6 +9,7 @@ import datetime as dt
 import json
 import math
 import os
+import hashlib
 import re
 import time
 import uuid
@@ -2218,11 +2219,28 @@ def healthz():
     return {"ok": True, "fake_data": market.FAKE}
 
 
+_web_v: tuple = ((), "")
+
+
+def web_version() -> str:
+    """網頁檔案的指紋，內容一改就變。寫進網址（app.js?v=…），中間的快取（Cloudflare 會改成存 4 小時）才不會拿舊檔配新網頁。"""
+    global _web_v
+    fs = sorted(f for f in STATIC.iterdir() if f.is_file())
+    sig = tuple((f.name, f.stat().st_mtime_ns, f.stat().st_size) for f in fs)
+    if _web_v[0] != sig:
+        d = hashlib.sha256()
+        for f in fs:
+            d.update(f.name.encode() + b"\0" + f.read_bytes())
+        _web_v = (sig, d.hexdigest()[:12])
+    return _web_v[1]
+
+
 class _FreshStatic(StaticFiles):
-    """瀏覽器每次先問檔案有沒有變（沒變回 304），更新後不用再按 Ctrl+Shift+R。"""
+    """網址帶著目前指紋的可以一直存著；其他的每次先問檔案有沒有變（沒變回 304）。"""
     async def get_response(self, path, scope):
         r = await super().get_response(path, scope)
-        r.headers["Cache-Control"] = "no-cache"
+        now = scope.get("query_string", b"").decode("latin-1") == f"v={web_version()}"
+        r.headers["Cache-Control"] = "public, max-age=31536000, immutable" if now and r.status_code in (200, 304) else "no-cache"
         return r
 
 
@@ -2231,7 +2249,9 @@ app.mount("/static", _FreshStatic(directory=STATIC), name="static")
 
 @app.get("/")
 def index():
-    return FileResponse(STATIC / "index.html")
+    v = web_version()
+    page = re.sub(r'((?:src|href)="/static/[^"?]+\.(?:js|css))"', rf'\1?v={v}"', (STATIC / "index.html").read_text()).replace("<body ", f'<body data-v="{v}" ', 1)
+    return Response(page, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-store"})
 
 
 if __name__ == "__main__":
