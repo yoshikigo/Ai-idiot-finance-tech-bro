@@ -14,7 +14,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 
-from ft_common import chips, context, dca, econtemp, edgar, etfcmp, fomc, stratlab, toolkit, events, focus, fred, funds, fx, ledger, notes, sectors, supplychain, twmacro, twmarket, world
+from ft_common import chips, context, dca, econtemp, edgar, etfcmp, fomc, stratlab, toolkit, events, focus, fred, funds, fx, ledger, notes, sectors, supplychain, twmacro, twmarket, ust, world
 
 router = APIRouter(prefix="/api/agent")
 _hooks: dict = {}  # set by app.py: settings loader, llm block, engines map
@@ -636,6 +636,16 @@ def econ_(q: str = "", plain: bool = False, format: str = "text"):  # noqa: A002
     except ValueError as e:
         raise HTTPException(503, str(e)) from e
     return _out(re.sub(r"（[a-z]+）", "", econtemp.facts(r)), plain, r, format)
+
+
+@router.get("/treasuries")
+def treasuries_(range: str = "5y", plain: bool = False, format: str = "text"):  # noqa: A002
+    """美債 5、10、20、30 年期殖利率比較。"""
+    try:
+        r = ust.read(range)
+    except ValueError as e:
+        raise HTTPException(503, str(e)) from e
+    return _out(re.sub(r"(?m)^(curve|risk|etf)｜", "", ust.facts(r)), plain, r, format)
 
 
 @router.get("/compare")

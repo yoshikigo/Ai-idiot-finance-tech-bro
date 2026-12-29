@@ -205,6 +205,9 @@ async def main(only):
             await pg.wait_for_selector("text=達成機率")
             await pg.wait_for_timeout(800)
             await shot(pg, "29-compound")
+        if want("63-treasuries"):
+            await cmd(pg, "美債", 5000)
+            await shot(pg, "63-treasuries")
         if want("62-keyboard"):
             await cmd(pg, "台股", 2500)
             for _ in range(7):

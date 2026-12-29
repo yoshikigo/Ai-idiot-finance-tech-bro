@@ -23,7 +23,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, Res
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from ft_common import alerts, beta, brief, chips, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, pattern, rotation, stratlab, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, possize, sectors, spotflow, supplychain, twindex, twmacro, twmarket, weather, whales, world, zhtw, overlay, vprofile, divcal, home, timing, walls, momo, boxline, diverse, crash, champ, segvol
+from ft_common import alerts, beta, brief, chips, claude_review, compound, context, cryptomood, dca, digest, econtemp, edgar, ema, etfcmp, toolkit, events, five, kd, pattern, rotation, stratlab, timemachine, fomc, focus, fred, funds, fx, ledger, market, notes, ollama, possize, sectors, spotflow, supplychain, twindex, twmacro, twmarket, weather, whales, world, zhtw, overlay, vprofile, divcal, home, timing, walls, momo, boxline, diverse, crash, champ, segvol, ust
 
 DATA = Path(os.environ.get("FT_DATA", "/data"))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -1187,7 +1187,7 @@ def _card_read(kind: str, s: str, n: str | None = None) -> dict:
             raise HTTPException(400, f"找不到「{'、'.join(bad)[:80]}」（基金不能放進來比）")
         got = {x: v for x, v in got.items() if x not in bad}
         s = ",".join(got.values())
-    sym = s if kind in ("rotation", "etfcmp", "overlay", "divcal", "momo", "diverse", "champ", "home", "cryptomood", "econtemp", "chips", "weather", "whales", "spotflow") else context.resolve(s) or s.upper()
+    sym = s if kind in ("rotation", "etfcmp", "overlay", "divcal", "momo", "diverse", "champ", "home", "cryptomood", "econtemp", "chips", "weather", "whales", "spotflow", "ust") else context.resolve(s) or s.upper()
     try:
         if kind == "etfcmp":
             return etfcmp.read(sym.split(","), n or "ytd")
@@ -1211,6 +1211,8 @@ def _card_read(kind: str, s: str, n: str | None = None) -> dict:
             return boxline.read(sym, n or 20)
         if kind == "walls":
             return walls.read(sym)
+        if kind == "ust":
+            return ust.read(n or "5y")
         if kind == "segvol":
             return segvol.read(sym, n or "1y")
         if kind == "vprofile":
@@ -1242,7 +1244,7 @@ def _card(kind: str, s: str, n: str | None = None) -> dict:
     try:
         ai = json.loads(_card_file(kind, r).read_text())
         if ai.get("as_of") == r["as_of"]:
-            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key, "kd": kd.key, "rotation": rotation.key, "time": timemachine.key, "etfcmp": etfcmp.key, "cryptomood": cryptomood.key, "econtemp": econtemp.key, "chips": chips.key, "weather": weather.key, "whales": whales.key, "spotflow": spotflow.key, "vprofile": vprofile.key, "segvol": segvol.key, "overlay": overlay.key, "divcal": divcal.key, "home": home.key, "timing": timing.key, "walls": walls.key, "momo": momo.key, "boxline": boxline.key, "diverse": diverse.key, "crash": crash.key, "champ": champ.key, "evstudy": pattern.evstudy.key, "season": pattern.season.key}[kind](r)
+            key = {"five": five.facts_key, "ema": ema.key, "beta": beta.key, "kd": kd.key, "rotation": rotation.key, "time": timemachine.key, "etfcmp": etfcmp.key, "cryptomood": cryptomood.key, "econtemp": econtemp.key, "chips": chips.key, "weather": weather.key, "whales": whales.key, "spotflow": spotflow.key, "vprofile": vprofile.key, "segvol": segvol.key, "ust": ust.key, "overlay": overlay.key, "divcal": divcal.key, "home": home.key, "timing": timing.key, "walls": walls.key, "momo": momo.key, "boxline": boxline.key, "diverse": diverse.key, "crash": crash.key, "champ": champ.key, "evstudy": pattern.evstudy.key, "season": pattern.season.key}[kind](r)
             r["ai"] = {**zhtw.walk(ai), "stale": ai.get("key") != key}
     except (OSError, ValueError):
         pass
@@ -1257,7 +1259,7 @@ async def _card_ai(kind: str, req: Request) -> dict:
     r = await run_in_threadpool(_card_read, kind, str(b.get("s") or ""), str(b.get("n") or "") or None)
     llm = ollama.resolve(llm_block(load_settings()), "ask")
     try:
-        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta, "kd": kd, "rotation": rotation, "time": timemachine, "etfcmp": etfcmp, "cryptomood": cryptomood, "econtemp": econtemp, "chips": chips, "weather": weather, "whales": whales, "spotflow": spotflow, "vprofile": vprofile, "segvol": segvol, "overlay": overlay, "divcal": divcal, "home": home, "timing": timing, "walls": walls, "momo": momo, "boxline": boxline, "diverse": diverse, "crash": crash, "champ": champ, "evstudy": pattern.evstudy, "season": pattern.season}[kind].explain, r, llm)
+        out = await run_in_threadpool({"five": five, "ema": ema, "beta": beta, "kd": kd, "rotation": rotation, "time": timemachine, "etfcmp": etfcmp, "cryptomood": cryptomood, "econtemp": econtemp, "chips": chips, "weather": weather, "whales": whales, "spotflow": spotflow, "vprofile": vprofile, "segvol": segvol, "ust": ust, "overlay": overlay, "divcal": divcal, "home": home, "timing": timing, "walls": walls, "momo": momo, "boxline": boxline, "diverse": diverse, "crash": crash, "champ": champ, "evstudy": pattern.evstudy, "season": pattern.season}[kind].explain, r, llm)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except Exception as e:  # noqa: BLE001
@@ -1362,6 +1364,17 @@ def api_cryptomood():
 @app.post("/api/cryptomood/ai")
 async def api_cryptomood_ai(req: Request):
     return await _card_ai("cryptomood", req)
+
+
+@app.get("/api/ust")
+def api_ust(n: str = "5y"):
+    """美債比較：5、10、20、30 年期殖利率、曲線、利率變動的影響、對應 ETF。"""
+    return _card("ust", "US", n)
+
+
+@app.post("/api/ust/ai")
+async def api_ust_ai(req: Request):
+    return await _card_ai("ust", req)
 
 
 @app.get("/api/segvol")

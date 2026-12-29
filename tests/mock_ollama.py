@@ -106,6 +106,9 @@ def answer(messages, json_mode=False):
     if "看懂「選擇權牆」" in full:
         return json.dumps({"summary": "（模擬）像看大家約在哪幾個路口見面，人多的路口走起來比較慢。", "call": "（模擬）上面這個價位約了最多人。", "put": "（模擬）下面這個價位也約了很多人。", "ratio": "（模擬）有人是押注，有人只是買保險。", "expiry": "（模擬）約定的日子一過，人就散了。",
                            "record": "（模擬）紀錄還太短，先不要下結論。", "remind": "（模擬）塞車的路口還是開得過去。"}, ensure_ascii=False)
+    if "看懂「美債比較」" in full:
+        return json.dumps({"summary": "（模擬）美國政府借錢，借越久通常要付越多利息。", "curve": "（模擬）長的比短的高一點，是常見的樣子。", "change": "（模擬）和上個月差不多。", "risk": "（模擬）年期越長，利率一動，價格晃得越大。",
+                           "etf": "（模擬）長天期的 ETF 以前跌得比較深。", "remind": "（模擬）殖利率上升，債券價格是下跌的。"}, ensure_ascii=False)
     if "看懂「分段分價量」" in full:
         return json.dumps({"summary": "（模擬）把走勢切成一段一段，看每段大家在哪裡買賣最多。", "now": "（模擬）現在這段還沒走完，轉折點要事後才確認。", "up": "（模擬）上面這個價位以前很多人買過。",
                            "down": "（模擬）下面這個價位也是。", "record": "（模擬）以前回到那裡，看不出和平常有差。", "remind": "（模擬）線畫得準，是因為事後才畫。"}, ensure_ascii=False)

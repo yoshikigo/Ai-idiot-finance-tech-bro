@@ -1365,7 +1365,7 @@ body.clean .kc-er button { border: 0; background: var(--fill); }
 .rot-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin: 10px 0; }
 .rot-tb { max-width: none; } .rot-tb tr.on { background: var(--hl, #1d2a3a); } .rot-tb .mini { margin-left: 8px; } .rot-tb td { white-space: nowrap; }
 /* 時光機 */
-.tm .chart-box { height: clamp(280px, 46vh, 520px) !important; }
+.tmach .chart-box { height: clamp(300px, 56vh, 640px) !important; }
 .tm-facts { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .tm-guess { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; padding: 12px 14px; border-radius: 14px; background: var(--fill, #1c2127); }
 .tm-guess p { margin: 0 6px 0 0; }
@@ -1504,16 +1504,16 @@ body.clean .ec-chip { background: var(--fill); border: 0; }
 #termPop p { margin: 6px 0; } .tm-hd { display: flex; align-items: center; gap: 8px; } .tm-hd > b { font-size: 17px; } .tm-hd .grow { flex: 1; } .tm-x { background: none; border: 0; color: var(--muted); font-size: 16px; min-width: 36px; min-height: 36px; cursor: pointer; }
 .tm-act { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
 @media (max-width: 620px) { #termPop { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); width: auto; } }
-.tm { padding: 8px 12px 20px; max-width: 860px; font-size: 15px; line-height: 1.6; }
+.tdict { padding: 8px 12px 20px; max-width: 860px; font-size: 15px; line-height: 1.6; }
 .tm-top { display: flex; gap: 10px; margin-bottom: 8px; } .tm-top input { flex: 1; min-width: 0; font-size: 16px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); }
-.tm .ranges { flex-wrap: wrap; margin-bottom: 8px; }
-.tm-it { border-bottom: 1px solid var(--line); padding: 10px 2px; } .tm-it summary { cursor: pointer; list-style: none; } .tm-it summary::-webkit-details-marker { display: none; }
+.tdict .ranges { flex-wrap: wrap; margin-bottom: 8px; }
+.tdict .tm-it { border-bottom: 1px solid var(--line); padding: 10px 2px; } .tm-it summary { cursor: pointer; list-style: none; } .tm-it summary::-webkit-details-marker { display: none; }
 .tm-it summary b { font-size: 16px; margin-right: 8px; } .tm-it summary .muted { font-size: 13px; } .tm-d { display: block; } .tm-it p { margin: 6px 0; }
 .tm-sw { display: block; margin: 16px 0 4px; }
 .tm-quiz h4 { font-size: 19px; line-height: 1.5; margin: 6px 0 14px; } .tm-os { display: grid; gap: 10px; margin-bottom: 14px; }
 .tm-o { text-align: left; font: inherit; padding: 13px 16px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); cursor: pointer; } .tm-o:disabled { cursor: default; opacity: .7; }
 .tm-o.good { opacity: 1; border-color: #30a14e; box-shadow: inset 0 0 0 1px #30a14e; } .tm-o.bad { opacity: 1; border-color: #d9822b; box-shadow: inset 0 0 0 1px #d9822b; }
-.tm .tm-it, .tm .tm-it > summary { display: block; width: auto; }
+.tdict .tm-it, .tdict .tm-it > summary { display: block; width: auto; }
 
 /* 撞籃檢查 */
 .ov-tb { max-width: 760px; } .ov-tb td small { display: block; color: var(--muted); font-size: 13px; line-height: 1.5; white-space: normal; } .ov-tb td:last-child { white-space: nowrap; width: 130px; }
@@ -1677,3 +1677,23 @@ body.kb .nav-it:focus { outline: 2px solid var(--accent); outline-offset: -2px; 
 #kbHelp h3 { margin: 0 0 4px; font-size: 19px; } #kbHelp p { margin: 0 0 14px; color: var(--muted); } #kbHelp dl { display: grid; grid-template-columns: max-content 1fr; gap: 9px 16px; align-items: center; margin: 0 0 18px; font-size: 14px; } #kbHelp dt { display: flex; gap: 5px; } #kbHelp dd { margin: 0; }
 @media (max-width: 820px), (pointer: coarse) { .kb-only { display: none !important; } #kbar { display: none !important; } }
 body.kb .pane-body :focus, body.kb #side :focus { scroll-margin: 16px 0 68px; }
+
+/* 時光機：寬螢幕把指標和新聞並排 */
+@media (min-width: 1280px) { .tmach .tm-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; } .tm-cols > * { min-width: 0; } }
+
+/* AI 引擎整頁：用滿寬度，左邊填條件和紀錄，右邊看結果；對話和設定維持好讀的寬度 */
+@media (min-width: 821px) { body.clean.side-full #side.eng .side-tabs, body.clean.side-full #side.eng .side-body { padding-left: 20px; padding-right: 20px; } }
+@media (min-width: 1280px) {
+  body.clean.side-full #side.eng .side-body { display: grid; grid-template-columns: minmax(400px, 30%) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 0 28px; overflow: hidden; }
+  body.clean.side-full #side.eng .eng-head { grid-column: 1 / -1; } body.clean.side-full #side.eng .side-body > .form { grid-column: 1; grid-row: 2; overflow: auto; max-height: 56vh; }
+  body.clean.side-full #side.eng .side-body > .jobs { grid-column: 1; grid-row: 3; max-height: none; overflow: auto; border: 0; } body.clean.side-full #side.eng .side-body > .jobview { grid-column: 2; grid-row: 2 / 4; overflow: auto; min-height: 0; padding-bottom: 32px; }
+}
+
+/* 美債比較 */
+.us-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 12px 0; } .us-c { padding: 14px 16px; border-radius: 14px; background: var(--fill, #1c2127); border-top: 3px solid var(--c); }
+.us-c b.v { display: block; font-size: 28px; line-height: 1.3; font-variant-numeric: tabular-nums; } .us-c p { margin: 2px 0; font-size: 13px; color: var(--muted); } .us-c .bar { position: relative; height: 6px; margin: 10px 0 4px; border-radius: 3px; background: var(--line-2, #333); } .us-c .bar i { position: absolute; top: -3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--c); }
+.us-2 { display: grid; gap: 8px 28px; } @media (min-width: 1100px) { .us-2 { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } } .us-2 > * { min-width: 0; } .us-ch { height: clamp(260px, 42vh, 440px); }
+.us-cv svg { display: block; width: 100%; max-width: 640px; height: auto; } .us-cv text { font: 12px var(--font, sans-serif); fill: var(--text); } .us-cv .gl { stroke: var(--line-2, var(--line)); }
+.us-lg { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 8px; font-size: 13px; } .us-mv { display: grid; grid-template-columns: 70px minmax(0, 1fr) 76px; gap: 12px; align-items: center; padding: 5px 0; } .us-mv .t { position: relative; height: 14px; } .us-mv .t::before { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: var(--line-2, #444); } .us-mv .t i { position: absolute; top: 0; bottom: 0; border-radius: 3px; } .us-mv b { text-align: right; font-variant-numeric: tabular-nums; }
+.us-sl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 0; } .us-sl input { flex: 1 1 220px; max-width: 520px; min-height: 40px; }
+.us-2 h5 { margin: 12px 0 6px; font-size: 15px; } .us-mv { max-width: 860px; }
