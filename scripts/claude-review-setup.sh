@@ -80,4 +80,4 @@ esac
 save FT_CLAUDE_API_KEY "$KEY"; unset KEY
 langfuse_setup || echo "  （之後可以再跑 --langfuse）"
 systemctl --user restart fin-terminal.service
-echo "✓ 完成。約 4 分鐘後開始審查最近 7 天的分析；進度在終端的「分析紀錄」頁。"
+echo "✓ 完成。約 4 分鐘後開始審查最近 7 天的分析；進度在終端的「AI 預測追蹤」頁。"

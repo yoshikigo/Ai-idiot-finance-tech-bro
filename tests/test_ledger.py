@@ -169,3 +169,22 @@ def test_band_score_and_migration(tmp_path, monkeypatch):
     assert {"winkler", "pinball", "base_winkler", "regime"} <= cols
     notes = L.band_notes({"scored": 20, "rate": 55, "above": 8, "below": 1, "winkler": 9.0, "base_winkler": 7.5, "base_rate": 78})
     assert "太窄" in notes[0] and "漲過頭" in notes[0] and "不如" in notes[1]
+
+
+def test_repeats_and_next_review(L):
+    L.collect()
+    L.check(dt.date(2026, 10, 1))
+    st = L.stats()["tradingagents"]
+    assert (st["checked"], st["kinds"]) == (3, 3) and st["next"] == {"new": 3, "need": 5, "wait": 0}
+    with L._conn() as c:                                    # the same stock, same week, analysed again and again
+        for k in range(6):
+            c.execute("INSERT INTO analyses(id,engine,job_id,date,ticker,dir) VALUES(?,?,?,?,?,1)", (f"r{k}", "tradingagents", f"r{k}", "2026-06-05", "2330.TW"))
+            c.execute("INSERT INTO checks(analysis_id,h,hit,ret,checked) VALUES(?,5,1,3,'2026-07-01T00:00:00')", (f"r{k}",))
+    st = L.stats()["tradingagents"]
+    assert (st["checked"], st["kinds"]) == (9, 3) and L.due_for_review("tradingagents")
+    assert "next" not in L.stats()["qlib"]
+
+
+def test_page_is_easy_to_find():
+    js = (ROOT / "terminal" / "static" / "app.js").read_text(encoding="utf-8")
+    assert '["LEDGER", "AI 預測追蹤"]' in js and '"預測追蹤": "LEDGER"' in js and "lgStrip(body.lastElementChild" in js

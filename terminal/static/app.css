@@ -1700,3 +1700,8 @@ body.kb .pane-body :focus, body.kb #side :focus { scroll-margin: 16px 0 68px; }
 .us-lg { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 8px; font-size: 13px; } .us-mv { display: grid; grid-template-columns: 70px minmax(0, 1fr) 76px; gap: 12px; align-items: center; padding: 5px 0; } .us-mv .t { position: relative; height: 14px; } .us-mv .t::before { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: var(--line-2, #444); } .us-mv .t i { position: absolute; top: 0; bottom: 0; border-radius: 3px; } .us-mv b { text-align: right; font-variant-numeric: tabular-nums; }
 .us-sl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 0; } .us-sl input { flex: 1 1 220px; max-width: 520px; min-height: 40px; }
 .us-2 h5 { margin: 12px 0 6px; font-size: 15px; } .us-mv { max-width: 860px; }
+
+/* AI 預測追蹤 */
+.lg-how { margin: 8px 10px 4px; font-size: 15px; line-height: 1.6; }
+.lg-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; padding: 8px 14px; min-height: 38px; border: 0; border-radius: 12px; background: var(--fill, #1c2127); color: var(--text); font: 14px/1.4 var(--font, inherit); text-align: left; cursor: pointer; }
+.lg-strip span:last-child { color: var(--accent, var(--cyan)); }

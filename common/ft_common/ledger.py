@@ -384,6 +384,15 @@ def stats() -> dict:
         for eng, created, model in c.execute("SELECT engine, MAX(created), model FROM reviews GROUP BY engine"):
             if eng in out:
                 out[eng]["last_review"] = created
+        seen: dict = {}
+        for eng, day, t in c.execute("SELECT engine, date, ticker FROM analyses a WHERE date IS NOT NULL AND EXISTS"
+                                     "(SELECT 1 FROM checks k WHERE k.analysis_id=a.id AND k.h>0)"):
+            seen.setdefault(eng, []).append((t, dt.date.fromisoformat(day).isocalendar()[:2]))
+    for eng, v in seen.items():
+        out[eng] |= {"checked": len(v), "kinds": len(set(v))}      # 同一檔、同一週重複分析，其實只算一次考試
+    for eng in out:
+        if eng not in ("qlib", "finrl", "research"):
+            out[eng]["next"] = review_progress(eng)
     return out
 
 
@@ -482,6 +491,8 @@ def write_review(engine: str, llm: dict | None) -> dict:
     for h, s in sorted((st.get("h") or {}).items(), key=lambda x: int(x[0])):
         if s["n"]:
             head.append(f"{h} 日：命中 {s['hits']}/{s['n']}（{s['rate']:.0f}%）" + (f"，平均超額 {s['excess']:+.2f}%" if s.get("excess") is not None else ""))
+    if (st.get("checked") or 0) >= 6 and st["checked"] >= 2 * st["kinds"]:
+        head.append(f"注意：這 {st['checked']} 筆裡只有 {st['kinds']} 種不同情況（同一檔股票、同一週重複分析），命中率不能當成真實準確度，檢討時要說明")
     if st.get("band"):
         head.append(f"TimesFM 80% 區間覆蓋 {st['band']['in']}/{st['band']['n']}（理想 80%），平均中位數誤差 {st['band']['abs_err']:.1f}%")
     raw = ollama.ask(llm or {}, REVIEW_SYSTEM, "\n".join(head) + "\n\n明細（新到舊）：\n" + body, json_mode=True)
@@ -517,15 +528,20 @@ def write_review(engine: str, llm: dict | None) -> dict:
     return next(r for r in reviews(engine, 5) if r["id"] == rid)
 
 
-def due_for_review(engine: str, min_new: int = 5, min_days: int = 7) -> bool:
+def review_progress(engine: str, min_new: int = 5, min_days: int = 7) -> dict:
+    """How far the next automatic 檢討 is: analyses newly checked since the last one, and days still to wait."""
     with _conn() as c:
         last = c.execute("SELECT MAX(created) FROM reviews WHERE engine=?", (engine,)).fetchone()[0]
         q = ("SELECT COUNT(DISTINCT k.analysis_id) FROM checks k JOIN analyses a ON a.id=k.analysis_id "
              "WHERE a.engine=? AND k.h>0" + (" AND k.checked > ?" if last else ""))
         n = c.execute(q, (engine, last) if last else (engine,)).fetchone()[0]
-    if last and (dt.datetime.now() - dt.datetime.fromisoformat(last)).days < min_days:
-        return False
-    return n >= min_new
+    wait = max(0, min_days - (dt.datetime.now() - dt.datetime.fromisoformat(last)).days) if last else 0
+    return {"new": n, "need": min_new, "wait": wait}
+
+
+def due_for_review(engine: str, min_new: int = 5, min_days: int = 7) -> bool:
+    p = review_progress(engine, min_new, min_days)
+    return not p["wait"] and p["new"] >= min_new
 
 
 def text_report(days: int = 365) -> str:
