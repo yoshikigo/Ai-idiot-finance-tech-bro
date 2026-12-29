@@ -3,6 +3,7 @@
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const NATIVE_CLICK = new Set(["button", "a", "input", "select", "textarea", "summary", "label", "dialog"]);
 const h = (tag, attrs = {}, ...kids) => {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -13,6 +14,7 @@ const h = (tag, attrs = {}, ...kids) => {
     else el.setAttribute(k, v === true ? "" : v);
   }
   // icon-only buttons: their title becomes the accessible name for screen readers
+  if (attrs && attrs.onclick && !NATIVE_CLICK.has(tag)) { el.dataset.k = ""; if (!attrs.tabindex) el.tabIndex = -1; }   // 鍵盤的方向鍵也選得到（keys.js）
   if ((tag === "button" || tag === "a") && attrs && attrs.title && !attrs["aria-label"]) el.setAttribute("aria-label", attrs.title);
   for (const k of kids.flat()) if (k != null && k !== false) el.append(k.nodeType ? k : document.createTextNode(String(k)));
   return el;
@@ -156,7 +158,6 @@ async function boot() {
   renderSide();
   setInterval(pollJobs, 5000);
   setFocus(0);
-  document.addEventListener("keydown", hotkeys);
   const m = /#job=([a-z]+):([\w-]+)/.exec(location.hash);
   if (m) { openSide(m[1]); setTimeout(() => showJob(m[1], m[2]), 400); }
 }
@@ -168,57 +169,63 @@ function savePanes() {
 
 /* ------------------------------------------------------------ command line */
 function setupCmd() {
-  const inp = $("#cmd"); const sug = $("#suggest");
-  let timer, items = [], active = -1;
+  const inp = $("#cmd"), sug = $("#suggest");
+  let timer, items = [], active = -1, seq = 0, back = -1;
+  const hist = () => { try { return JSON.parse(localStorage.getItem("ft.cmdHist") || "[]"); } catch (e) { return []; } };
+  const keep = (v) => { try { localStorage.setItem("ft.cmdHist", JSON.stringify([v, ...hist().filter((x) => x !== v)].slice(0, 30))); } catch (e) {} };
+  const hideSug = () => { seq++; clearTimeout(timer); sug.classList.add("hidden"); items = []; active = -1; inp.setAttribute("aria-expanded", "false"); inp.removeAttribute("aria-activedescendant"); };
   $("#cmdform").addEventListener("submit", (e) => {
-    e.preventDefault();
-    if (active >= 0 && items[active]) { pick(items[active].symbol); return; }
+    e.preventDefault(); back = -1;
+    if (active >= 0 && items[active]) { pick(items[active]); return; }
     const v = inp.value.trim(); if (!v) return;
-    run(v); inp.value = ""; hideSug();
+    keep(v); run(v); inp.value = ""; hideSug(); inp.blur();
   });
-  const hideSug = () => { sug.classList.add("hidden"); items = []; active = -1; };
-  const pick = (sym) => {
-    const it = items.find((x) => x.symbol === sym) || {};
-    if (it.type === "ETF") KIND[sym] = "ETF";
-    if (it.name) NAMES[sym] = it.name;
-    const fn = S.panes[S.focus].fn;
-    if (isFund(sym)) setPane(S.focus, { sec: sym, fn: "FUNDD" });
-    else run(`${sym} ${STOCK_FNS.includes(fn) || fn === "OV" ? fn : DEF_FN()}`);
-    inp.value = ""; hideSug();
+  const pick = (it) => {
+    if (it.page) { it.page === "DCA" ? openSide("dca") : run(it.page); }
+    else {
+      const sym = it.symbol, fn = S.panes[S.focus].fn;
+      if (it.type === "ETF") KIND[sym] = "ETF";
+      if (it.name) NAMES[sym] = it.name;
+      if (isFund(sym)) setPane(S.focus, { sec: sym, fn: "FUNDD" });
+      else run(`${sym} ${STOCK_FNS.includes(fn) || fn === "OV" ? fn : DEF_FN()}`);
+    }
+    inp.value = ""; hideSug(); inp.blur();
   };
+  const show = (list) => {
+    items = list; active = -1; sug.innerHTML = "";
+    items.forEach((it, i) => sug.append(h("div", { role: "option", id: `sug${i}`, "aria-selected": "false", onmousedown: (e) => { e.preventDefault(); pick(it); } },
+      ...(it.page ? [h("span", {}, it.name), h("span", { class: "s-ex" }, "頁面")] : [h("span", { class: "s-sym" }, it.symbol), h("span", {}, it.name || ""), h("span", { class: "s-ex" }, `${it.type || ""} ${it.exchange || ""}`)]))));
+    sug.classList.toggle("hidden", !items.length); inp.setAttribute("aria-expanded", String(!!items.length));
+  };
+  // 頁面名稱：打「籌碼」「輪動」就能直接選那一頁
+  const pages = (v) => NAV.flatMap(([, l]) => l).filter(([k, l]) => l.toUpperCase().includes(v) || (v.length > 1 && k.startsWith(v))).slice(0, 4).map(([page, name]) => ({ page, name }));
   inp.addEventListener("input", () => {
-    clearTimeout(timer);
-    const v = inp.value.trim();
-    const first = v.split(/\s+/)[0].toUpperCase();
-    const cjk = /[\u4e00-\u9fff]/.test(v);
-    if ((!cjk && v.length < 2) || v.includes(" ") || AI_CMDS[alias(first)] || MON_FNS.includes(alias(first)) || ZH_CMD[first] || /^\d{1,3}$/.test(v)) { hideSug(); return; }
+    hideSug(); back = -1;
+    const v = inp.value.trim(), first = v.split(/\s+/)[0].toUpperCase(), cjk = /[\u4e00-\u9fff]/.test(v), my = seq;
+    if (!v || v.includes(" ")) return;
+    const pg = pages(first); if (pg.length) show(pg);
+    if ((!cjk && v.length < 2) || AI_CMDS[alias(first)] || MON_FNS.includes(alias(first)) || ZH_CMD[first] || /^\d{1,3}$/.test(v)) return;
     timer = setTimeout(async () => {
       try {
-        items = (await api(`/api/search?q=${encodeURIComponent(v)}`)).filter((x) => x.symbol).slice(0, 8);
-        active = -1;
-        sug.innerHTML = "";
-        items.forEach((it, i) => sug.append(h("div", { onmousedown: (e) => { e.preventDefault(); pick(it.symbol); } },
-          h("span", { class: "s-sym" }, it.symbol), h("span", {}, it.name || ""), h("span", { class: "s-ex" }, `${it.type || ""} ${it.exchange || ""}`))));
-        sug.classList.toggle("hidden", !items.length);
-      } catch (e) { hideSug(); }
+        const got = (await api(`/api/search?q=${encodeURIComponent(v)}`)).filter((x) => x.symbol).slice(0, 8);
+        if (my !== seq || document.activeElement !== inp) return;
+        const was = active, sel = items[was]; show([...got, ...pg]);
+        if (sel) go(items.findIndex((x) => x.page === sel.page && x.symbol === sel.symbol));
+      } catch (e) {}
     }, 250);
   });
+  const go = (n) => { active = n; [...sug.children].forEach((d, i) => { d.classList.toggle("active", i === n); d.setAttribute("aria-selected", String(i === n)); }); if (n >= 0) { inp.setAttribute("aria-activedescendant", `sug${n}`); sug.children[n].scrollIntoView({ block: "nearest" }); } };
   inp.addEventListener("keydown", (e) => {
-    if (!items.length) return;
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      active = (active + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-      $$("div", sug).forEach((d, i) => d.classList.toggle("active", i === active));
-    } else if (e.key === "Escape") hideSug();
+    const tab = e.key === "Tab"; if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && !tab) return;
+    if (tab && !items.length && !inp.value) { e.preventDefault(); inp.blur(); return kbTab(e.shiftKey); }
+    const d = e.key === "ArrowDown" || (tab && !e.shiftKey) ? 1 : -1; e.preventDefault();
+    if (tab && !items.length) return;
+    if (items.length) return go(active < 0 ? (d > 0 ? 0 : items.length - 1) : (active + d + items.length) % items.length);
+    const H = hist();                                                  // 沒有建議時：上下鍵翻以前打過的指令，和終端機一樣
+    if (inp.value && back < 0) return;
+    back = Math.max(-1, Math.min(H.length - 1, back - d)); inp.value = back < 0 ? "" : H[back];
   });
-  inp.addEventListener("blur", () => setTimeout(hideSug, 150));
-}
-
-function hotkeys(e) {
-  if (e.ctrlKey && (e.key === "b" || e.key === "B")) { e.preventDefault(); toggleSide(); return; }
-  const tag = (document.activeElement || {}).tagName;
-  if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) { if (e.key === "Escape") document.activeElement.blur(); return; }
-  if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { $("#cmd").focus(); }
+  inp.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== inp) hideSug(); }, 150));
 }
 
 async function run(raw) {
@@ -2137,7 +2144,7 @@ function renderHelp(i, body) {
     <tr><td>走勢圖的 🕯 Kronos（或 K線預測 2330、KR 2330）</td><td>Kronos K 線基礎模型：抽樣多條未來的開高低收路徑，圖上畫中位路徑 K 棒與收盤 80% 區間；側欄 Kronos 分頁有回測與解讀</td></tr>
     <tr><td>問 台積電毛利率怎麼看？（ASK）</td><td>帶著目前視窗的標的（股票、ETF、基金）資料問 AI</td></tr>
     <tr><td>設定（SET）</td><td>Ollama、模型、漲跌顏色</td></tr>
-    <tr><td>Ctrl+B</td><td>開關 AI 側欄</td></tr>
+    <tr><td>鍵盤：↑↓←→、Tab、Enter、;、/、?</td><td>方向鍵選、Tab 換區、Enter 開；按 ; 每個能點的地方會標字母；/ 搜尋；? 看全部按鍵。Ctrl+B 開關 AI</td></tr>
   </table>
   <h4>資料來源</h4>
   <p style="color:var(--muted)">台股即時報價：證交所 MIS；ETF 淨值／折溢價：證交所 ETF 淨值揭露；ETF 成分股：投信投顧公會；基金淨值：投信投顧公會、集保結算所；
@@ -5452,7 +5459,7 @@ function buildNav() {
   const brand = h("div", { class: "nav-brand" }, h("span", { class: "logo" }, "FT"), h("span", {}, "金融終端"),
     h("button", { class: "nav-user", id: "navUser", type: "button", onclick: () => setPane(0, { fn: "HOLD" }) }));
   const form = $("#cmdform");
-  $("#cmd").placeholder = "搜尋股票、ETF、基金或指令";
+  $("#cmd").placeholder = matchMedia("(max-width: 820px), (pointer: coarse)").matches ? "搜尋股票、ETF、基金或指令" : "搜尋股票、頁面、指令";
   const scroll = h("div", { class: "nav-scroll" });
   for (const [g, items] of NAV) {
     const box = h("div", { class: "nav-items" });
@@ -5465,6 +5472,7 @@ function buildNav() {
   const foot = h("div", { class: "nav-foot" },
     h("button", { class: "nav-it", onclick: () => run("HELP") }, "說明"),
     h("button", { class: "nav-it", onclick: () => openSide("settings") }, "設定"),
+    h("button", { class: "nav-it kb-only", title: "不用滑鼠也能操作（按 ?）", onclick: () => kbHelp() }, "鍵盤操作"),
     h("div", { class: "nav-status", id: "navStatus" }));
   paintNavUser(brand.querySelector(".nav-user"));
   nav.append(brand, form, scroll, foot);

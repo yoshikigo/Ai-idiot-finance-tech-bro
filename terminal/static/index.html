@@ -25,9 +25,11 @@
     </aside>
   </main>
   <form id="cmdform" autocomplete="off" role="search">
-    <input id="cmd" spellcheck="false" placeholder="搜尋股票、ETF、基金或指令" aria-label="搜尋股票、ETF、基金或指令">
-    <div id="suggest" class="suggest hidden"></div>
+    <input id="cmd" spellcheck="false" placeholder="搜尋股票、ETF、基金或指令" aria-label="搜尋股票、ETF、基金或指令" role="combobox" aria-expanded="false" aria-controls="suggest" aria-autocomplete="list">
+    <kbd class="kb-only" aria-hidden="true">/</kbd>
+    <div id="suggest" class="suggest hidden" role="listbox"></div>
   </form>
+  <div id="kbar" aria-hidden="true"><kbd>↑↓←→</kbd>選<kbd>Tab</kbd>換區<kbd>Enter</kbd>開<kbd>;</kbd>標字母<kbd>/</kbd>搜尋<kbd>[ ]</kbd>換分頁<kbd>⌫</kbd>返回<kbd>?</kbd>全部按鍵</div>
   <div id="toast" role="status" aria-live="polite"></div>
 </div>
 
@@ -37,5 +39,6 @@
 <script src="/static/vendor/klinecharts.min.js"></script>
 <script src="/static/kchart.js"></script>
 <script src="/static/app.js"></script>
+<script src="/static/keys.js"></script>
 </body>
 </html>

@@ -10,7 +10,7 @@ ST = ROOT / "terminal" / "static"
 
 
 def test_no_classic_left():
-    js, html = (ST / "app.js").read_text() + (ST / "kchart.js").read_text(), (ST / "index.html").read_text()
+    js, html = (ST / "app.js").read_text() + (ST / "kchart.js").read_text() + (ST / "keys.js").read_text(), (ST / "index.html").read_text()
     for w in ("S.clean", "otherPane(", "toggleMax(", "setLayout(", 'id="fkeys"', 'id="tape"', "launchpad"):
         assert w not in js and w not in html, w
     made = set(re.findall(r'id: "([\w-]+)"', js)) | set(re.findall(r'id="([\w-]+)"', js + html))
@@ -35,3 +35,11 @@ assert 'content-encoding' not in c.get('/_s', headers={'accept-encoding': 'gzip'
 """ % (str(ROOT / "common"), str(ROOT / "terminal"))
     r = subprocess.run([sys.executable, "-c", code], env={**os.environ, "FT_FAKE_DATA": "1", "FT_WORLD": "0", "FT_DATA": str(tmp_path)}, cwd=ROOT / "terminal", capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, r.stderr[-1500:]
+
+
+def test_keyboard_is_wired():
+    html, js, keys = ((ST / f).read_text() for f in ("index.html", "app.js", "keys.js"))
+    assert html.index("app.js") < html.index("keys.js") and 'el.dataset.k = ""' in js
+    for code in ("ArrowDown", "Tab", "Enter", "Escape", "Backspace", "Semicolon", "Slash", "BracketLeft", "Comma"):
+        assert f'"{code}"' in keys or code in keys, code
+    assert "e.isComposing" in keys                                     # 注音、拼音選字時不能搶按鍵
