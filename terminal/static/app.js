@@ -1076,7 +1076,7 @@ function drawKd(card, d) {
     h("div", { class: "five-list" }, ...d.items.map((it) => cardRow(it, n[it.key]))),
     n.remind ? aiNote("新手提醒：" + n.remind) : null, aiFoot(d.ai),
     d.rule ? h("div", { class: "five-bt" }, h("h5", {}, "黃金交叉買、死亡交叉賣，有用嗎？"), h("p", { class: "five-vd" }, d.rule.text),
-      h("p", { class: "muted" }, "交叉的位置標在上面走勢圖的 KD 副圖：小點是一般的交叉，有光圈的是低檔黃金交叉（D 在 20 以下）和高檔死亡交叉（D 在 80 以上）。"),
+      h("p", { class: "muted" }, "交叉的位置標在上面走勢圖的 KD 副圖（選 5 年、10 年時圖是週線或月線，下面的統計一律用日線）：小點是一般的交叉（太擠時只留點、不寫字），有光圈的是低檔黃金交叉（D 在 20 以下）和高檔死亡交叉（D 在 80 以上）。"),
       h("div", { class: "hold-scroll" }, h("table", { class: "five-tb kd-tb" }, h("thead", {}, h("tr", {}, ...["照著交叉做", "每年", "最多跌"].map((x) => h("th", {}, x)))), h("tbody", {}, ...[["交叉買賣", d.rule.me], ["一直抱著", d.rule.hold]].map(([a, x]) => h("tr", {}, h("td", {}, h("b", {}, a)), h("td", { class: cls(x.cagr) }, sg(x.cagr)), h("td", {}, sg(x.mdd))))))),
       h("p", { class: "muted" }, `每次交叉之後 ${d.horizon} 個交易日（約 1 個月）：`),
       h("div", { class: "hold-scroll" }, h("table", { class: "five-tb kd-tb" }, h("thead", {}, h("tr", {}, ...["交叉", "次數", "上漲比例", "漲跌中位數", "和平常比"].map((x) => h("th", {}, x)))),

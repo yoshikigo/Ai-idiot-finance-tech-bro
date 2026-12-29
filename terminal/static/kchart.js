@@ -109,15 +109,23 @@ function kcRegister() {
       for (const v of [20, 80]) { const y = yAxis.convertToPixel(v); ctx.strokeStyle = mut; ctx.globalAlpha = 0.5; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
       ctx.globalAlpha = 1;
       ctx.setLineDash([]); ctx.textAlign = "center";
-      let last = -99;
+      const base = ctx.font, marks = [], used = { up: [], dn: [] };
       for (let q = Math.max(0, Math.floor(vr.from)); q < Math.min(r.length, Math.ceil(vr.to)); q++) {
         const p = r[q]; if (!p || !p.cross) continue;
-        const up = p.cross > 0, key = up ? p.d < 20 : p.d > 80, x = xAxis.convertToPixel(q), y = yAxis.convertToPixel((p.k + p.d) / 2), c = cssVar(up ? "--up" : "--down");
-        ctx.fillStyle = c;
+        const up = p.cross > 0, key = up ? p.d < 20 : p.d > 80, x = xAxis.convertToPixel(q), y = yAxis.convertToPixel((p.k + p.d) / 2);
+        marks.push({ up, key, x, y });
+        ctx.fillStyle = cssVar(up ? "--up" : "--down");
         if (key) { ctx.globalAlpha = 0.28; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
         ctx.beginPath(); ctx.arc(x, y, key ? 4.5 : 3, 0, 7); ctx.fill();
         if (key) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke(); }
-        if (key && x - last > 34) { last = x; ctx.textBaseline = up ? "bottom" : "top"; ctx.font = "600 " + ctx.font.replace(/^600 /, ""); const at = [up ? "黃金" : "死亡", Math.max(16, Math.min(W - 16, x)), up ? y - 11 : y + 11]; ctx.strokeStyle = bg; ctx.lineWidth = 4; ctx.lineJoin = "round"; ctx.strokeText(...at); ctx.fillText(...at); }
+      }
+      // 每個交叉都寫字：黃金寫在上面、死亡寫在下面；太擠時先寫有光圈的
+      for (const m of marks.sort((a, b) => b.key - a.key)) {
+        const row = used[m.up ? "up" : "dn"], off = m.key ? 11 : 6; if ((!m.key && marks.length > W / 18) || row.some((x) => Math.abs(x - m.x) < 28)) continue;
+        row.push(m.x);
+        ctx.font = m.key ? "600 " + base : base; ctx.textBaseline = m.up ? "bottom" : "top"; ctx.fillStyle = cssVar(m.up ? "--up" : "--down");
+        const at = [m.up ? "黃金" : "死亡", Math.max(16, Math.min(W - 16, m.x)), m.up ? Math.max(13, m.y - off) : m.y + off];
+        ctx.strokeStyle = bg; ctx.lineWidth = 4; ctx.lineJoin = "round"; ctx.strokeText(...at); ctx.fillText(...at);
       }
       ctx.restore();
       return false;
