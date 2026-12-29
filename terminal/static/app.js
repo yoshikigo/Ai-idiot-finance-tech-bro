@@ -2237,7 +2237,7 @@ function renderSide() {
   const body = $("#sideBody");
   if (S.es) { S.es.close(); S.es = null; }
   body.innerHTML = "";
-  $("#side").classList.toggle("eng", !["ask", "settings", "dca"].includes(S.sideTab));
+  $("#side").classList.toggle("eng", !["ask", "settings", "dca"].includes(S.sideTab)); $("#side").classList.toggle("dca", S.sideTab === "dca");
   if (S.sideTab === "ask") return renderAsk(body);
   if (S.sideTab === "settings") return renderSettings(body);
   if (S.sideTab === "dca") return renderDCA(body);

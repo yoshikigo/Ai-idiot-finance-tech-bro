@@ -52,3 +52,10 @@ def test_keyboard_is_wired():
     for code in ("ArrowDown", "Tab", "Enter", "Escape", "Backspace", "Semicolon", "Slash", "BracketLeft", "Comma"):
         assert f'"{code}"' in keys or code in keys, code
     assert "e.isComposing" in keys                                     # 注音、拼音選字時不能搶按鍵
+
+
+def test_ai_page_is_full_width_on_every_tab():
+    css = open(os.path.join(os.path.dirname(__file__), "..", "terminal", "static", "app.css"), encoding="utf-8").read()
+    full = [ln for ln in css.splitlines() if "side-full" in ln]
+    assert full and not any("1040px" in ln for ln in full)
+    assert any("#side.dca .side-body" in ln for ln in full)

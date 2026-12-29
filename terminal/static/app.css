@@ -1591,7 +1591,7 @@ body.clean .ec-chip { background: var(--fill); border: 0; }
 .rn-why { margin: 4px 0 0; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; } .rn-why:not(.open) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .rn-more[hidden] { display: none; } .rn-more { background: none; border: 0; padding: 4px 0; min-height: 28px; color: var(--accent, var(--cyan)); cursor: pointer; font: inherit; } @media (max-width: 820px) { .rn-more { min-height: 40px; } }
 
-/* AI 整頁：蓋在中間的頁面上，內容置中 */
+/* AI 整頁：蓋在中間的頁面上，每個分頁都用滿寬度 */
 body.clean .side-back, body.clean .side-mode { flex: none; min-height: 34px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--fill); color: var(--accent, var(--text)); font: 500 14px var(--font); cursor: pointer; white-space: nowrap; }
 @media (max-width: 820px) { body.clean .side-mode { display: none; } body.clean .side-back { min-height: 40px; } }
 @media (min-width: 821px) {
@@ -1599,9 +1599,9 @@ body.clean .side-back, body.clean .side-mode { flex: none; min-height: 34px; pad
   body.clean.side-full #resizer { display: none; }
   body.clean.side-full #panes, body.clean.side-full #side { grid-column: 2; grid-row: 1; }
   body.clean.side-full #side { z-index: 6; border-left: 0; background: var(--bg); }
-  body.clean.side-full .side-tabs { background: var(--bg); padding: 0 max(16px, calc((100% - 1040px) / 2)); }
+  body.clean.side-full .side-tabs { background: var(--bg); padding: 0 20px; }
   body.clean.side-full .side-hd { padding: 18px 14px 8px; } body.clean.side-full .side-hd b { font-size: 24px; }
-  body.clean.side-full .side-body { padding: 0 max(16px, calc((100% - 1040px) / 2)); }
+  body.clean.side-full .side-body { padding: 0 20px; }
   body.clean.side-full .side-body .md { font-size: 15px; line-height: 1.7; }
 }
 
@@ -1681,12 +1681,15 @@ body.kb .pane-body :focus, body.kb #side :focus { scroll-margin: 16px 0 68px; }
 /* 時光機：寬螢幕把指標和新聞並排 */
 @media (min-width: 1280px) { .tmach .tm-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; } .tm-cols > * { min-width: 0; } }
 
-/* AI 引擎整頁：用滿寬度，左邊填條件和紀錄，右邊看結果；對話和設定維持好讀的寬度 */
-@media (min-width: 821px) { body.clean.side-full #side.eng .side-tabs, body.clean.side-full #side.eng .side-body { padding-left: 20px; padding-right: 20px; } }
+/* AI 引擎整頁：用滿寬度，左邊填條件和紀錄，右邊看結果 */
 @media (min-width: 1280px) {
   body.clean.side-full #side.eng .side-body { display: grid; grid-template-columns: minmax(400px, 30%) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 0 28px; overflow: hidden; }
   body.clean.side-full #side.eng .eng-head { grid-column: 1 / -1; } body.clean.side-full #side.eng .side-body > .form { grid-column: 1; grid-row: 2; overflow: auto; max-height: 56vh; }
   body.clean.side-full #side.eng .side-body > .jobs { grid-column: 1; grid-row: 3; max-height: none; overflow: auto; border: 0; } body.clean.side-full #side.eng .side-body > .jobview { grid-column: 2; grid-row: 2 / 4; overflow: auto; min-height: 0; padding-bottom: 32px; }
+  body.clean.side-full #side.dca .side-body { display: grid; grid-template-columns: minmax(300px, 28%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0 28px; overflow: hidden; }
+  body.clean.side-full #side.dca .eng-head { grid-column: 1 / -1; } body.clean.side-full #side.dca .side-body > .form { align-content: start; overflow: auto; border: 0; } body.clean.side-full #side.dca .dca-out { overflow: auto; min-height: 0; padding-bottom: 32px; }
+  body.clean.side-full #side.dca .dca-chart { height: clamp(320px, 52vh, 640px); }
+  body.clean.side-full .side-body > .set { columns: 2; column-gap: 48px; } body.clean.side-full .set > * { break-inside: avoid; } body.clean.side-full .set > h3 { break-after: avoid; }
 }
 
 /* 美債比較 */
