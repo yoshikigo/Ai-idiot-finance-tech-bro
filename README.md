@@ -8,6 +8,30 @@
 > AI 輸出僅供研究，不構成投資建議。
 > 本頁截圖用內建的**示範資料模式**（`FT_FAKE_DATA=1`）產生，畫面上的數字不是真實行情。
 
+## AI 流程（AI workflow）
+
+```mermaid
+flowchart TD
+    Q["Question or stock symbol<br/>web, LINE, Signal, Open WebUI"]:::person --> CTX["Code gathers context<br/>only data published by the analysis date"]:::code
+    CTX --> AG["LLM agents on local Ollama<br/>TradingAgents · ai-hedge-fund · FinGPT"]:::local
+    CTX --> ML["Forecast and ML models<br/>TimesFM · Kronos · Qlib · FinRL · Laya"]:::local
+    AG --> REP["Report"]:::code
+    ML --> REP
+    REP --> LED["Later checked against<br/>real prices"]:::code
+    REP -. "optional, off by default" .-> CR["Claude scores the report<br/>on 6 criteria"]:::claude
+    CR --> SK["Claude distills<br/>a writing skill"]:::claude
+    SK --> BT{"Blind test on 3 held-out reports:<br/>better with the skill?"}:::claude
+    BT -- "yes" --> AG
+    BT -- "no" --> X["Not applied"]:::code
+
+    classDef local fill:#d9f2e3,stroke:#1a7f4b,color:#0b2e1c
+    classDef claude fill:#fde3d3,stroke:#c4562a,color:#4a1d0a
+    classDef person fill:#dbe9ff,stroke:#2f6fdb,color:#0c2450
+    classDef code fill:#eceff3,stroke:#6b7685,color:#1c232c
+```
+
+綠色＝本機模型・橘色＝Claude・藍色＝人・灰色＝程式或資料。所有 LLM 預設都在本機跑；Claude 審查要自己設定金鑰才會啟用，不會送出持股資料。
+
 **目錄**：[介面](#介面) · [功能導覽](#功能導覽) · [使用方式](#使用方式) · [資料來源](#資料來源) · [部署](#部署) · [開發](#開發與測試) · [變更紀錄](CHANGELOG.md)
 
 ---
