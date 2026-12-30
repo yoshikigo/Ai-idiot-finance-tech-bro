@@ -844,3 +844,7 @@ README 的截圖由 `scripts/screenshots.py`（Playwright）在示範資料模�
 ## 致謝
 
 TradingAgents、ai-hedge-fund、Qlib、FinRL、FinGPT、TimesFM、Kronos、Laya、God's Eye View、TWSEMCPServer、KLineChart、pybeta、TradingView Lightweight Charts 等開源專案；各專案依其原授權使用，模型權重授權請見各上游（例如 TimesFM 3.0 權重限非商業用途）。
+
+## 授權
+
+本 repo 的程式：Apache-2.0（見 [LICENSE](LICENSE)）。移植或內附的第三方程式保留原授權，清單見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。部分模型權重和資料來源限非商業用途。
